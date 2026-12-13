@@ -74,7 +74,9 @@ export const CHAINS: Record<JobClass, ModelRef[]> = {
   // Llama 3.2 vision needs a licence "agree" on the account first: not used (llm-ping 12-12).
   "ib:vision":       [M.gemLite, M.cfGemma, M.gemFlash],
   // Visitors' chats can hold a company's brief, so only providers that do not train on data (agent-llm checks again).
-  "ib:agent":        [M.groqBig, M.groqQwen, M.cfBig],
+  // Each Groq model has its own per-minute token budget (8K on gpt-oss-120b), and agent calls carry tool schemas and
+  // history, so a busy minute moves down the chain instead of failing (live test 12-13).
+  "ib:agent":        [M.groqBig, M.groqSmall, M.groqQwen, M.cfBig, M.cfSmall],
 };
 
 /** Job classes that are always confidential, whatever the caller says. */

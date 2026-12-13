@@ -157,5 +157,6 @@ export async function handleAgentLlm(req: Request, deps: AgentLlmDeps): Promise<
     });
   }
   console.warn("agent-llm: no model answered", tried);
-  return err(req, 503, "The agent models are busy right now. Try again in a minute, or add your own key in AI model settings.", "unavailable");
+  // The reasons are upstream status lines (no keys), shown so the developer view can tell quota from a bad request.
+  return err(req, 503, `The agent models are busy right now. Try again in a minute, or add your own key in AI model settings. (${tried.join("; ").slice(0, 600)})`, "unavailable");
 }

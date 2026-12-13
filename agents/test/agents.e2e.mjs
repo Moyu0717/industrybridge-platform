@@ -73,7 +73,8 @@ const consoleErrors = [];
 page.on("pageerror", (e) => consoleErrors.push(String(e)));
 const routerAuth = [];
 const otherHosts = new Set();
-page.on("request", (r) => { const h = new URL(r.url()).host; if (!/127\.0\.0\.1|localhost|supabase\.co|netlify\.app/.test(h)) otherHosts.add(h); });
+const pageHost = new URL(URL_).host;
+page.on("request", (r) => { const h = new URL(r.url()).host; if (h !== pageHost && !h.endsWith(".supabase.co")) otherHosts.add(h); });
 
 if (!LIVE) {
   await page.route(ROUTER + "/**", async (route) => {
@@ -95,8 +96,18 @@ if (!LIVE) {
   }
 }
 
+const consoleLines = [];
+page.on("console", (m) => consoleLines.push(`${m.type()}: ${m.text()}`.slice(0, 300)));
+page.on("requestfailed", (r) => consoleLines.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
 await page.goto(URL_);
-await page.waitForSelector("#ns-input", { timeout: 20000 });
+try {
+  await page.waitForSelector("#ns-input", { timeout: 30000 });
+} catch (e) {
+  console.log("page did not start. #app says:", (await page.locator("#app").innerText().catch(() => "?")).slice(0, 500));
+  console.log(consoleLines.join("\n"));
+  await page.screenshot({ path: process.env.SHOT || "/tmp/agents-e2e.png" }).catch(() => {});
+  throw e;
+}
 const intro = await page.locator(".ns-msg.bot").first().innerText();
 ok(!/add an AI provider key/i.test(intro), "a visitor with no key is not asked for one");
 const catalog = await page.evaluate(() => window.__nsweb.engine.actions.catalog({ base: window.__nsweb.engine.top.base, network: "industrybridge" }).map((a) => `${a.name}:${a.effect}`));
