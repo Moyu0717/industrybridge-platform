@@ -150,7 +150,15 @@ check(`search_library "Kuala Lumpur" (visitor): ${r.data?.length} past events, a
 const embedAs = i => async () => ({ column: 'embedding', vector: JSON.parse(vec(i)) });
 r = await use(IB_MATCH, 'search_experts', { query: 'solder joint inspection' }, 'anon', { embed: embedAs(2) });
 check('search_experts (vector): the closest expert comes first', r.data?.[0]?.id === EX004 && r.data[0].method === 'vector' && r.data[0].similarity === 1);
-check('search_experts: only experts with an embedding, the hidden one never', r.data.length === 2 && !r.data.some(x => x.id === EX008));
+check('search_experts: vector matches first, then keyword matches without a vector; the hidden one never',
+  r.data.slice(0, 2).every(x => x.method === 'vector') && r.data.slice(2).every(x => x.method === 'keyword' && x.keyword_hits > 0)
+  && !r.data.some(x => x.id === EX008));
+// a confidential brief is embedded with bge-m3 (embedding_bge) but the experts only have Gemini vectors:
+// the Matchmaker must still get experts (by keywords), not an empty list
+r = await call(IB_MATCH, 'search_experts', { query: 'solder joint inspection' }, 'anon',
+  { embed: async () => ({ column: 'embedding_bge', vector: Array.from({ length: 1024 }, (_, k) => (k === 0 ? 1 : 0)) }) });
+check(`search_experts (bge vector, no expert has one): keyword matches still come back (${r.data?.length})`,
+  r.data.length > 0 && r.data.every(x => x.method === 'keyword' && x.keyword_hits > 0));
 check('search_experts: no contact emails', !JSON.stringify(r.data).includes('@'));
 r = await call(IB_MATCH, 'search_experts', { query: 'face recognition' }, 'anon', { embed: embedAs(3) });
 check('search_experts: the hidden expert stays hidden even on an exact vector match', !r.data.some(x => x.id === EX008));
