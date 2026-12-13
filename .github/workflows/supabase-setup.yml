@@ -13,7 +13,7 @@ on:
     inputs:
       migrations:
         description: "Migration files to apply, comma separated (blank = none)"
-        default: "20261212000300_llm_router.sql,20261212000400_embeddings.sql,20261212000600_jury_panel.sql,20261212000700_program_designer.sql,20261212000800_posters.sql,20261212000900_poster_templates.sql,20261212300100_bridge_agents.sql"
+        default: "20261212000300_llm_router.sql,20261212000400_embeddings.sql,20261212000600_jury_panel.sql,20261212000700_program_designer.sql,20261212000800_posters.sql,20261212000900_poster_templates.sql,20261212300100_bridge_agents.sql,20261212300200_team_builder.sql"
         required: false
       demo_inbox:
         description: "DEMO_INBOX address (blank = leave as is)"
@@ -35,6 +35,10 @@ on:
         required: false
       demo_bridge:
         description: "Run demo challenge CH001 from Draft to Selecting (resets CH001's demo shortlist, bids and brief first)"
+        type: boolean
+        default: false
+      demo_hall:
+        description: "Put P001's 12 demo students in the Meetup Hall and let team_builder propose teams (they stay proposed)"
         type: boolean
         default: false
       ping_body:
@@ -247,3 +251,21 @@ jobs:
           /tmp/sql.sh "select agent, status, left(coalesce(note,''),160) as note, started_at from public.agent_runs where challenge_id = '$CH' order by started_at" | jq -c '.[]'
           echo "models used:"
           /tmp/sql.sh "select a.agent, c.provider, c.model, c.status from public.ai_calls c join public.agent_runs a on a.id = c.agent_run_id where a.challenge_id = '$CH' order by c.created_at" | jq -c '.[]'
+
+      - name: Demo Meetup Hall teams (P001's 12 demo students -> team_builder)
+        if: ${{ inputs.demo_hall }}
+        run: |
+          P=$(/tmp/sql.sh "select id from public.programs where code = 'P001' and is_demo" | jq -r '.[0].id // empty')
+          [ -n "$P" ] || { echo "no demo P001"; exit 1; }
+          # fresh run: drop earlier open demo proposals, everyone still registered alone consents (demo students only)
+          /tmp/sql.sh "delete from public.team_proposals where program_id = '$P' and status = 'proposed' and is_demo;
+            insert into public.hall_consents (program_id, user_id, is_demo)
+            select '$P', tm.user_id, true from public.team_members tm join public.profiles pr on pr.id = tm.user_id
+            where tm.program_id = '$P' and pr.is_demo and public.solo_team('$P', tm.user_id) is not null on conflict do nothing;
+            insert into public.jobs (kind, payload) values ('hall.teams', jsonb_build_object('program_id', '$P', 'is_demo', true))" > /dev/null
+          for i in $(seq 1 12); do sleep 15
+            n=$(/tmp/sql.sh "select count(*) as n from public.team_proposals where program_id = '$P' and status = 'proposed'" | jq -r '.[0].n')
+            echo "$(date -u +%H:%M:%S) proposals: $n"; [ "$n" != "0" ] && break; done
+          /tmp/sql.sh "select tp.name, tp.score, tp.why, (select jsonb_agg(pr.full_name || ' (' || (tp.roles ->> pr.id::text) || ')') from public.profiles pr where pr.id = any(tp.members)) as members
+            from public.team_proposals tp where tp.program_id = '$P' and tp.status = 'proposed' order by tp.name" | jq -c '.[]'
+          /tmp/sql.sh "select status, left(coalesce(note,''),200) as note, output from public.agent_runs where agent = 'team_builder' order by started_at desc limit 1" | jq -c '.[]'
