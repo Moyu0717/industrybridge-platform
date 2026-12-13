@@ -166,5 +166,10 @@ check('solver view says the deadline passed', (await call('bridge_solver_view', 
 // ---- link targets (for signed links) ----
 check('link targets: the 4 CH001 solvers', (await call('bridge_link_targets', CH)).length === 4);
 
+// ---- agent log line (PostgREST): must return a JSON value, not void (a void rpc answers 204 with no body) ----
+check('bridge_log returns true and writes the run note',
+  (await one(`select public.bridge_log($1, 'Test agent', 'hello') as r`, [CH])).r === true
+  && !!(await one(`select 1 from agent_runs where challenge_id = $1 and agent = 'Test agent' and note = 'hello'`, [CH])));
+
 await db.exec(`reset role`);
 done();

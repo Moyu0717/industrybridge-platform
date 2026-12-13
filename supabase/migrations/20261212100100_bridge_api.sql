@@ -65,9 +65,12 @@ create or replace view public.bridge_candidates with (security_barrier) as
   left join public.expert_contacts ec on ec.expert_id = k.expert_id;
 revoke all on public.bridge_candidates from public, anon, authenticated;
 
-create or replace function public.bridge_log(p_ch uuid, p_agent text, p_note text) returns void
+-- returns true, not void: the agents call it over PostgREST and read the reply as JSON (see 20261213100200)
+drop function if exists public.bridge_log(uuid, text, text);
+create function public.bridge_log(p_ch uuid, p_agent text, p_note text) returns boolean
 language sql security definer set search_path = public as $$
   insert into public.agent_runs (challenge_id, agent, status, note, finished_at) values (p_ch, p_agent, 'done', left(p_note, 300), now())
+  returning true
 $$;
 
 -- fields a bid shows (the solver sees only its own; the client sees all)
