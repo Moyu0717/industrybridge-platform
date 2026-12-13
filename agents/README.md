@@ -1,7 +1,7 @@
 # IndustryBridge agent network (T2.1, #23, PLAN.md 8.6)
 
 Our site's agents, published for the [Open Agentic Web MVP spec](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md) (profile 0.3).
-Page: `/agents/` (chat panel). Network URL for other sites: `https://industrybridge.netlify.app/agents/industrybridge`.
+Page: https://neohxy.github.io/industrybridge-prototype/agents/ (chat panel; the site is deployed on GitHub Pages). Network URL for other sites: `https://neohxy.github.io/industrybridge-prototype/agents/industrybridge`.
 
 | File | What it is |
 | --- | --- |
