@@ -38,7 +38,9 @@ export interface ModelRef {
 
 export type JobClass =
   | "ib:confidential" | "ib:fast" | "ib:public-bulk" | "ib:malaysia"
-  | "ib:design" | "ib:redteam" | "ib:vision";
+  | "ib:design" | "ib:redteam" | "ib:vision"
+  /** The browser agent network's default router (agent-llm, 8.6): tool calling, non-training providers only. */
+  | "ib:agent";
 
 /** Model ids, also used by the jury map below. */
 export const M = {
@@ -71,10 +73,12 @@ export const CHAINS: Record<JobClass, ModelRef[]> = {
   "ib:redteam":      [M.orFree, M.groqQwen, M.cfBig],
   // Llama 3.2 vision needs a licence "agree" on the account first: not used (llm-ping 12-12).
   "ib:vision":       [M.gemLite, M.cfGemma, M.gemFlash],
+  // Visitors' chats can hold a company's brief, so only providers that do not train on data (agent-llm checks again).
+  "ib:agent":        [M.groqBig, M.groqQwen, M.cfBig],
 };
 
 /** Job classes that are always confidential, whatever the caller says. */
-export const ALWAYS_CONFIDENTIAL: JobClass[] = ["ib:confidential"];
+export const ALWAYS_CONFIDENTIAL: JobClass[] = ["ib:confidential", "ib:agent"];
 
 /**
  * Jury panel (8.7.3): 5 judges + chair, one provider per judge so disagreement is real.

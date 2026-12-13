@@ -16,3 +16,7 @@ verify_jwt = false
 
 [functions.ib-research]
 verify_jwt = false
+
+# Browser agent network's default router (T2.1, #23): visitors have no JWT; it limits calls per visitor itself.
+[functions.agent-llm]
+verify_jwt = false

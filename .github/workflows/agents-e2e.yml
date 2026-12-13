@@ -1,0 +1,43 @@
+# Agent network browser test (T2.1, #23). Manual: runs agents/test/agents.e2e.mjs.
+# mode "fake" serves the repo and fakes the router + MCP; mode "live" talks to the real site, router and MCP servers.
+name: Agents e2e
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "fake or live"
+        default: "live"
+      url:
+        description: "Live page (live mode)"
+        default: "https://industrybridge.netlify.app/agents/"
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright (Chromium)
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null
+          npx playwright install --with-deps chromium
+      - name: Run
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          SHOT: /tmp/agents-e2e.png
+        run: |
+          if [ "${{ inputs.mode }}" = "live" ]; then
+            LIVE=1 node agents/test/agents.e2e.mjs "${{ inputs.url }}"
+          else
+            (python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &) ; sleep 1
+            node agents/test/agents.e2e.mjs http://127.0.0.1:8099/agents/
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agents-e2e-screenshot
+          path: /tmp/agents-e2e.png
