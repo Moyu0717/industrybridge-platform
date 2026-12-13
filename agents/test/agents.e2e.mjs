@@ -2,7 +2,7 @@
 // are faked with Playwright routes, so it checks our wiring: manifest -> network -> concierge -> scoper/matchmaker ->
 // MCP tools -> shortlist, consent before the third-party MCP origin, no visitor key, and the registered actions.
 //   node agents/test/agents.e2e.mjs [http://127.0.0.1:8099/agents/]   (serve the repo root first)
-//   LIVE=1 node agents/test/agents.e2e.mjs https://industrybridge.netlify.app/agents/   (real router + MCP, no fakes)
+//   LIVE=1 node agents/test/agents.e2e.mjs https://neohxy.github.io/industrybridge-prototype/agents/   (real router + MCP, no fakes)
 import { createRequire } from "node:module";
 
 // Playwright is installed globally in CI images and dev machines, not as a repo dependency.

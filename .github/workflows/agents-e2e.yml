@@ -9,7 +9,7 @@ on:
         default: "live"
       url:
         description: "Live page (live mode)"
-        default: "https://industrybridge.netlify.app/agents/"
+        default: "https://neohxy.github.io/industrybridge-prototype/agents/"
 permissions:
   contents: read
 jobs:
