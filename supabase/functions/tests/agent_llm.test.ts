@@ -65,13 +65,16 @@ Deno.test("streams the first model's answer with our key, not the visitor's", as
 
 Deno.test("falls back to the next model when one fails before answering", async () => {
   const chain = agentChain();
-  const { deps, store, seen } = setup({ [chain[0].model]: 429, [chain[1].model]: "throw" });
+  const cf = chain.findIndex((m) => m.provider === "cloudflare");
+  const plan: Record<string, number | "throw"> = {};
+  chain.slice(0, cf).forEach((m, i) => (plan[m.model] = i % 2 ? "throw" : 429));
+  const { deps, store, seen } = setup(plan);
   const res = await handleAgentLlm(req(chat), deps);
   assertEquals(res.status, 200);
-  assertEquals(seen.map((s) => s.body.model), chain.map((m) => m.model));
-  assertEquals(res.headers.get("x-ib-model"), `${chain[2].provider}/${chain[2].model}`);
-  assert(seen[2].url.includes("/accounts/acc/ai/v1/chat/completions"));
-  assertEquals(store.calls.map((c) => c.fallback), [false, true, true]);
+  assertEquals(seen.map((s) => s.body.model), chain.slice(0, cf + 1).map((m) => m.model));
+  assertEquals(res.headers.get("x-ib-model"), `cloudflare/${chain[cf].model}`);
+  assert(seen[cf].url.includes("/accounts/acc/ai/v1/chat/completions"));
+  assertEquals(store.calls.map((c) => c.fallback), chain.slice(0, cf + 1).map((_, i) => i > 0));
   assertEquals(store.calls[0].status, 429);
 });
 
