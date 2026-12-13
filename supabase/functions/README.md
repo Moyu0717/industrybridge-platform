@@ -17,6 +17,7 @@ PLAN.md 8 and 8.8. Every agent calls `llm()` with a **job class** (`ib:fast`, `i
 | `_shared/llm/image.ts` | `image({quality:"draft"|"final"})` on Cloudflare Workers AI; Phoenix capped at 3 a day; logged to `ai_calls` as `ib:image` |
 | `jobs-worker/` | Edge Function pg_cron calls every minute |
 | `llm-ping/` | one test call per provider, both embedding models, and a Brevo key check (the #4 test) |
+| `agent-llm/` | default router for the browser agent network (`/agents/`): OpenAI-compatible, no key for visitors, non-training providers only, per-visitor limits (T2.1, #23) |
 | `_shared/agents/embed_experts.ts` | `embed.experts` job (#11): embeds new or changed experts through `llm.embed` (ib:embed: Gemini 768 → ILMU bge-m3 1024 in `embedding_bge`) |
 
 ## Secrets (Dashboard → Edge Functions → Secrets)
