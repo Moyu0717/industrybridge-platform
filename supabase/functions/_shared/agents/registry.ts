@@ -5,6 +5,7 @@ import { juryPanel } from "./jury.ts";
 import { programDesigner } from "./program_designer.ts";
 import { posterDesigner } from "./poster.ts";
 import { BRIDGE_AGENTS } from "./bridge.ts";
+import { teamBuilder } from "./team_builder.ts";
 
 export const dummyEcho: AgentDef = {
   name: "dummy_echo",
@@ -27,4 +28,5 @@ export const AGENTS: Record<string, AgentDef> = {
   "program.design": programDesigner,
   "poster.design": posterDesigner,
   ...BRIDGE_AGENTS,
+  "hall.teams": teamBuilder,
 };
