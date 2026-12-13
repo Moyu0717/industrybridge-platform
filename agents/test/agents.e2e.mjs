@@ -73,7 +73,8 @@ const consoleErrors = [];
 page.on("pageerror", (e) => consoleErrors.push(String(e)));
 const routerAuth = [];
 const otherHosts = new Set();
-page.on("request", (r) => { const h = new URL(r.url()).host; if (!/127\.0\.0\.1|localhost|supabase\.co|netlify\.app/.test(h)) otherHosts.add(h); });
+const pageHost = new URL(URL_).host;
+page.on("request", (r) => { const h = new URL(r.url()).host; if (h !== pageHost && !h.endsWith(".supabase.co")) otherHosts.add(h); });
 
 if (!LIVE) {
   await page.route(ROUTER + "/**", async (route) => {
