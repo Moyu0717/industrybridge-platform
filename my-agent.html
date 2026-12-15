@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My agent · IndustryBridge</title>
+<style>
+:root{--bg:#f3f3f0;--surface:#fff;--surface-2:#fafaf8;--line:#e4e4df;--line-2:#d3d3cc;--fg:#121210;--muted:#7f7f78;--moss-deep:#5c7a2c;--ok:#3d8a55;--bad:#b83a4b;--warn:#a86a12;
+  --font-display:"Inter Tight","Inter","Segoe UI",system-ui,sans-serif;--font-body:"Inter","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--font-body)}
+.top{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--surface);flex-wrap:wrap}
+.top a{color:var(--moss-deep);text-decoration:none;font-weight:600}
+.top a.brand{font:700 16px var(--font-display);color:var(--fg)}
+.top h1{font:600 15px var(--font-display);margin:0;color:var(--muted)}
+.top .sp{flex:1}
+main{padding:18px 22px;max-width:720px;margin:0 auto}
+</style>
+</head>
+<body>
+<header class="top"><a class="brand" href="index.html">IndustryBridge</a><h1>My agent</h1><span class="sp"></span><a href="bidroom.html">Negotiation</a></header>
+<main id="main"><p>Loading…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="supabase-config.js"></script>
+<script src="api.js"></script>
+<script src="offers-room.js"></script>
+<script>
+/* S38 My agent (T2.4 / #26). */
+IB.offers.mountMyAgent(document.getElementById('main')).catch(e => { document.getElementById('main').textContent = e.message; });
+</script>
+</body>
+</html>
