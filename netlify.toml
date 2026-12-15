@@ -2,3 +2,17 @@
 [build]
   publish = "."
   command = ""
+
+# Open Agentic Web (T2.1, #23): other sites' browser runtimes may load our public agent files.
+[[headers]]
+  for = "/agents/agent-manifest.json"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+[[headers]]
+  for = "/agents/*.network.json"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+[[headers]]
+  for = "/agents/links.json"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"

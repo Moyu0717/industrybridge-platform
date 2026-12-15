@@ -1,0 +1,22 @@
+# Supabase CLI config. Only used by `supabase functions deploy` (the team runs migrations in the SQL Editor / setup workflow).
+# A function listed here with verify_jwt = false is deployed without the gateway JWT check, like --no-verify-jwt.
+# The workflow's NO_JWT list still works too; the flag and this file say the same thing.
+project_id = "iobdfmahakcpimtktvbv"
+
+# Bid Room API (T2.2): solvers and clients open signed links without logging in; the function checks the link itself.
+[functions.bridge]
+verify_jwt = false
+
+# MCP servers (T1.4, #13): read only; RLS decides what each caller sees (visitor key or the user's JWT).
+[functions.ib-data]
+verify_jwt = false
+
+[functions.ib-match]
+verify_jwt = false
+
+[functions.ib-research]
+verify_jwt = false
+
+# Browser agent network's default router (T2.1, #23): visitors have no JWT; it limits calls per visitor itself.
+[functions.agent-llm]
+verify_jwt = false

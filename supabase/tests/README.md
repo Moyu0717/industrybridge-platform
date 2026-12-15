@@ -29,3 +29,38 @@ then checks each act of the demo story in `seed/README.md`.
 ```sh
 node seed.test.mjs
 ```
+
+# Bid Room API test (T2.2)
+
+Fresh database + demo seed, CH001 opened for bids with DX01, DX02, DP01, DP02, then every `bridge_*` function
+is called the way the `bridge` Edge Function calls it: view, respond, bid, revise, sealed-bid check, question
+and answer, counter / accept / revise / withdraw, live view without prices, select the winner, opt-out and undo,
+deadline. `links.test.mjs` checks the signed links.
+
+```sh
+node bridge.test.mjs
+node links.test.mjs
+```
+
+# MCP test (T1.4, #13)
+
+An MCP client (JSON-RPC over the same handler the Edge Functions use) runs `initialize`, `tools/list` and
+`tools/call` on ib-data, ib-match and ib-research against a fresh database + demo seed. Each call runs as the
+caller's role (visitor, student, client, solver), so RLS decides the answer: drafts, other teams' submissions,
+sealed bids, hidden experts and contact emails never leak. OpenAlex and Gemini are stubbed.
+
+```sh
+node mcp.test.mjs ../migrations
+```
+
+# Offers test (T2.4, #26: offers table + make_offer floor check)
+
+Three expert agents (service role) offer on CH001 for team members who claimed DX01-DX03; the client's
+procurement agent counters up to 3 rounds. Checks: an offer or counter under the owner's floor is refused with
+`below_floor` and the number never comes back; only the owner reads their floor; the client never sees a solver's
+refused offer; agents cannot accept, only a logged-in person on the other side can; no offers after an accept or
+once the challenge is closed.
+
+```sh
+node offers.test.mjs
+```

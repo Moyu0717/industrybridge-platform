@@ -1,0 +1,38 @@
+{
+  "brand": "IndustryBridge agents",
+  "networks": [
+    {
+      "name": "industrybridge",
+      "front_man": "concierge",
+      "hocon": "./industrybridge.network.json",
+      "description": "IndustryBridge concierge: finds Malaysian programs and hackathons, turns a company problem into a brief, and shortlists experts and partner companies.",
+      "tags": ["industrybridge", "matchmaking", "hackathons", "malaysia"],
+      "sample_queries": [
+        "We are a Melaka factory and need help detecting defects on our PCB line with cameras. Who could help?",
+        "Find AI hackathons in Malaysia I can join as a student.",
+        "Turn this into a brief: our solar inverters overheat and we lose 3% output."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/agent-llm",
+    "mock": false,
+    "note": "Site default router: free for visitors, rate-limited per visitor, sends only to providers that do not train on data (Groq, Cloudflare). A visitor may pick their own router and key instead; that key stays in their browser."
+  },
+  "allowed_peers": ["https://iobdfmahakcpimtktvbv.supabase.co"],
+  "peer_policy": {
+    "mode": "open",
+    "deny_origins": [],
+    "note": "Peer sites load only after the visitor approves each new origin. Keys and private context are never sent to peers."
+  },
+  "limits": { "max_depth": 3, "max_agent_calls": 12, "max_remote_calls": 6, "max_seconds": 120 },
+  "agent_mcp": {
+    "servers": [
+      { "name": "ib-data", "url": "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/ib-data", "access": "read" },
+      { "name": "ib-match", "url": "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/ib-match", "access": "read" }
+    ]
+  },
+  "actions": { "version": 1, "module": "./actions.js" },
+  "theme": { "primary": "#1f4fd8" },
+  "deployment": { "mode": "static", "self_contained_runtime": true, "direct_mcp_requires_cors": true, "public_mcp_facade": false }
+}

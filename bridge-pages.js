@@ -1,38 +1,164 @@
-/* IndustryBridge · shared layer for the solver pages.
- * Live mode: talks to the Apps Script web app (apps-script/BridgePagesAPI.gs) on the same Google Sheet as AppSheet.
- * Demo mode: no web app set, or ?demo=1 → a built-in CH001 sample kept in this browser, so links still open on any phone.
+/* IndustryBridge · shared layer for the solver pages (challenge, live, profile, optout).
+ * Live mode: the `bridge` Edge Function on Supabase (supabase/functions/bridge), which checks the signed link
+ * (inv + k for a solver, ch + ck for the company) or the signed-in owner, plus a few direct reads that Row Level
+ * Security already allows (the expert and company directory, your own claimed profile).
+ * Demo mode: ?demo=1 (or a k=demo / ck=demo link) → a built-in CH001 sample kept in this browser, so the pages still open
+ * with no backend. profile.html?demo=1 and live.html?demo=1 work the same way.
+ * Load order on a page: supabase-js, supabase-config.js, api.js, then this file.
  */
 (function () {
-  // Paste the web app URL (…/exec) here after deploying BridgePagesAPI.gs.
-  const IB_API_DEFAULT = 'https://script.google.com/macros/s/AKfycbwJBZi2BdHdqgKZHU8Za8WcGeRW4sYEL27pDENgnPhOSNZLqHMOeTmI0690Nu9t_BhpUg/exec';
-
+  const CFG = window.IB_SUPABASE || {};
   const qs = new URLSearchParams(location.search);
   const ls = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} },
   };
-  if (qs.get('engine')) ls.set('ib-bridge-api', qs.get('engine') === 'off' ? null : qs.get('engine'));
-  const API = qs.get('demo') === '1' ? '' : (ls.get('ib-bridge-api') || IB_API_DEFAULT);
+  // demo: ?demo=1, or a demo link (k=demo / ck=demo: real keys are 32-character signatures)
+  const DEMO = qs.get('demo') === '1' || qs.get('k') === 'demo' || qs.get('ck') === 'demo' || !CFG.url;
+  const API = DEMO ? '' : CFG.url.replace(/\/$/, '') + '/functions/v1/bridge';
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = v => { const n = Number(v); return isNaN(n) ? 0 : n; };
   const rm = v => 'RM ' + num(v).toLocaleString('en-MY');
-  const split = v => String(v || '').split(/\s*[;\n]\s*/).filter(Boolean);
+  const split = v => (Array.isArray(v) ? v : String(v || '').split(/\s*[;\n]\s*/)).filter(Boolean);
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  async function call(name, params = {}, write = false) {
+  /* ---------------- live backend ---------------- */
+  const db = () => {
+    if (!window.IB || !IB.api) throw new Error('Could not load IndustryBridge. Check your connection and refresh.');
+    return IB.api.client();
+  };
+  async function me() { try { const s = window.IB && IB.api ? await IB.api.session() : null; return s || null; } catch (e) { return null; } }
+  function nice(error) {
+    const m = (error && error.message) || String(error || '');
+    if (/fetch|network/i.test(m)) return 'Could not reach IndustryBridge. Check your connection and try again.';
+    return m || 'Something went wrong.';
+  }
+  // A signed-in company owner may open ?ch=CH001; the API wants the challenge id.
+  async function challengeId(ch) {
+    if (!ch || UUID.test(ch)) return ch;
+    const { data, error } = await db().from('challenges').select('id').eq('code', ch).maybeSingle();
+    if (error || !data) throw new Error('Challenge ' + ch + ' not found. Open the link from your email, or sign in as the company that owns it.');
+    return data.id;
+  }
+
+  async function call(name, params = {}) {
     if (!API) return Demo.run(name, params);
+    if (Direct[name]) return Direct[name](params);
+    const body = Object.assign({ action: name }, params);
+    if (body.inv) delete body.ch;                       // solver links carry their own candidate id
+    else if (body.ch) body.ch = await challengeId(body.ch);
+    const headers = { 'content-type': 'application/json', apikey: CFG.key };
+    const s = await me();
+    if (s && s.access_token) headers.authorization = 'Bearer ' + s.access_token;   // owner without a client link
     let r;
-    try {
-      r = write
-        ? await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ fn: name }, params)) })
-        : await fetch(API + '?' + new URLSearchParams(Object.assign({ api: name }, params)));
-    } catch (e) { throw new Error('Could not reach IndustryBridge. Check your connection and try again.'); }
+    try { r = await fetch(API, { method: 'POST', headers, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('Could not reach IndustryBridge. Check your connection and try again.'); }
     const j = await r.json().catch(() => ({ ok: false, error: 'Unexpected answer from the server.' }));
     if (!j.ok) throw new Error(j.error || 'Something went wrong.');
-    return j;
+    return norm(j);
   }
+
+  /* The API sends database values (expert, by_milestone, not_selected …); the pages were written for the
+     words people read (Expert, By milestone, Not selected …). Translate once here. */
+  const WORDS = {
+    vs_market: { below: 'Below market', within: 'Within market', above: 'Above market' },
+    payment_terms: { one_payment: 'One payment', by_milestone: 'By milestone' },
+    confidentiality: { public: 'Public', invited: 'Invited only' },
+  };
+  const human = v => typeof v === 'string' && /^[a-z_]+$/.test(v) ? v.charAt(0).toUpperCase() + v.slice(1).replace(/_/g, ' ') : v;
+  // 2026-12-15T07:28:44Z → 2026-12-15 15:28 (this browser's time), as the old pages showed
+  function when(v) {
+    const d = new Date(v), p = n => String(n).padStart(2, '0');
+    return isNaN(d) ? v : `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  function msText(v) {
+    if (v == null) return '';
+    if (typeof v === 'string') return v;
+    if (!Array.isArray(v)) return msText(v.milestones);
+    return v.map(x => typeof x === 'string' ? x : [x.week ? 'Week ' + x.week : x.when || '', x.title || x.name || x.label || x.milestone || x.text || '']
+      .filter(Boolean).join(': ')).filter(Boolean).join('; ');
+  }
+  function norm(o, key) {
+    if (Array.isArray(o)) return o.map(x => norm(x, key));
+    if (!o || typeof o !== 'object') return o;
+    const out = {};
+    for (const [k, v] of Object.entries(o)) {
+      if (WORDS[k] && typeof v === 'string') out[k] = WORDS[k][v] || v;
+      else if (/^(solver_type|response|status|counter_status)$/.test(k)) out[k] = human(v);
+      else if (/_at$/.test(k) && typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v)) out[k] = when(v);
+      else if (k === 'milestones') out[k] = v && !Array.isArray(v) && typeof v === 'object' ? Object.assign({}, v, { text: msText(v) }) : msText(v);
+      else out[k] = norm(v, k);
+    }
+    // show the challenge code (CH001), keep the id for links
+    if (out.code && out.challenge_id && UUID.test(out.challenge_id)) { out.id = out.challenge_id; out.challenge_id = out.code; }
+    return out;
+  }
+
+  /* Reads and saves the API does not cover: plain table access, limited by Row Level Security. */
+  const Direct = {
+    // live.html: the directory the agents search, drawn as the network
+    async pool() {
+      const [e, p] = await Promise.all([
+        db().from('experts').select('id,name,faculty,university,fields').order('h_index', { ascending: false, nullsFirst: false }).limit(240),
+        db().from('partners').select('id,company,state').limit(80),
+      ]);
+      if (e.error) throw new Error(nice(e.error));
+      return { ok: true,
+        experts: (e.data || []).map(x => ({ id: x.id, n: x.name, f: x.faculty || '', u: x.university || '', fl: (x.fields || []).slice(0, 2).join(';'), p: '' })),
+        partners: (p.data || []).map(x => ({ id: x.id, n: x.company, st: x.state || '' })) };
+    },
+    // profile.html?e=<expert id or code> / ?p=<company id or code>
+    async profile(q) {
+      const exp = !!q.e, ref = q.e || q.p, s = await me(), uid = s && s.user ? s.user.id : null;
+      const t = exp ? 'experts' : 'partners';
+      const cols = exp
+        ? 'id,code,name,title,university,faculty,department,fields,profile_url,h_index,citations,students_supervised,claimed_by,open_to_industry,hidden,source,last_crawled'
+        : 'id,code,company,website,state,size,services,clients,source,verified,claimed_by,hidden,last_crawled';
+      const { data: row, error } = await db().from(t).select(cols).eq(UUID.test(ref || '') ? 'id' : 'code', ref || '-').maybeSingle();
+      if (error) throw new Error(nice(error));
+      if (!row) throw new Error('Profile not found. It may be hidden by its owner.');
+      const mine = !!uid && row.claimed_by === uid;
+      const base = { ok: true, kind: exp ? 'Expert' : 'Partner', hidden: !!row.hidden, canEdit: mine, signedIn: !!uid };
+      if (exp) {
+        const [pa, gr] = await Promise.all([
+          db().from('publications').select('title,year,venue,doi').eq('expert_id', row.id).order('year', { ascending: false }).limit(12),
+          db().from('grants').select('title,year,type,amount_rm,role').eq('expert_id', row.id).order('year', { ascending: false }).limit(20),
+        ]);
+        return Object.assign(base, {
+          profile: { expert_id: row.id, name: row.name, title: row.title, university: row.university, faculty: row.faculty,
+            faculty_full: [row.department, row.faculty].filter(Boolean).join(', '), fields: (row.fields || []).join('; '),
+            h_index: row.h_index, citations: row.citations, students_supervised: row.students_supervised || '',
+            claimed: !!row.claimed_by, open_to_industry: !!row.open_to_industry, source: row.source, last_crawled: row.last_crawled,
+            profile_url: row.profile_url },
+          papers: pa.data || [], grants: gr.data || [] });
+      }
+      const pr = await db().from('partner_projects').select('title,year,client,industry,tech').eq('partner_id', row.id).order('year', { ascending: false }).limit(12);
+      return Object.assign(base, {
+        profile: { partner_id: row.id, company: row.company, website: row.website, state: row.state, size: row.size, services: row.services,
+          past_projects: row.clients ? 'Clients: ' + row.clients : '', claimed: !!row.claimed_by, source: row.source, last_crawled: row.last_crawled },
+        projects: pr.data || [] });
+    },
+    // only the person who claimed the profile (claimed_by = you); the database refuses anyone else
+    async saveProfile(q) {
+      const s = await me();
+      if (!s) throw new Error('Sign in first.');
+      const exp = !!q.e, ref = q.e || q.p;
+      const patch = { hidden: !!q.hide };
+      if (exp) { patch.open_to_industry = !!q.open_to_industry; patch.fields = split(q.fields).map(x => x.trim()).filter(Boolean).slice(0, 30); }
+      else patch.services = String(q.services || '').slice(0, 2000);
+      const { data, error } = await db().from(exp ? 'experts' : 'partners').update(patch)
+        .eq(UUID.test(ref || '') ? 'id' : 'code', ref).eq('claimed_by', s.user.id).select('id');
+      if (error) throw new Error(nice(error));
+      if (!data || !data.length) throw new Error('Only the person who claimed this profile can change it.');
+      return { ok: true };
+    },
+    async claim() {
+      throw new Error('Claiming a profile is not open on the new system yet: an admin links it to your account.');
+    },
+  };
 
   /* ---------------- demo backend: same calls as Engine, kept in this browser ---------------- */
   const DKEY = 'ib-bridge-demo-v2';
@@ -182,5 +308,6 @@
     return bar;
   }
 
-  window.IB = { API, live: !!API, call, param: k => qs.get(k), $, esc, num, rm, split, reduced, Demo, demoBar, ls };
+  // keep IB.api (api.js) when it loaded first
+  window.IB = Object.assign(window.IB || {}, { API, live: !!API, call, param: k => qs.get(k), $, esc, num, rm, split, reduced, Demo, demoBar, ls, me });
 })();
