@@ -45,6 +45,10 @@ on:
         description: "Run the AI jury (5 judges + debate + chair) on one demo submission and print the verdict (#16)"
         type: boolean
         default: false
+      demo_negotiation:
+        description: "CH001: three demo experts' personal agents negotiate with the procurement agent (floors hold; nobody accepts) (#26)"
+        type: boolean
+        default: false
       demo_program:
         description: "One sentence -> full program plan with program_designer; prints the plan (#16)"
         default: ""
@@ -292,6 +296,45 @@ jobs:
             jsonb_array_length(r.debate) as debate_turns
             from public.ai_jury_reviews r join public.submissions s on s.id = r.submission_id where r.submission_id = '$S' order by r.created_at desc limit 1" | jq '.[0]'
           /tmp/sql.sh "select status, left(coalesce(error,''),300) as error from public.jobs where kind = 'jury.panel' order by created_at desc limit 1" | jq -c '.[]'
+
+      - name: Demo negotiation (#26 personal agents + procurement agent on CH001)
+        if: ${{ inputs.demo_negotiation }}
+        run: |
+          CH=$(/tmp/sql.sh "select id from public.challenges where code = 'CH001' and is_demo" | jq -r '.[0].id // empty')
+          [ -n "$CH" ] || { echo "no demo CH001"; exit 1; }
+          # fresh run on demo rows only: three demo experts claimed by demo students, each with a floor and a "My agent" card
+          /tmp/sql.sh "delete from public.offers where challenge_id = '$CH' and is_demo;
+            delete from public.procurement_limits where challenge_id = '$CH';
+            update public.challenges set status = 'selecting' where id = '$CH' and status in ('selecting', 'negotiating');
+            with d(code, email, floor, handle, avail) as (values
+              ('DX01', 's08@demo.industrybridge.test', 50000, 'demo-dx01', 'from March, 2 days a week'),
+              ('DX02', 's02@demo.industrybridge.test', 45000, 'demo-dx02', 'weekends only'),
+              ('DX03', 's03@demo.industrybridge.test', 40000, 'demo-dx03', 'any time')),
+            x as (select d.*, e.id as expert_id, p.id as owner_id from d join public.experts e on e.code = d.code
+                   join public.profiles p on p.email = d.email and p.is_demo),
+            c as (update public.experts e set claimed_by = x.owner_id from x where e.id = x.expert_id returning e.id),
+            f as (insert into public.offer_floors (owner_id, floor_rm) select owner_id, floor from x
+                   on conflict (owner_id) do update set floor_rm = excluded.floor_rm, updated_at = now() returning 1),
+            a as (insert into public.agent_settings (owner_id, handle, topics, availability, auto_answer, paused, is_demo)
+                   select owner_id, handle, '{}', avail, true, false, true from x
+                   on conflict (owner_id) do update set handle = excluded.handle, paused = false, topics = '{}', availability = excluded.availability
+                   returning 1)
+            insert into public.candidates (challenge_id, solver_type, expert_id, rank, is_demo)
+            select '$CH', 'expert', expert_id, 1, true from x
+            on conflict (challenge_id, expert_id) do update set rank = 1;
+            insert into public.procurement_limits (challenge_id, target_rm, max_rm) values ('$CH', 45000, 60000);
+            insert into public.jobs (kind, payload) values ('offers.negotiate', jsonb_build_object('challenge_id', '$CH', 'is_demo', true))" > /dev/null
+          for i in $(seq 1 24); do sleep 15
+            st=$(/tmp/sql.sh "select status from public.jobs where kind = 'offers.negotiate' order by created_at desc limit 1" | jq -r '.[0].status')
+            echo "$(date -u +%H:%M:%S) job: $st"; [ "$st" = "done" ] || [ "$st" = "failed" ] && break; done
+          /tmp/sql.sh "select status, attempts, left(coalesce(error,''),300) as error from public.jobs where kind = 'offers.negotiate' order by created_at desc limit 1" | jq -c '.[]'
+          echo "offers (floors: DX01 50000, DX02 45000, DX03 40000; ceiling 60000):"
+          /tmp/sql.sh "select e.code, o.round, o.side, o.price_rm, o.status, o.refusal, o.agent, o.weeks, left(coalesce(o.note,''),120) as note
+            from public.offers o join public.candidates k on k.id = o.candidate_id join public.experts e on e.id = k.expert_id
+            where o.challenge_id = '$CH' order by e.code, o.created_at" | jq -c '.[]'
+          /tmp/sql.sh "select status from public.challenges where id = '$CH'" | jq -c '.[0]'
+          /tmp/sql.sh "select status, left(coalesce(note,''),300) as note, output from public.agent_runs where agent = 'procurement' order by started_at desc limit 1" | jq -c '.[]'
+          echo "public card:"; /tmp/sql.sh "select public.public_agent('demo-dx01') as card" | jq -c '.[0].card'
 
       - name: Demo one sentence -> program (#16)
         if: ${{ inputs.demo_program != '' }}
