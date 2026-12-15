@@ -52,3 +52,15 @@ sealed bids, hidden experts and contact emails never leak. OpenAlex and Gemini a
 ```sh
 node mcp.test.mjs ../migrations
 ```
+
+# Offers test (T2.4, #26: offers table + make_offer floor check)
+
+Three expert agents (service role) offer on CH001 for team members who claimed DX01-DX03; the client's
+procurement agent counters up to 3 rounds. Checks: an offer or counter under the owner's floor is refused with
+`below_floor` and the number never comes back; only the owner reads their floor; the client never sees a solver's
+refused offer; agents cannot accept, only a logged-in person on the other side can; no offers after an accept or
+once the challenge is closed.
+
+```sh
+node offers.test.mjs
+```
