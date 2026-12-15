@@ -125,8 +125,8 @@ const matchTools: Tool[] = [
     call: viaRpc('mcp_list_proposals'),
   },
   {
-    name: 'get_offers', title: 'Get counter-offers',
-    description: 'Counter-offers the caller sent (client) or received (solver), optionally for one challenge. Needs login.',
+    name: 'get_offers', title: 'Get offers',
+    description: "Offers and counters in the caller's negotiation threads (personal agents and bid room), optionally for one challenge. Never shows a floor price. Needs login.",
     inputSchema: { type: 'object', properties: { challenge: str(`Challenge ${ID} (optional).`) } },
     call: viaRpc('mcp_get_offers'),
   },
