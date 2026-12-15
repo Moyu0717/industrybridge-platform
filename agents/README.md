@@ -7,7 +7,9 @@ Page: https://neohxy.github.io/industrybridge-prototype/agents/ (chat panel; the
 | --- | --- |
 | `agent-manifest.json` | the site's one network (`industrybridge`, front agent `concierge`), default router, peer policy, limits, actions module |
 | `industrybridge.network.json` | data-only Neuro SAN network: `concierge` → `scoper`, `matchmaker` (MCP `ib-match`), `program_scout` (MCP `ib-data`) |
-| `links.json` | named peers (empty until the `sponsor-scout` peer, M27) |
+| `links.json` | named peers: `sponsors` → the Sponsor Scout network on a second site (`peers/sponsor-scout/`, M27). The visitor approves the site before it is contacted. |
+| `settings.html` | AI model settings (BYOK): use the free site router, or save your own provider key in this browser only |
+| `spec-checks.html` | shows the 8.6 spec checks one by one, with the free mock router and test networks in `spec-checks/` |
 | `actions.js` | registered site actions (writes): create_challenge_draft, start_challenge_brief, find_candidates, invite_candidates, register_for_program, join_team_forming. Agents only propose them; the runtime shows the arguments and the visitor confirms. They use the visitor's own login, so RLS decides again. |
 | `runtime/` | the nsDeploy browser runtime (Apache-2.0, `LICENSE.txt`), plain-JS runtime copied from cognizant-ai-lab/nsdeploy commit b580936. Our changes are marked `IndustryBridge change`: manifest `limits` can lower the composition limits; an MCP descriptor's `tools` list restricts the tools an agent sees. |
 | `test/agents.e2e.mjs` | browser test (Playwright): fake router + fake MCP, or `LIVE=1` against the live site |

@@ -1,0 +1,32 @@
+{
+  "metadata": {
+    "description": "Spec check test network."
+  },
+  "llm_config": {
+    "model_name": "mock-model"
+  },
+  "max_iterations": 4,
+  "tools": [
+    {
+      "name": "front",
+      "function": {
+        "description": "Front agent that names a tool that does not exist.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "Call ghost.",
+      "tools": [
+        "ghost"
+      ]
+    }
+  ]
+}

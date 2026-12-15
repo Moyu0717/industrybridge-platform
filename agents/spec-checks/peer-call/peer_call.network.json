@@ -1,0 +1,37 @@
+{
+  "metadata": {
+    "description": "Spec check test network."
+  },
+  "llm_config": {
+    "model_name": "mock-model"
+  },
+  "max_iterations": 4,
+  "link_slots": {
+    "sponsors": {
+      "description": "Sponsor Scout peer network on another site."
+    }
+  },
+  "tools": [
+    {
+      "name": "organiser_helper",
+      "function": {
+        "description": "Helps an organiser; asks the sponsors peer.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "Call sponsors with the event details.",
+      "tools": [
+        "sponsors"
+      ]
+    }
+  ]
+}

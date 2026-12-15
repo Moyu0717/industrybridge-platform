@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI model settings · IndustryBridge agents</title>
+  <meta name="description" content="Choose how the IndustryBridge agents reach an AI model: the free site router, or your own provider key kept in this browser." />
+  <style>
+    :root { --primary: #1f4fd8; --fg: #14213d; --muted: #5b6b86; --line: #e3e8f2; --ok: #2f7d4f; --bad: #b4233c; --warn: #9a5b00; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; background: #f5f7fb; color: var(--fg); }
+    .ib-top { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: #fff; border-bottom: 1px solid var(--line); }
+    .ib-top a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    .ib-top .ib-title { font-weight: 700; font-size: 17px; }
+    main { max-width: 760px; margin: 0 auto; padding: 22px 18px 60px; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+    h2 { font-size: 16px; margin: 0 0 6px; }
+    p { margin: 6px 0; line-height: 1.5; font-size: 14px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .now { display: flex; align-items: center; gap: 12px; }
+    .now .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); flex: none; }
+    .now.own .dot { background: var(--primary); }
+    .now strong { font-size: 15px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); margin-top: 10px; }
+    input, select { font: inherit; font-size: 14px; color: var(--fg); padding: 8px 10px; border: 1px solid #cdd5e3; border-radius: 8px; background: #fff; }
+    .keyrow { display: flex; gap: 8px; }
+    .keyrow input { flex: 1; }
+    .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--primary); background: var(--primary); color: #fff; cursor: pointer; }
+    button.ghost { background: #fff; color: var(--primary); }
+    button.danger { background: #fff; color: var(--bad); border-color: #e8b9c2; }
+    button:disabled { opacity: .5; cursor: default; }
+    ul.rules { margin: 6px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+    .msg { margin-top: 10px; font-size: 13.5px; min-height: 1.2em; }
+    .msg.ok { color: var(--ok); } .msg.bad { color: var(--bad); } .msg.warn { color: var(--warn); }
+    .saved { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .saved .row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+    .saved .row.sel { border-color: var(--primary); background: #f3f6fe; }
+    .saved .row .grow { flex: 1; min-width: 0; font-size: 13.5px; }
+    .saved .row button { padding: 5px 10px; font-size: 13px; }
+    a { color: var(--primary); }
+  </style>
+</head>
+<body>
+  <header class="ib-top">
+    <a href="./index.html">← Agents</a>
+    <span class="ib-title">AI model settings</span>
+  </header>
+  <main>
+    <section class="card" aria-live="polite">
+      <div class="now" id="now"><span class="dot"></span><div><strong id="now-title">…</strong><p class="muted" id="now-sub"></p></div></div>
+    </section>
+
+    <section class="card">
+      <h2>Free site router (default)</h2>
+      <p>You don't need a key. The agents use IndustryBridge's own router, which only sends to AI providers that do not
+        train on your data (Groq, then Cloudflare). Each visitor gets about 150 model calls a day.</p>
+      <div class="btns"><button type="button" id="use-site">Use the free router</button></div>
+    </section>
+
+    <section class="card">
+      <h2>Your own key (optional)</h2>
+      <p>Use this if the free router is busy, or you want a different model. You pay your provider, if it charges.</p>
+      <label>Provider
+        <select id="provider"></select>
+      </label>
+      <p class="muted" id="provider-note"></p>
+      <label>API key
+        <span class="keyrow">
+          <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key" />
+          <button type="button" class="ghost" id="show-key" aria-pressed="false">Show</button>
+        </span>
+      </label>
+      <label>Model <input id="model" type="text" spellcheck="false" /></label>
+      <label>Router address (OpenAI-compatible) <input id="router" type="url" spellcheck="false" /></label>
+      <div class="btns">
+        <button type="button" id="save">Save and use this key</button>
+        <button type="button" class="ghost" id="check">Check the key</button>
+      </div>
+      <div class="msg" id="msg" role="status"></div>
+      <div class="saved" id="saved"></div>
+    </section>
+
+    <section class="card">
+      <h2>Where your key goes</h2>
+      <ul class="rules">
+        <li>It is saved only in this browser. Nothing is uploaded to IndustryBridge.</li>
+        <li>It is sent only to the provider's address above, when an agent calls a model.</li>
+        <li>Partner networks on other sites (for example Sponsor Scout) never get it: they run here, in your browser, and only their published files are downloaded.</li>
+        <li>It is never put in a prompt, a link or the address bar. A key in a link is removed and ignored.</li>
+        <li>Delete it here at any time, or clear this site's data in your browser.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script type="module">
+    import {
+      loadByokStore, getSelectedByokProfile, upsertByokProfile, selectByokProfile, deleteByokProfile, saveTabByokSetup,
+    } from "./runtime/byok.js";
+    import { API_KEY_PROVIDERS, providerForApiKey } from "./runtime/ui.js";
+
+    const $ = (id) => document.getElementById(id);
+    const SITE_ROUTER = "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/agent-llm";
+    const CUSTOM = { name: "Other (OpenAI-compatible)", router: "", model: "", keyUrl: "", accessNote: "" };
+    const providers = [...API_KEY_PROVIDERS, CUSTOM];
+    const tail = (k) => (k && k.length > 8 ? "…" + k.slice(-4) : "set");
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const say = (text, kind = "") => { const m = $("msg"); m.textContent = text; m.className = "msg " + kind; };
+
+    $("provider").innerHTML = providers.map((p, i) => `<option value="${i}">${esc(p.name)}${p.accessNote ? " · " + esc(p.accessNote) : ""}</option>`).join("");
+    const fillProvider = (p, keepKey = true) => {
+      $("router").value = p.router; $("model").value = p.model;
+      $("provider-note").innerHTML = p.keyUrl ? `Create a key at <a href="${esc(p.keyUrl)}" target="_blank" rel="noopener noreferrer">${esc(new URL(p.keyUrl).host)}</a>.` : "Enter the router address and model your provider gives you.";
+      if (!keepKey) $("key").value = "";
+    };
+    $("provider").addEventListener("change", () => fillProvider(providers[Number($("provider").value)]));
+    $("key").addEventListener("input", () => {
+      const p = providerForApiKey($("key").value);
+      if (p && providers[Number($("provider").value)] !== p) { $("provider").value = String(providers.indexOf(p)); fillProvider(p); }
+    });
+    $("show-key").addEventListener("click", (e) => {
+      const show = $("key").type === "password";
+      $("key").type = show ? "text" : "password"; e.target.textContent = show ? "Hide" : "Show"; e.target.setAttribute("aria-pressed", String(show));
+    });
+
+    function render() {
+      const store = loadByokStore();
+      const sel = getSelectedByokProfile(store);
+      const own = !!(sel && sel.key);
+      $("now").classList.toggle("own", own);
+      $("now-title").textContent = own ? `Using your own key: ${sel.name}` : "Using the free site router";
+      $("now-sub").textContent = own
+        ? `Model ${sel.model || "(provider default)"} · key ${tail(sel.key)} · sent only to ${new URL(sel.router || SITE_ROUTER).host}`
+        : "No key needed. Groq or Cloudflare, providers that do not train on your data.";
+      $("use-site").disabled = !own;
+      $("saved").innerHTML = store.profiles.length
+        ? `<p class="muted">Saved in this browser</p>` + store.profiles.map((p) => `
+          <div class="row${p.id === store.selectedId ? " sel" : ""}">
+            <div class="grow"><strong>${esc(p.name)}</strong> · ${esc(p.model || "default model")} · key ${esc(tail(p.key))}</div>
+            ${p.id === store.selectedId ? '<span class="muted">in use</span>' : `<button type="button" class="ghost" data-use="${esc(p.id)}">Use</button>`}
+            <button type="button" class="danger" data-del="${esc(p.id)}">Delete</button>
+          </div>`).join("")
+        : "";
+    }
+
+    $("saved").addEventListener("click", (e) => {
+      const use = e.target.closest("[data-use]"), del = e.target.closest("[data-del]");
+      if (use) { selectByokProfile(use.dataset.use); saveTabByokSetup(null); say("Switched. Open the agents again to use it.", "ok"); }
+      if (del) { deleteByokProfile(del.dataset.del); saveTabByokSetup(null); say("Deleted from this browser.", "ok"); }
+      render();
+    });
+
+    $("use-site").addEventListener("click", () => {
+      selectByokProfile(""); saveTabByokSetup(null);
+      say("The agents will use the free site router. Your saved keys stay here until you delete them.", "ok");
+      render();
+    });
+
+    function readForm() {
+      const key = $("key").value.trim(), model = $("model").value.trim(), router = $("router").value.trim().replace(/\/$/, "");
+      if (!key) throw new Error("Paste your API key first.");
+      let u; try { u = new URL(router); } catch { throw new Error("Enter the provider's full router address (https://…)."); }
+      if (u.protocol !== "https:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname)) throw new Error("The router address must use https, so the key is encrypted on the way.");
+      if (u.origin === new URL(SITE_ROUTER).origin) throw new Error("That is the free site router. It needs no key: use the button above instead.");
+      return { key, model, router };
+    }
+
+    $("save").addEventListener("click", () => {
+      try {
+        const f = readForm();
+        const p = providers[Number($("provider").value)];
+        upsertByokProfile({ ...f, name: p === CUSTOM ? new URL(f.router).host : p.name }, { select: true });
+        saveTabByokSetup(null);
+        $("key").value = ""; $("key").type = "password"; $("show-key").textContent = "Show";
+        say("Saved in this browser. The agents now use your key.", "ok");
+        render();
+      } catch (e) { say(e.message, "bad"); }
+    });
+
+    // Lists the provider's models with the key: the key goes only to the router address in the form.
+    $("check").addEventListener("click", async () => {
+      let f; try { f = readForm(); } catch (e) { say(e.message, "bad"); return; }
+      say("Checking with " + new URL(f.router).host + "…");
+      try {
+        const headers = /anthropic\.com/.test(f.router)
+          ? { "x-api-key": f.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }
+          : { Authorization: "Bearer " + f.key };
+        const r = await fetch(f.router + "/models", { headers, referrerPolicy: "no-referrer" });
+        if (r.status === 401 || r.status === 403) { say("The provider refused this key. Check you copied all of it.", "bad"); return; }
+        if (!r.ok) { say(`The provider answered ${r.status}. The key may still work; try it in the agents.`, "warn"); return; }
+        const ids = ((await r.json()).data || []).map((m) => m.id);
+        const has = !f.model || ids.includes(f.model) || ids.includes("models/" + f.model);
+        say(has ? `The key works (${ids.length} models).` : `The key works, but "${f.model}" is not in its model list. Pick one it offers.`, has ? "ok" : "warn");
+      } catch (e) {
+        say("Could not reach the provider from this page (" + e.message + "). Some providers block browser checks; the key may still work in the agents.", "warn");
+      }
+    });
+
+    const sel = getSelectedByokProfile();
+    const start = sel ? providers.findIndex((p) => p.router && p.router === sel.router) : 1;
+    $("provider").value = String(start >= 0 ? start : providers.length - 1);
+    fillProvider(providers[Number($("provider").value)]);
+    if (sel && start < 0) { $("router").value = sel.router; $("model").value = sel.model; }
+    render();
+  </script>
+</body>
+</html>
