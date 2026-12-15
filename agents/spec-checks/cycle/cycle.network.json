@@ -1,0 +1,37 @@
+{
+  "metadata": {
+    "description": "Spec check test network."
+  },
+  "llm_config": {
+    "model_name": "mock-model"
+  },
+  "max_iterations": 4,
+  "link_slots": {
+    "again": {
+      "description": "Points back at this same network (a cycle)."
+    }
+  },
+  "tools": [
+    {
+      "name": "loop_agent",
+      "function": {
+        "description": "Calls a link that points back to its own network.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "Call again.",
+      "tools": [
+        "again"
+      ]
+    }
+  ]
+}

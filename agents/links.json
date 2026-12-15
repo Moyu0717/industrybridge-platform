@@ -1,6 +1,8 @@
 {
   "version": 1,
   "networks": {
-    "industrybridge": {}
+    "industrybridge": {
+      "sponsors": "https://ib-sponsor-scout.netlify.app/sponsor_scout"
+    }
   }
 }

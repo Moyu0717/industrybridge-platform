@@ -1,0 +1,37 @@
+{
+  "metadata": {
+    "description": "Spec check test network."
+  },
+  "llm_config": {
+    "model_name": "mock-model"
+  },
+  "max_iterations": 4,
+  "link_slots": {
+    "untrusted": {
+      "description": "A peer on an origin this site denies."
+    }
+  },
+  "tools": [
+    {
+      "name": "caller",
+      "function": {
+        "description": "Calls a peer on a denied origin.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "Call untrusted.",
+      "tools": [
+        "untrusted"
+      ]
+    }
+  ]
+}
