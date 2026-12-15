@@ -24,54 +24,19 @@
 <body>
 <main>
   <div class="eyebrow">Demo reset · <span id="ch">CH001</span></div>
-  <h1>Reset the demo challenge?</h1>
-  <p>This puts the challenge back to <b>Briefed</b>, ready for a fresh <b>Find solvers</b> run.</p>
+  <h1>Reset is moving to the new system</h1>
+  <p>The old reset ran inside the Google Sheet. The new IndustryBridge database has no reset action yet, so this page cannot reset a challenge.</p>
   <ul>
-    <li>Deletes its candidates, bids and counter-offers</li>
-    <li>Old invite links for it will say "Invitation not found"</li>
-    <li>The AI writes the brief again (about 15 seconds)</li>
+    <li>To start a demo again, ask an admin to reload the demo data (the seed script)</li>
+    <li>Or run <b>Find solvers</b> again on the challenge: the shortlist is rebuilt, and solvers who were already invited or sent a bid are kept</li>
   </ul>
-  <button id="go" type="button">Reset now</button><a class="appback" href="https://www.appsheet.com/start/3c8d21c8-f397-42bd-965b-6777d2ea35f1">&larr; Back to AppSheet</a>
+  <button id="go" type="button" disabled>Reset now</button><a class="appback" href="index.html">&larr; IndustryBridge</a>
   <div id="status" role="status" aria-live="polite"></div>
 </main>
 <script>
-  const API = (() => { try { return localStorage.getItem('ib-bridge-api'); } catch (e) { return null; } })()
-    || 'https://script.google.com/macros/s/AKfycbwJBZi2BdHdqgKZHU8Za8WcGeRW4sYEL27pDENgnPhOSNZLqHMOeTmI0690Nu9t_BhpUg/exec';
-  const q = new URLSearchParams(location.search), ch = q.get('ch') || 'CH001', k = q.get('k') || '';
-  const $ = id => document.getElementById(id), status = $('status');
-  $('ch').textContent = ch;
-  if (!k) { $('go').disabled = true; status.className = 'bad'; status.textContent = 'This reset link has no key. Open it from the Reset button in the IndustryBridge app.'; }
-  $('go').addEventListener('click', async () => {
-    $('go').disabled = true; status.className = ''; status.textContent = 'Resetting… the AI is rewriting the brief.';
-    try {
-      const r = await fetch(API + '?' + new URLSearchParams({ api: 'resetDemo', ch, k }));
-      const j = await r.json();
-      if (!j.ok) throw new Error(j.error || 'Reset failed.');
-      status.className = 'ok';
-      status.textContent = `Done (${j.time}). ${ch} is Briefed again. Go back to the app, Sync, then tap Find solvers.`;
-    } catch (e) {
-      // The reset often finishes on the server even when the browser loses the long reply ("Failed to fetch").
-      // So check the challenge itself before calling it an error.
-      status.textContent = 'Checking the result…';
-      if (await resetLooksDone()) {
-        status.className = 'ok';
-        status.textContent = `Done. ${ch} is Briefed again with no candidates. Go back to the app, Sync, then tap Find solvers.`;
-      } else {
-        status.className = 'bad'; status.textContent = (e.message || 'Could not reach IndustryBridge.') + ' Wait a minute and try again.'; $('go').disabled = false;
-      }
-    }
-  });
-  async function resetLooksDone() {
-    for (let i = 0; i < 6; i++) {
-      try {
-        const j = await (await fetch(API + '?' + new URLSearchParams({ api: 'live', ch }))).json();
-        const st = (j.challenge || {}).status;
-        if (j.ok && /briefed/i.test(st || '') && !(j.cands || []).length) return true;
-      } catch (e) {}
-      await new Promise(r => setTimeout(r, 5000));
-    }
-    return false;
-  }
+  // No call to the old Apps Script. When the bridge API gets an admin reset action, wire the button to it here.
+  const ch = new URLSearchParams(location.search).get('ch') || 'CH001';
+  document.getElementById('ch').textContent = ch;
 </script>
 </body>
 </html>
