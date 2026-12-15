@@ -280,7 +280,7 @@ jobs:
       - name: Demo AI jury (#16)
         if: ${{ inputs.demo_jury }}
         run: |
-          S=$(/tmp/sql.sh "select s.id from public.submissions s where s.is_demo order by s.created_at limit 1" | jq -r '.[0].id // empty')
+          S=$(/tmp/sql.sh "select s.id from public.submissions s where s.is_demo order by s.title limit 1" | jq -r '.[0].id // empty')
           [ -n "$S" ] || { echo "no demo submission"; exit 1; }
           before=$(/tmp/sql.sh "select count(*) as n from public.ai_jury_reviews where submission_id = '$S'" | jq -r '.[0].n')
           /tmp/sql.sh "insert into public.jobs (kind, payload) values ('jury.panel', jsonb_build_object('submission_id', '$S', 'is_demo', true))" > /dev/null
