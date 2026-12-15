@@ -5969,9 +5969,9 @@ hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState
 </script>
 <script>
 /* ===== Meetup-only mode (meetup.html opens index.html?meetup=1) =====
-   Shows only the Meetup Hall, no top bar. Students come live from the AppSheet Members table
-   (Apps Script engine, ?api=hall: Members + Hall_Record + Rooms, no emails). ?me=<member_id> makes that student "you".
-   If the engine can't be reached, the built-in demo students stay. */
+   Shows only the Meetup Hall, no top bar. Students come live from Supabase (profile_cards) for signed-in users
+   (profile_cards + hall_records + open rooms, never emails). The signed-in student is "you".
+   Signed out, or if Supabase can't be reached, the built-in demo students stay. */
 (function(){
   const q=new URLSearchParams(location.search);
   if(q.get('meetup')!=='1')return;
@@ -5987,18 +5987,39 @@ hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState
   try{prev?localStorage.setItem('ib-role',prev):localStorage.removeItem('ib-role')}catch(e){}
   addEventListener('hashchange',()=>{if(location.hash!=='#hall')go('hall')});
   go('hall');
-  const badge=document.createElement('div');badge.className='meetup-sync';badge.innerHTML='<i></i>Syncing students from AppSheet…';
+  const badge=document.createElement('div');badge.className='meetup-sync';badge.innerHTML='<i></i>Loading students…';
   $('#hall-stage').appendChild(badge);
-  let api=null;try{api=localStorage.getItem('ib-bridge-api')}catch(e){}
-  api=api||'https://script.google.com/macros/s/AKfycbwJBZi2BdHdqgKZHU8Za8WcGeRW4sYEL27pDENgnPhOSNZLqHMOeTmI0690Nu9t_BhpUg/exec';
-  fetch(api+'?api=hall').then(r=>r.json()).then(d=>{
-    if(!d.ok)throw new Error(d.error||'engine error');
+  hallData().then(d=>{
     const n=apply(d);if(!n)throw new Error('no students yet');
-    badge.classList.add('ok');badge.innerHTML=`<i></i>Live from AppSheet · ${n} students`;
-  }).catch(e=>{badge.remove();console.warn('Meetup Hall sync:',e.message)});
+    badge.classList.add('ok');badge.innerHTML=`<i></i>Live · ${n} students`;
+  }).catch(e=>{
+    if(/sign in/i.test(e.message)){badge.innerHTML='<i></i>Sample students · sign in to see real ones';return}
+    badge.remove();console.warn('Meetup Hall sync:',e.message)});
+
+  // Students from Supabase: public profile cards (never emails), hall records and open rooms. Signed-in users only (RLS).
+  async function hallData(){
+    if(!window.IB||!IB.api)throw new Error('data layer not loaded');
+    const s=await IB.api.session();
+    if(!s)throw new Error('sign in first');
+    const sb=IB.api.client();
+    const [cards,recs,rooms,rms]=await Promise.all([
+      sb.from('profile_cards').select('id,full_name,university,title,bio,skills,looking_for,portfolio_url,github_url,linkedin_url').limit(60),
+      sb.from('hall_records').select('user_id,program_name,result,project').limit(400),
+      sb.from('rooms').select('id,host_id,description,need,program:programs(title)').eq('status','open').limit(40),
+      sb.from('room_members').select('room_id,user_id,state').limit(400),
+    ]);
+    if(cards.error)throw new Error(cards.error.message);
+    const hist=recs.data||[],rm=rms.data||[];
+    return {me:s.user.id,
+      members:(cards.data||[]).filter(c=>c.full_name).map(c=>({id:c.id,name:c.full_name,uni:c.university||'',title:c.title||'',bio:c.bio||'',
+        skills:c.skills||[],need:c.looking_for||[],links:{github:c.github_url,linkedin:c.linkedin_url,portfolio:c.portfolio_url},
+        hist:hist.filter(r=>r.user_id===c.id).map(r=>[r.program_name,r.result,r.project||''])})),
+      rooms:(rooms.data||[]).map(r=>({host:r.host_id,desc:r.description||'',need:r.need||[],program:(r.program&&r.program.title)||'',
+        members:rm.filter(x=>x.room_id===r.id&&x.state==='accepted').map(x=>({id:x.user_id,state:x.state}))}))};
+  }
 
   function apply(d){
-    const me=q.get('me')||'';
+    const me=d.me||'';
     const res=r=>/win/i.test(r)?'Winner':/final/i.test(r)?'Finalist':'Joined';
     const sps=[...new Set(HALL.map(h=>h.sp))];
     const evIds=hallEvents().map(p=>p.id);
@@ -6023,7 +6044,7 @@ hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState
         hist:(mine.hist||[]).map(([a,b,c])=>[a||'Hackathon',res(b),c||''])});
       myCard.done=!!(myCard.skills.length&&myCard.need.length);
     }
-    // rooms: AppSheet rooms if there are any, otherwise the demo rooms re-cast with the real students
+    // rooms: the open rooms if there are any, otherwise the demo rooms re-cast with the real students
     const proto=HALL.map(h=>h.n),cast={};proto.forEach((n,i)=>{if(people[i])cast[n]=people[i].n});
     const live=(d.rooms||[]).filter(r=>r.host||r.members.length);
     if(live.length){

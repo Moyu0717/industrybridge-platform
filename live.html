@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="bridge-pages.css">
 <style>
-/* Always dark: this is the second screen next to AppSheet in the demo.
+/* Always dark: this is the second screen next to the IndustryBridge app in the demo.
    Layout: pipeline rail + metric strip on top, live network canvas (left), shortlist + agent trace (right). */
 :root{
   --bg:#07090a;--panel:rgba(18,22,20,.72);--line:rgba(190,220,170,.12);--line2:rgba(190,220,170,.22);
@@ -155,7 +155,7 @@ body{min-height:100vh;display:flex;flex-direction:column;
 </style>
 </head>
 <body>
-<div class="top"><div class="in"><a class="brand" href="index.html">IndustryBridge</a><span class="live"><i></i>LIVE</span><a class="appback" href="https://www.appsheet.com/start/3c8d21c8-f397-42bd-965b-6777d2ea35f1">&larr; Back to AppSheet</a><span class="sync">Synced with AppSheet</span></div></div>
+<div class="top"><div class="in"><a class="brand" href="index.html">IndustryBridge</a><span class="live"><i></i>LIVE</span><a class="appback" href="index.html">&larr; IndustryBridge</a><span class="sync">Live from IndustryBridge</span></div></div>
 <main class="wrap">
   <div class="hd">
     <div><div class="id" id="cid">Challenge</div><h1 id="title">Connecting…</h1></div>
@@ -186,6 +186,9 @@ body{min-height:100vh;display:flex;flex-direction:column;
     </div>
   </div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="supabase-config.js"></script>
+<script src="api.js"></script>
 <script src="bridge-pages.js"></script>
 <script>
 const {call,param,$,esc,num,reduced}=IB;
@@ -194,7 +197,9 @@ const STAGES=[['Brief',/brief/i],['Scout',/scout|search|finding|matching|running
 let POOL={experts:[],partners:[]},SEL=null,seenRuns=new Set(),candSig='',working=false,t0=0,read=0,pap=0,ptc=0,scanT=null,timerT=null,queue=[],firstLoad=true;
 // invite step: which invites we've already shown, and whether a replay owns the screen
 let invSeen=new Set(),firstExtras=true,replaying=false;
-const EXAMPLE=param('example')||'CH47b29';   // a challenge that went all the way (shortlist → invites → bid → project)
+const EXAMPLE=param('example')||(IB.live?'':'CH47b29');   // a challenge that went all the way (shortlist → invites → bid → project)
+const KEY=param('ck')?{ck:param('ck')}:{};   // client link key; a signed-in owner needs none
+let LABEL=C;
 
 /* ---------------- canvas network (organic drift, data particles, glowing links) ---------------- */
 const cv=$('cv'),ctx=cv.getContext('2d'),wrapEl=$('cvwrap');
@@ -249,7 +254,7 @@ function frame(t){
   const pul=.5+.5*Math.sin(t*.003),g=ctx.createRadialGradient(core.x,core.y,0,core.x,core.y,70);
   g.addColorStop(0,rgba(COL.lime,(working?.32:.18)+.1*pul));g.addColorStop(1,rgba(COL.lime,0));ctx.fillStyle=g;ctx.beginPath();ctx.arc(core.x,core.y,70,0,6.283);ctx.fill();
   ctx.fillStyle='#0b0e0c';ctx.strokeStyle=rgba(COL.lime,.9);ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(core.x,core.y,27,0,6.283);ctx.fill();ctx.stroke();
-  ctx.fillStyle='#eef2ea';ctx.font='600 11px "JetBrains Mono",monospace';ctx.textAlign='center';ctx.fillText(C,core.x,core.y+4);ctx.textAlign='left';
+  ctx.fillStyle='#eef2ea';ctx.font='600 11px "JetBrains Mono",monospace';ctx.textAlign='center';ctx.fillText(LABEL,core.x,core.y+4);ctx.textAlign='left';
   // keep the floating tag pinned to its node
   if(tagNode){const k=nodes.indexOf(tagNode);if(k>=0){$('tag').style.left=P[k][0]+'px';$('tag').style.top=P[k][1]+'px'}}
   requestAnimationFrame(frame);
@@ -258,7 +263,7 @@ let tagNode=null,tagT=null;
 function tag(n,title,sub){tagNode=n;const el=$('tag');el.innerHTML=`<b>${esc(title)}</b>${esc(sub||'')}`;el.style.opacity=1;clearTimeout(tagT);tagT=setTimeout(()=>{el.style.opacity=0},1500)}
 function shoot(k){parts.push({n:k,u:0,s:.012+Math.random()*.01,b:(Math.random()-.5)*120})}
 
-/* ---------------- live logic (same data as AppSheet) ---------------- */
+/* ---------------- live logic (same data as the IndustryBridge app) ---------------- */
 function scan(on){
   clearInterval(scanT);$('netNote').textContent=on?'reading':'idle';if(!on)return;
   scanT=setInterval(()=>{
@@ -367,8 +372,8 @@ function extras(L){
     let f=row.querySelector('.flags');if(!t){f&&f.remove();return}if(!f){f=document.createElement('div');f.className='flags';row.appendChild(f)}f.innerHTML=t});
 }
 async function tick(){
-  let L;try{L=await call('live',{ch:C})}catch(e){setState('','Offline · retrying');return}
-  const ch=L.challenge;$('title').textContent=ch.title;$('cid').textContent=ch.challenge_id+(ch.owner?' · '+ch.owner:'');setTimeout(()=>extras(L),0);
+  let L;try{L=await call('live',{ch:C,...KEY})}catch(e){setState('',/not valid|not found|sign in/i.test(e.message)?e.message:'Offline · retrying');return}
+  const ch=L.challenge;LABEL=ch.challenge_id||C;$('title').textContent=ch.title;$('cid').textContent=ch.challenge_id+(ch.owner?' · '+ch.owner:'');setTimeout(()=>extras(L),0);
   const newRuns=L.runs.filter(r=>!seenRuns.has(r.run_id));
   newRuns.forEach(r=>{seenRuns.add(r.run_id);addRun(r,!firstLoad)});
   const sig=L.cands.map(c=>c.cand_id+':'+c.score).sort().join('|');
@@ -390,8 +395,8 @@ async function tick(){
 }
 /* Replay the whole story from the sheet: agents read → rank → client invites → Guardian + Messenger → bids → project */
 function replay(){
-  call('live',{ch:C}).then(L=>{
-    if(!L.cands.length){if(EXAMPLE!==C)location.href=`?ch=${encodeURIComponent(EXAMPLE)}&replay=1`;return}
+  call('live',{ch:C,...KEY}).then(L=>{
+    if(!L.cands.length){if(EXAMPLE&&EXAMPLE!==C)location.href=`?ch=${encodeURIComponent(EXAMPLE)}&replay=1`;return}
     queue.forEach(clearTimeout);queue=[];replaying=true;
     const all=L.cands,plain=all.map(c=>Object.assign({},c,{invited:false,bid:false}));
     $('ready').classList.remove('on');$('dec').hidden=true;$('win').hidden=true;$('brief').hidden=true;
