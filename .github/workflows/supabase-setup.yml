@@ -41,6 +41,13 @@ on:
         description: "Put P001's 12 demo students in the Meetup Hall and let team_builder propose teams (they stay proposed)"
         type: boolean
         default: false
+      demo_jury:
+        description: "Run the AI jury (5 judges + debate + chair) on one demo submission and print the verdict (#16)"
+        type: boolean
+        default: false
+      demo_program:
+        description: "One sentence -> full program plan with program_designer; prints the plan (#16)"
+        default: ""
       ping_body:
         description: 'llm-ping body: {} = one model per provider, {"all":true} = every model, add "list":true for each provider model list'
         default: "{}"
@@ -269,3 +276,32 @@ jobs:
           /tmp/sql.sh "select tp.name, tp.score, tp.why, (select jsonb_agg(pr.full_name || ' (' || (tp.roles ->> pr.id::text) || ')') from public.profiles pr where pr.id = any(tp.members)) as members
             from public.team_proposals tp where tp.program_id = '$P' and tp.status = 'proposed' order by tp.name" | jq -c '.[]'
           /tmp/sql.sh "select status, left(coalesce(note,''),200) as note, output from public.agent_runs where agent = 'team_builder' order by started_at desc limit 1" | jq -c '.[]'
+
+      - name: Demo AI jury (#16)
+        if: ${{ inputs.demo_jury }}
+        run: |
+          S=$(/tmp/sql.sh "select s.id from public.submissions s where s.is_demo order by s.title limit 1" | jq -r '.[0].id // empty')
+          [ -n "$S" ] || { echo "no demo submission"; exit 1; }
+          before=$(/tmp/sql.sh "select count(*) as n from public.ai_jury_reviews where submission_id = '$S'" | jq -r '.[0].n')
+          /tmp/sql.sh "insert into public.jobs (kind, payload) values ('jury.panel', jsonb_build_object('submission_id', '$S', 'is_demo', true))" > /dev/null
+          for i in $(seq 1 24); do sleep 15
+            n=$(/tmp/sql.sh "select count(*) as n from public.ai_jury_reviews where submission_id = '$S'" | jq -r '.[0].n')
+            st=$(/tmp/sql.sh "select status from public.jobs where kind = 'jury.panel' order by created_at desc limit 1" | jq -r '.[0].status')
+            echo "$(date -u +%H:%M:%S) reviews: $n, job: $st"; [ "$n" != "$before" ] && break; [ "$st" = "failed" ] && break; done
+          /tmp/sql.sh "select s.title, r.verdict, (select jsonb_agg(jsonb_build_object('judge', j->>'judge', 'model', j->>'model', 'substitute', j->'substitute', 'scores', j->'scores')) from jsonb_array_elements(r.judges) j) as judges,
+            jsonb_array_length(r.debate) as debate_turns
+            from public.ai_jury_reviews r join public.submissions s on s.id = r.submission_id where r.submission_id = '$S' order by r.created_at desc limit 1" | jq '.[0]'
+          /tmp/sql.sh "select status, left(coalesce(error,''),300) as error from public.jobs where kind = 'jury.panel' order by created_at desc limit 1" | jq -c '.[]'
+
+      - name: Demo one sentence -> program (#16)
+        if: ${{ inputs.demo_program != '' }}
+        env:
+          BRIEF: ${{ inputs.demo_program }}
+        run: |
+          b=$(printf '%s' "$BRIEF" | sed "s/'/''/g")
+          PLAN=$(/tmp/sql.sh "insert into public.ai_plans (brief, status, is_demo) values ('$b', 'generating', true) returning id" | jq -r '.[0].id')
+          /tmp/sql.sh "insert into public.jobs (kind, payload) values ('program.design', jsonb_build_object('plan_id', '$PLAN'))" > /dev/null
+          for i in $(seq 1 24); do sleep 15
+            st=$(/tmp/sql.sh "select status from public.ai_plans where id = '$PLAN'" | jq -r '.[0].status')
+            echo "$(date -u +%H:%M:%S) plan: $st"; [ "$st" != "generating" ] && break; done
+          /tmp/sql.sh "select to_jsonb(p) - 'created_by' as plan from public.ai_plans p where id = '$PLAN'" | jq '.[0].plan'

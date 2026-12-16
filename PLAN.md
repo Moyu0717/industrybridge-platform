@@ -395,7 +395,7 @@ Rule for every feature: **MCP reads, registered actions write** (the runtime ask
 
 #### 8.7.3 AI jury panel with debate
 
-- Four judge agents with different viewpoints score each submission on the program's rubric: sponsor (business value), technical, UX, social impact.
+- Five judge agents with different viewpoints score each submission on the program's rubric: sponsor (business value), technical, UX, social impact, local relevance (Malaysia).
 - They score alone first, then read each other's notes and debate one round, then a `jury_chair` writes the consensus score with the minority opinion kept.
 - The human judge sees scores, the debate and the dissent, and makes the final call. Replaces the old single first-pass judge.
 - Demo moment: the technical judge and the sponsor judge disagree; the chair explains the final score and keeps the dissent.
@@ -581,7 +581,7 @@ Four phases, dated by the two deadlines (all times MYT). Estimates assume two to
 | M29 | MCP servers ib-data, ib-match, ib-research as Edge Functions (8.7 base); shared prompts and limits | M4, M5, M10 | an MCP client lists and calls every tool; RLS applies |
 | M30 | Personal agents (8.7.1): generated per-profile networks, "My agent" settings, offers table, make\_offer floor check, procurement agent, 3-round negotiation in the bid room | M26, M29 | three expert agents negotiate with a company agent; no offer goes under a floor; nothing binds without a human accept |
 | M31 | Meetup Hall team forming (8.7.2): matching + team cards in week 1; walking avatars and speech bubbles in Phase 2 | M29, M20 | 12 seeded students end in balanced teams that each student can accept or decline |
-| M32 | Jury panel (8.7.3) and one sentence → hackathon (8.7.4); replaces the single judge and plan generator in M17 | M29 | a submission gets 4 scores, a debate and a consensus with dissent; one sentence gives a full program page |
+| M32 | Jury panel (8.7.3) and one sentence → hackathon (8.7.4); replaces the single judge and plan generator in M17 | M29 | a submission gets 5 scores, a debate and a consensus with dissent; one sentence gives a full program page |
 | M33 | Live agent graph (8.7.6): simple panel in week 1; standalone open-source web component in Phase 2 | M10 | every agent call, tool, action, block and token count shows live |
 | M34 | Trust card + red team (8.7.5): ib-trust verify\_agent, trust card before peer approval, auditor test suite in CI | M26, M27, M30 | every auditor attack is blocked; a tampered peer shows a red card |
 
