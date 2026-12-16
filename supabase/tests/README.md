@@ -64,3 +64,14 @@ once the challenge is closed.
 ```sh
 node offers.test.mjs
 ```
+
+# Personal agents test (T2.4, #26: "My agent" card, public card, procurement limits)
+
+`save_my_agent` (opt-in card, unique handle), `public_agent(handle)` readable by anyone with no email and no floor,
+`start_negotiation(challenge, target, ceiling)` only for the client and only while the challenge is open for offers,
+one queued `offers.negotiate` job per challenge, and the target/ceiling readable only by the client.
+The agents themselves are tested in `functions/tests/negotiation.test.ts`.
+
+```sh
+node personal_agents_sql.test.mjs
+```
