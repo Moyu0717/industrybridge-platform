@@ -20,3 +20,7 @@ verify_jwt = false
 # Browser agent network's default router (T2.1, #23): visitors have no JWT; it limits calls per visitor itself.
 [functions.agent-llm]
 verify_jwt = false
+
+# Trust card (T2.6, #28): visitors ask for a peer's trust card without a login; it only reads/writes the pin log.
+[functions.ib-trust]
+verify_jwt = false

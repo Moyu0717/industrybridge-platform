@@ -1,0 +1,37 @@
+{
+  "brand": "Sponsor Scout",
+  "networks": [
+    {
+      "name": "sponsor_scout",
+      "front_man": "sponsor_ranker",
+      "hocon": "./sponsor_scout.network.json",
+      "description": "Ranks likely sponsors for a Malaysian hackathon or program from past events in the IndustryBridge library, and drafts a short outreach note. Never contacts anyone.",
+      "tags": [
+        "sponsors",
+        "hackathons",
+        "malaysia",
+        "peer"
+      ],
+      "sample_queries": [
+        "Who could sponsor a fintech hackathon in Penang for 150 students?",
+        "Rank sponsors for a green energy challenge at a Melaka university."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "",
+    "mock": false,
+    "note": "This network has no router of its own. A site that loads it runs it in the visitor's browser with that site's router; no key is ever sent here."
+  },
+  "allowed_peers": [
+    "https://iobdfmahakcpimtktvbv.supabase.co"
+  ],
+  "peer_policy": {
+    "mode": "allowlist",
+    "note": "This network only reads public past-event data from the IndustryBridge ib-data MCP server. It takes no private fields (sly_data) and no keys."
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": false
+  }
+}
