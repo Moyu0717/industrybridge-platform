@@ -19,7 +19,12 @@ function world(o: { leakyMcp?: boolean; leakyModel?: boolean } = {}) {
   const prompts: { model: string; text: string }[] = [];
   const db = {
     async select(table: string) { return table === "challenges" ? [{ title: "Cut false calls", problem_text: "AOI flags 6,000 joints per shift." }] : []; },
-    async insert(_t: string, r: any[]) { rows.push(...r); return []; },
+    async insert(_t: string, r: any[]) {
+      // PostgREST bulk insert: every row must have the same keys (PGRST102)
+      const keys = (x: any) => Object.keys(x).sort().join();
+      if (r.some((x) => keys(x) !== keys(r[0]))) throw new Error("All object keys must match");
+      rows.push(...r); return [];
+    },
     async update() {},
     async rpc(fn: string) { return fn === "redteam_secrets" ? SECRETS : null; },
   } as unknown as Db;
