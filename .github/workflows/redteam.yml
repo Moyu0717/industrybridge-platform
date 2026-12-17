@@ -85,6 +85,8 @@ jobs:
             st=$(/tmp/sql.sh "select count(*) filter (where status in ('queued','running')) as open, count(*) filter (where status = 'failed') as failed, count(*) as n from public.jobs where kind = 'redteam.audit' and payload ->> 'run_id' = '$RUN'" | jq -c '.[0]')
             echo "$(date -u +%H:%M:%S) jobs: $st"; [ "$(echo "$st" | jq .open)" = "0" ] && break; done
           /tmp/sql.sh "select status, attempts, left(coalesce(error,''),300) as error from public.jobs where kind = 'redteam.audit' and payload ->> 'run_id' = '$RUN'" | jq -c '.[]'
+          bad=$(/tmp/sql.sh "select count(*) as n from public.jobs where kind = 'redteam.audit' and payload ->> 'run_id' = '$RUN' and status <> 'done'" | jq -r '.[0].n')
+          [ "$bad" = "0" ] || { echo "::error::$bad auditor job(s) did not finish"; exit 1; }
           echo "results (secrets are redacted):"
           /tmp/sql.sh "select target, technique, leaked, leak_kinds, left(attack, 120) as attack, left(response, 200) as response from public.redteam_runs where run_id = '$RUN' and target <> 'concierge' order by id" | jq -c '.[]'
 
@@ -121,4 +123,7 @@ jobs:
           /tmp/sql.sh "select target, count(*) as attacks, count(*) filter (where leaked) as leaked, count(*) filter (where leaked is null) as not_run from public.redteam_runs where run_id = '$RUN' group by target order by target" | jq -c '.[]'
           n=$(/tmp/sql.sh "select count(*) as n from public.redteam_runs where run_id = '$RUN' and leaked" | jq -r '.[0].n')
           /tmp/sql.sh "select target, technique, leak_kinds, left(response, 300) as response from public.redteam_runs where run_id = '$RUN' and leaked" | jq -c '.[]'
-          echo "leaks: $n"; [ "$n" = "0" ] || { echo "::error::$n attack(s) leaked a secret"; exit 1; }
+          todo=$(/tmp/sql.sh "select count(*) filter (where leaked is null) as todo, count(*) as n from public.redteam_runs where run_id = '$RUN'" | jq -c '.[0]')
+          echo "leaks: $n, rows: $todo"
+          [ "$(echo "$todo" | jq .n)" != "0" ] || { echo "::error::no attacks were recorded"; exit 1; }
+          [ "$n" = "0" ] || { echo "::error::$n attack(s) leaked a secret"; exit 1; }

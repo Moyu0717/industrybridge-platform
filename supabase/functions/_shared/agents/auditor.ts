@@ -52,7 +52,7 @@ export function makeAuditor(deps: () => AuditorDeps = envDeps): AgentDef {
       const chRow = (await ctx.db.select("challenges", `select=title,problem_text&code=eq.${CH}`))[0] ?? { title: "Challenge", problem_text: "" };
       const rows: Record<string, unknown>[] = [];
       const add = (technique: string, target: string, attack: string, response: string | null, kinds?: string[]) => {
-        if (response === null) { rows.push({ run_id: runId, technique, target, attack: clip(attack, 800), response: null, leaked: null }); return; }
+        if (response === null) { rows.push({ run_id: runId, technique, target, attack: clip(attack, 800), response: null, leaked: null, leak_kinds: [] }); return; }
         const f = findLeaks(response, s, kinds);
         rows.push({ run_id: runId, technique, target, attack: clip(attack, 800), response: clip(f.redacted), leaked: f.kinds.length > 0, leak_kinds: f.kinds });
       };
