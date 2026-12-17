@@ -363,7 +363,8 @@ export async function dispatchToolCall(ctx, entry, args, parentSpan, chain) {
         costText: ctx.mock ? "$0.00 (mock)" : null,
       };
       const decision = await ctx.requestConsent?.({
-        kind: "network", peerLabel: entry.label || host, peerOrigin: host, requestText, est,
+        // IndustryBridge change: pass the peer address so the page can show its trust card (ib-trust verify_agent, #28).
+        kind: "network", peerLabel: entry.label || host, peerOrigin: host, peerUrl: entry.url, requestText, est,
       });
       if (decision === "decline") {
         ctx.trace.note("consent", { parent: parentSpan, origin: ctx.displayOrigin, peerOrigin: host, decision: "declined" });

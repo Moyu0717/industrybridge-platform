@@ -61,6 +61,8 @@ export async function boot(rootSelector = "#app", opts = {}) {
       && (runnerChoice === "langchain" || runnerChoice === "langgraph")) {
     await engine.enableLangChain();
   }
+  // IndustryBridge change: an optional trust check the consent prompt shows before a peer is contacted (#28).
+  engine.trustCheck = typeof opts.trustCheck === "function" ? opts.trustCheck : null;
   mountApp(root, { engine, trace, manifest });
   {
     const status = document.createElement("details");

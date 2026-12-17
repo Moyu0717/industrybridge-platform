@@ -842,8 +842,28 @@ export function mountApp(root, { engine, trace, manifest }) {
   });
 
   // --- cross-network consent (approve calls to other hosted networks) ------
-  engine.onConsent = (info) => new Promise((resolve) => {
+  engine.onConsent = (info) => new Promise(async (resolve) => {
     statusEl.classList.remove("busy");
+    // IndustryBridge change: before asking, show the peer's trust card (ib-trust verify_agent, #28). A red card
+    // blocks the contact: the visitor sees why, and there is no Allow button.
+    let trust = null;
+    if (info.kind === "network" && typeof engine.trustCheck === "function") {
+      statusText.textContent = `Checking ${info.peerLabel} before asking you…`;
+      try { trust = await engine.trustCheck(info); } catch (e) { trust = { verdict: "amber", html: `<div class="ib-trust ib-trust-amber">Trust check failed: ${escapeHtml(e.message)}</div>` }; }
+    }
+    if (trust?.verdict === "red") {
+      const el = document.createElement("div");
+      el.className = "ns-msg bot ns-consent";
+      el.innerHTML = `<div class="ns-consent-title">⛔ Not contacting <b>${escapeHtml(info.peerLabel)}</b></div>` +
+        `<div class="ns-consent-sub">${escapeHtml(info.peerOrigin)}</div>` + (trust.html || "") +
+        `<div class="ns-consent-done">✕ Blocked by the trust check</div>`;
+      msgs.appendChild(el);
+      msgs.scrollTop = msgs.scrollHeight;
+      statusEl.classList.add("busy");
+      statusText.textContent = "Skipping that partner…";
+      resolve("decline");
+      return;
+    }
     statusText.textContent = `Waiting for your OK to contact ${info.peerLabel}…`;
     const tokens = info.est?.totalTokens ? `~${Number(info.est.totalTokens).toLocaleString()} tokens` : "";
     const cost = info.est?.costText ? ` (~${info.est.costText})` : "";
@@ -853,6 +873,7 @@ export function mountApp(root, { engine, trace, manifest }) {
       `<div class="ns-consent-title">🔗 Contact <b>${escapeHtml(info.peerLabel)}</b> on your behalf?</div>` +
       `<div class="ns-consent-sub">${escapeHtml(info.peerOrigin)}${tokens ? " · est. " + escapeHtml(tokens) + escapeHtml(cost) : ""}</div>` +
       (info.requestText ? `<div class="ns-consent-req">“${escapeHtml(info.requestText.slice(0, 140))}”</div>` : "") +
+      (trust?.html || "") +
       `<div class="ns-consent-actions">` +
         `<button data-d="allow">Allow</button>` +
         `<button data-d="always">Always allow</button>` +

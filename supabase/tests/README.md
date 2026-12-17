@@ -75,3 +75,14 @@ The agents themselves are tested in `functions/tests/negotiation.test.ts`.
 ```sh
 node personal_agents_sql.test.mjs
 ```
+
+# Trust card + red team test (T2.6, #28)
+
+`agent_pins` (pinned on first sight, never re-pinned by a check; the team re-pins with `trust_pin_set`), `trust_checks`
+log and red count, `redteam_runs`, and `redteam_secrets()` (the fake demo secrets the auditor looks for). Visitors and
+logged-in users can read none of it or call none of it; only the service role (ib-trust, the jobs worker) can.
+verify_agent itself and the auditor are tested in `functions/tests/trust.test.ts` and `functions/tests/auditor.test.ts`.
+
+```sh
+node trust_redteam_sql.test.mjs
+```

@@ -21,12 +21,13 @@
     <a href="../index.html" aria-label="Back to IndustryBridge">← IndustryBridge</a>
     <span class="ib-title">Agent network</span>
     <span class="ib-note">Runs in your browser. Free to use without a key; actions that save or send anything ask you first.
-      <a href="./agent-manifest.json">Published network</a> · <a href="./settings.html">AI model settings</a> · <a href="./spec-checks.html">Spec checks</a></span>
+      <a href="./agent-manifest.json">Published network</a> · <a href="./settings.html">AI model settings</a> · <a href="./spec-checks.html">Spec checks</a> · <a href="./trust.html">Trust card</a></span>
   </header>
   <div id="app">Loading the IndustryBridge agents…</div>
   <script type="module">
     import { boot } from "./runtime/index.js";
     import { getSelectedByokProfile, loadTabByokSetup } from "./runtime/byok.js";
+    import { trustCheck } from "./trust-card.js";
 
     const siteBase = new URL("./", window.location.href).href.replace(/\/$/, "");
     // Visitors with no key of their own use the site's default router (agent-llm). The runtime needs a non-empty
@@ -36,6 +37,8 @@
     const opts = {
       originUrl: siteBase,
       sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase + "/").href,
+      // Before a partner site is contacted: its trust card (ib-trust verify_agent). A red card blocks it (#28).
+      trustCheck,
     };
     if (!own.key) {
       opts.byokKey = "ib-site-default";
