@@ -100,7 +100,10 @@ Model Context Protocol, OpenAlex, Groq / Cloudflare Workers AI (via our router)
 
 ## Testing instructions for judges
 
-You need to be a site admin of a Jira Cloud site (Rovo enabled for the agent part).
+You need to be a site admin of a Jira Cloud site.
+
+The Rovo agents need a Jira Standard, Premium or Enterprise site with Rovo on (a free trial works). On Jira Free, all six
+IndustryBridge tabs and the overview page still work; only the Rovo chat is unavailable.
 
 1. Open the install link, choose your Jira site, approve the scopes.
 2. Create an issue with this text (fictional company, demo data):
@@ -116,7 +119,7 @@ You need to be a site admin of a Jira Cloud site (Rovo enabled for the agent par
      https://github.com/Moyu0717/IndustryBridge/blob/main/jira-app/sample-issue.md, then click **Compare proposals**.
    - **Agent team**: the seven Rovo agents and what each one does.
 4. Project sidebar or the project's tab bar: **IndustryBridge overview**.
-5. Rovo chat on the issue: pick **IndustryBridge Concierge**, ask "Who can solve this issue?" or "Scope this issue
+5. Rovo chat on the issue (not on Jira Free): pick **IndustryBridge Concierge**, ask "Who can solve this issue?" or "Scope this issue
    and recommend a route".
 
 Bridge plan, Student team, Proposals and the overview page do not use our AI budget, so try those first. Brief & route
