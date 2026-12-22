@@ -6,6 +6,7 @@ import {
   SectionMessage, Spinner, Stack, StackBarChart, Strong, Tag, TagGroup, Text, Textfield, Tooltip, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import NextStep from '../../frontend/NextStep.jsx';
 
 const cardStyle = xcss({ padding: 'space.150', borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius' });
 const winner = xcss({ padding: 'space.200', backgroundColor: 'color.background.accent.green.subtlest', borderRadius: 'border.radius',
@@ -158,7 +159,7 @@ export function Breakdown({ ranked, weights }) {
   return <StackBarChart data={data} xAccessor={0} yAccessor={2} colorAccessor={1} title="Where each score comes from" subtitle="Weighted points out of 100" height={260} />;
 }
 
-function Compare({ onTrust }) {
+function Compare({ onTrust, go }) {
   const [state, setState] = useState({ status: 'idle' });
   const [write, setWrite] = useState({ status: 'idle' });
   const [chosen, setChosen] = useState(null);
@@ -192,8 +193,12 @@ function Compare({ onTrust }) {
       {state.status === 'error' ? <SectionMessage appearance="error" title="Comparison failed"><Text>{state.error}</Text></SectionMessage> : null}
       {state.status === 'done' && !ranked.length ? (
         <Stack space="space.100">
-          <EmptyState header="No proposals on this issue yet" description="Add each partner's proposal as a comment (or a subtask) whose first line starts with “Proposal:”. Fields the analyst reads:" />
+          <EmptyState header="No proposals on this issue yet" description="Follow these three steps, then the ranking appears here." />
+          <Text><Strong>1. </Strong>Copy the format below.</Text>
+          <Text><Strong>2. </Strong>Paste it as a comment on this issue, one comment per proposal, and fill it in. The first line must start with “Proposal:”.</Text>
+          <Text><Strong>3. </Strong>Come back to this tab and click Compare again.</Text>
           <CodeBlock language="text" text={d.template} />
+          <NextStep from="proposals-empty" go={go} />
         </Stack>
       ) : null}
       {state.status === 'done' && ranked.length ? (
@@ -213,6 +218,7 @@ function Compare({ onTrust }) {
           {d.result.recommendation ? <Recommendation rec={d.result.recommendation} onPost={post} posting={write.status === 'saving'} /> : null}
           {write.status === 'done' ? <SectionMessage appearance="success"><Text>{write.text}</Text></SectionMessage> : null}
           {write.status === 'error' ? <SectionMessage appearance="error"><Text>{write.text}</Text></SectionMessage> : null}
+          <NextStep from="proposals" go={go} />
           <Matrix ranked={ranked} />
           {ranked.length > 1 ? <Breakdown ranked={ranked} weights={d.result.weights} /> : null}
           <Heading size="small">Proposal details</Heading>
@@ -299,7 +305,7 @@ function Trust({ open }) {
   );
 }
 
-export default function ProposalsView() {
+export default function ProposalsView({ go }) {
   const [view, setView] = useState('compare');
   const [open, setOpen] = useState(null);
   const openTrust = (url) => { setOpen({ url }); setView('trust'); };
@@ -310,7 +316,7 @@ export default function ProposalsView() {
         <Button appearance={view === 'trust' ? 'primary' : 'subtle'} iconBefore="shield" onClick={() => setView('trust')}>Agent trust</Button>
       </Inline>
       {/* Both stay mounted so switching views keeps the results. */}
-      <Box xcss={xcss({ display: view === 'compare' ? 'block' : 'none' })}><Compare onTrust={openTrust} /></Box>
+      <Box xcss={xcss({ display: view === 'compare' ? 'block' : 'none' })}><Compare onTrust={openTrust} go={go} /></Box>
       <Box xcss={xcss({ display: view === 'trust' ? 'block' : 'none' })}><Trust open={open} /></Box>
     </Stack>
   );

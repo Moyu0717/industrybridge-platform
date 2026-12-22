@@ -95,7 +95,7 @@ export const AGENTS = [
       'Which roles does this problem need?',
       'Is one ML student enough for this issue?',
     ],
-    followUpPrompt: 'Suggest adding the team plan from the Student team tab, or asking Bridge Program Designer for the hackathon around it.',
+    followUpPrompt: 'Suggest adding the team plan from the Team tab, or asking Bridge Program Designer for the hackathon around it.',
     handsOffTo: ['ib-program-designer'],
   },
   {

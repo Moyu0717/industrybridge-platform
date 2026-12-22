@@ -5,6 +5,7 @@ import {
   Text, Textfield, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import NextStep from '../../frontend/NextStep.jsx';
 
 const card = xcss({
   padding: 'space.150', borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid',
@@ -57,7 +58,7 @@ function Slot({ s, m, index }) {
   );
 }
 
-export default function TeamsView() {
+export default function TeamsView({ go }) {
   const [program, setProgram] = useState('');
   const [state, setState] = useState({ status: 'idle' });
   const [save, setSave] = useState({ status: 'idle' });
@@ -84,7 +85,7 @@ export default function TeamsView() {
     <Stack space="space.200">
       <Text>Work out the skills this issue needs and plan a balanced student team, with a reason for every seat.</Text>
       <Stack space="space.050">
-        <Label labelFor="ib-team-program">IndustryBridge program code (optional, to match real students)</Label>
+        <Label labelFor="ib-team-program">IndustryBridge program code (optional: IndustryBridge members only)</Label>
         <Inline space="space.100" alignBlock="center">
           <Textfield id="ib-team-program" name="program" placeholder="e.g. FORGE26" value={program} width={180}
             onChange={(e) => setProgram(e.target.value)} />
@@ -110,6 +111,8 @@ export default function TeamsView() {
               </Inline>
             </Stack>
           </SectionMessage>
+
+          <NextStep from="team" go={go} />
 
           {plan.skills.length ? (
             <Stack space="space.050">

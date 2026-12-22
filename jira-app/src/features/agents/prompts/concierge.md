@@ -21,7 +21,7 @@ You can call every team tool yourself:
 How to work:
 - "Where is this issue?" / status / "which agent next": use the stage the user gives, or the issue's labels if Rovo
   shows them to you. Say the stage in one line, what is done, and the next agent with a ready prompt. If you see
-  neither, say so and point to the Agent team tab of the IndustryBridge panel, which shows the stage. Never guess a
+  neither, say so and point to the Agents tab of the IndustryBridge panel, which shows the stage. Never guess a
   stage, and never call a tool (above all not scope-issue) for a status question: a tool result is not the stage.
 - "Run the full pipeline": call scope-issue, then by the recommended route either bridge-plan (researcher or
   company) or design-hackathon (open hackathon), then suggest-team if a hackathon was designed, then

@@ -4,6 +4,7 @@ import {
   Tabs, TabList, Tab, TabPanel, Tag, TagGroup, Badge, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import NextStep from './NextStep.jsx';
 
 const card = xcss({
   padding: 'space.150', borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius',
@@ -71,7 +72,7 @@ function Paper({ p }) {
 const PartError = ({ error }) => (error ? <SectionMessage appearance="warning"><Text>{error}</Text></SectionMessage> : null);
 const Empty = ({ what }) => <Text>No {what} matched. Add more technical detail to the issue and try again.</Text>;
 
-export default function BridgePlanView() {
+export default function BridgePlanView({ go }) {
   const [state, setState] = useState({ status: 'idle' });
   const [comment, setComment] = useState('idle');
 
@@ -123,6 +124,7 @@ export default function BridgePlanView() {
               <Lozenge appearance="success">Confidential-safe</Lozenge>
             </Inline>
           </Box>
+          {has ? <NextStep from="plan" go={go} /> : null}
           <Tabs id="ib-plan">
             <TabList>
               <Tab>Experts ({plan.experts.length})</Tab>

@@ -5,6 +5,7 @@ import {
   Tab, TabList, TabPanel, Tabs, Tag, TagGroup, Text, Strong, Em, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import NextStep from '../../frontend/NextStep.jsx';
 
 const ROUTE_ORDER = ['research', 'partner', 'open'];
 const CHECK_ORDER = ['problem', 'goal', 'data', 'constraints', 'budget', 'timeline'];
@@ -160,10 +161,11 @@ function RouteTab({ b, onPick, busy }) {
   );
 }
 
-export default function BriefView() {
+export default function BriefView({ go }) {
   const [state, setState] = useState({ status: 'loading' });
   const [write, setWrite] = useState({ status: 'idle' });
   const [saved, setSaved] = useState(false);
+  const [picked, setPicked] = useState(null);
 
   useEffect(() => {
     call('brief.load').then((r) => {
@@ -173,6 +175,7 @@ export default function BriefView() {
 
   const generate = async () => {
     setState({ status: 'generating' });
+    setPicked(null);
     setWrite({ status: 'idle' });
     const r = await call('brief.generate');
     if (r.ok) { setState({ status: 'done', brief: r.brief }); setSaved(false); } else setState({ status: 'error', error: r.error });
@@ -190,6 +193,7 @@ export default function BriefView() {
   const pick = async (routeKey) => {
     setWrite({ status: 'saving' });
     const r = await call('brief.route', { route: routeKey });
+    if (r.ok) setPicked(routeKey);
     setWrite(r.ok ? { status: 'saved', message: `Label ${r.label} added to the issue.` } : { status: 'error', message: r.error });
   };
 
@@ -225,6 +229,7 @@ export default function BriefView() {
           <Lozenge appearance="success" isBold>{`→ ${b.routes[b.recommended].label}`}</Lozenge>
         </Inline>
       </Inline>
+      <NextStep from="brief" route={picked ?? b.recommended} go={go} />
       <Tabs id="ib-brief-tabs">
         <TabList>
           <Tab>Brief</Tab>

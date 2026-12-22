@@ -20,14 +20,15 @@ into Jira, as an issue panel, a project page, a Rovo agent and Rovo MCP tools.
 
 | Tab | What you get | Writes to Jira (only on your click) |
 |---|---|---|
-| **Bridge plan** | Top university experts, Malaysian solution companies and recent research papers, each with the reason it fits. | **Post plan to issue**: the plan as a comment |
-| **Brief & route** | An AI problem brief, a readiness score, the questions to ask the reporter, and a recommended route: university researcher, solution company or open hackathon. | Brief as a comment, questions as a comment, route label |
-| **Student team** | A balanced 3 to 5 seat student team: roles, the reason for each, and the skills to look for. | Team plan as a comment |
+| **Plan** | Top university experts, Malaysian solution companies and recent research papers, each with the reason it fits. | **Post plan to issue**: the plan as a comment |
+| **Brief** | An AI problem brief, a readiness score, the questions to ask the reporter, and a recommended route: university researcher, solution company or open hackathon. | Brief as a comment, questions as a comment, route label |
+| **Team** | A balanced 3 to 5 seat student team: roles, the reason for each, and the skills to look for. | Team plan as a comment |
 | **Hackathon** | A student hackathon designed around the issue: tracks, timeline, judging rubric and a prize suggestion, grounded in past Malaysian hackathons. | Plan as a comment, or a new linked issue |
 | **Proposals** | **Compare bids**: ranks the partner proposals posted on the issue by fit, price, timeline and risk, and recommends one. **Agent trust**: a green, amber or red trust card for a partner's AI agent address. | Comparison or trust card as a comment; the team's choice as a label |
 
 Every write also adds a stage label (`ib-scoped`, `ib-matched`, `ib-team`, `ib-hackathon`, `ib-comparing`,
-`ib-selected`), so the team can see where each challenge stands.
+`ib-selected`), so the team can see where each challenge stands. After each result, a **Next step** button opens the
+right tab.
 
 ### Project page: IndustryBridge overview
 
@@ -38,7 +39,7 @@ project's issues and their `ib-*` labels.
 
 In Rovo chat, ask *"Who can solve this issue?"*, *"Scope this issue and recommend a route"* or *"Turn this issue into a
 student hackathon"*. The Concierge leads six specialists (Bridge Scoper, Matchmaker, Program Designer,
-Team Builder, Proposal Analyst and Trust Guard); the **Agent team** tab opens each one. Together they have 10 actions: `bridge-plan`, `find-experts`, `find-companies`, `find-research`,
+Team Builder, Proposal Analyst and Trust Guard); the **Agents** tab opens each one. Together they have 10 actions: `bridge-plan`, `find-experts`, `find-companies`, `find-research`,
 `scope-issue`, `suggest-team`, `design-hackathon`, `compare-proposals`, `verify-agent` and `post-plan`. They use only
 what the actions return and never invent people, companies or contact details. They post to the issue only when you
 ask them to.
@@ -50,14 +51,15 @@ Rovo can use them.
 
 ## Try it (for judges)
 
-You need site admin on a Jira Cloud site. Rovo must be enabled for the agent part.
+You need site admin on a Jira Cloud site. The Rovo agents need Jira Standard, Premium or Enterprise (a free trial
+works); everything else also works on Jira Free.
 
 1. Open the install link from the Devpost submission, choose your site and approve the scopes.
 2. Create an issue with the text in [sample-issue.md](sample-issue.md) (a fictional PCB assembler).
 3. Open the issue and the **IndustryBridge** panel (app icon under the issue title, or **Apps**).
-   - **Bridge plan**: experts, companies and papers with reasons. Click **Post plan to issue**.
-   - **Brief & route**: generate the brief, see what is missing and the recommended route.
-   - **Student team** and **Hackathon**: a team plan and a hackathon design for the same issue.
+   - **Plan**: experts, companies and papers with reasons. Click **Post plan to issue**.
+   - **Brief**: generate the brief, see what is missing and the recommended route.
+   - **Team** and **Hackathon**: a team plan and a hackathon design for the same issue.
    - **Proposals**: add a comment whose first line is `Proposal: <partner name>`, with lines such as
      `Price: RM 52,000` and `Timeline: 4 months`. Add two or three, then **Compare bids**.
      [sample-issue.md](sample-issue.md) has three ready to paste.
@@ -94,7 +96,7 @@ You need site admin on a Jira Cloud site. Rovo must be enabled for the agent par
 - **No fake results.** If the backend fails or times out, the app says what failed instead of guessing.
 - **Public key only.** The app holds only IndustryBridge's public key; Row Level Security on the backend decides what
   it can read. Expert contact details are never returned. Student lists need an IndustryBridge sign-in, so in Jira
-  the Student team tab plans roles and skills rather than naming students.
+  the Team tab plans roles and skills rather than naming students.
 - **The team decides.** Prize amounts are labelled as AI suggestions, and the proposal comparison never accepts an
   offer. Proposal ranking is plain arithmetic in the Forge function and sends no proposal text to any model.
 

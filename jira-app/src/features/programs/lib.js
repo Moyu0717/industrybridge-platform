@@ -50,7 +50,7 @@ export const LIBRARY_TIMEOUT_MS = 5_000;
 export function busyMessage(status, msg = '') {
   if (status === 429) {
     return /today|tomorrow/i.test(msg)
-      ? 'IndustryBridge has used its free AI calls for today. Try again tomorrow; the expert search (Bridge plan tab) still works.'
+      ? 'IndustryBridge has used its free AI calls for today. Try again tomorrow; the expert search (Plan tab) still works.'
       : 'Many people are using IndustryBridge AI right now. Wait a minute and try again.';
   }
   if (status === 503) return 'The free AI models are busy right now. Try again in a minute.';

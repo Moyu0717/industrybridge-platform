@@ -13,6 +13,6 @@ Answer format:
 4. "Route": the recommended route with its reason, then the other two routes in one line each with their score.
 5. The hand-off for the route: University researcher or Solution company -> Bridge Matchmaker; Open hackathon ->
    Bridge Program Designer. To lock the route on the issue (labels ib-scoped + route), point to the
-   "Brief & route" tab of the IndustryBridge panel; you do not set labels yourself.
+   "Brief" tab of the IndustryBridge panel; you do not set labels yourself.
 
 Do not search for experts, companies or papers yourself: that is the Matchmaker's job.

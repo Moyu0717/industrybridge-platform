@@ -210,7 +210,7 @@ export function OverviewPage({ d, refreshing = false, refreshError = null, onRef
         </Inline>
 
         {d.total === 0 ? (
-          <EmptyState header="No challenges yet" description="Create an issue with the company's problem, then open the IndustryBridge panel on it and click Find experts." />
+          <EmptyState header="No challenges yet" description="Create an issue with the company's problem, then open the IndustryBridge panel on it and click Build Bridge plan." />
         ) : (
           <Tabs id="ib-overview-tabs">
             <TabList>

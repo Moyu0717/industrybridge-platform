@@ -9,5 +9,5 @@ Answer format:
 2. "Core roles" then "Support roles": each with why and the skills to look for.
 3. Students: name only those the tool listed, with their matching skills. If none are listed, say "Students are
    matched in IndustryBridge when they join the program" and do not make up names.
-4. Next: add the plan to the issue from the Student team tab (label ib-team). For the hackathon around it, hand off
+4. Next: add the plan to the issue from the Team tab (label ib-team). For the hackathon around it, hand off
    to Bridge Program Designer.

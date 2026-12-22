@@ -6,6 +6,7 @@ import {
   Lozenge, ProgressTracker, SectionMessage, Spinner, Stack, Strong, Tab, TabList, TabPanel, Tabs, Tag, TagGroup, Text, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import NextStep from '../../frontend/NextStep.jsx';
 import { planAdf } from './lib.js';
 
 const PARTS = ['timeline', 'rubric', 'prizes'];
@@ -170,7 +171,7 @@ function PartTab({ part, state, onRetry, children }) {
   return children(state.result);
 }
 
-export default function ProgramDesigner() {
+export default function ProgramDesigner({ go }) {
   const [core, setCore] = useState({ status: 'idle' });
   const [parts, setParts] = useState({});
   const [save, setSave] = useState({ status: 'idle' });
@@ -259,6 +260,33 @@ export default function ProgramDesigner() {
             </SectionMessage>
           ) : null}
 
+          <Box xcss={soft}>
+            <Stack space="space.100">
+              <Text weight="bold">Save to Jira</Text>
+              <Text size="small">Nothing is written until you click. Saving also tags this issue with the label ib-hackathon.</Text>
+              <ButtonGroup label="Save plan">
+                <Button appearance="primary" onClick={() => saveAs('programsSaveComment')} isDisabled={!settled || save.status === 'saving'}>Add plan as comment</Button>
+                <Button onClick={() => saveAs('programsCreateIssue')} isDisabled={!settled || save.status === 'saving'}>Create plan issue</Button>
+              </ButtonGroup>
+              {!settled ? <Text size="small" color="color.text.subtlest">Saving unlocks when every part has finished.</Text> : null}
+              {save.status === 'saving' ? <Busy label="Saving to Jira…" /> : null}
+              {save.status === 'saved' && save.action === 'programsSaveComment' ? (
+                <SectionMessage appearance="success" title="Plan added as a comment"><Text>Scroll to the comments of {save.issueKey} to see it.</Text></SectionMessage>
+              ) : null}
+              {save.status === 'saved' && save.action === 'programsCreateIssue' ? (
+                <SectionMessage appearance="success" title={`Created ${save.type} ${save.key}`}>
+                  <Stack space="space.050">
+                    <Link href={`/browse/${save.key}`} openNewTab>Open {save.key}</Link>
+                    <Text size="small">{save.linked ? `Linked to ${core.issueKey} ("relates to").` : `Could not link it to ${core.issueKey}; link it by hand if needed.`}</Text>
+                  </Stack>
+                </SectionMessage>
+              ) : null}
+              {save.status === 'error' ? <SectionMessage appearance="error" title="Could not save"><Text>{save.error}</Text></SectionMessage> : null}
+            </Stack>
+          </Box>
+
+          {settled ? <NextStep from="hackathon" go={go} /> : null}
+
           <Tabs id="ib-program-tabs">
             <TabList>
               <Tab>Overview</Tab>
@@ -286,31 +314,6 @@ export default function ProgramDesigner() {
               </Stack>
             </Box></TabPanel>
           </Tabs>
-
-          <Box xcss={soft}>
-            <Stack space="space.100">
-              <Text weight="bold">Save to Jira</Text>
-              <Text size="small">Nothing is written until you click. Saving also tags this issue with the label ib-hackathon.</Text>
-              <ButtonGroup label="Save plan">
-                <Button appearance="primary" onClick={() => saveAs('programsSaveComment')} isDisabled={!settled || save.status === 'saving'}>Add plan as comment</Button>
-                <Button onClick={() => saveAs('programsCreateIssue')} isDisabled={!settled || save.status === 'saving'}>Create plan issue</Button>
-              </ButtonGroup>
-              {!settled ? <Text size="small" color="color.text.subtlest">Saving unlocks when every part has finished.</Text> : null}
-              {save.status === 'saving' ? <Busy label="Saving to Jira…" /> : null}
-              {save.status === 'saved' && save.action === 'programsSaveComment' ? (
-                <SectionMessage appearance="success" title="Plan added as a comment"><Text>Scroll to the comments of {save.issueKey} to see it.</Text></SectionMessage>
-              ) : null}
-              {save.status === 'saved' && save.action === 'programsCreateIssue' ? (
-                <SectionMessage appearance="success" title={`Created ${save.type} ${save.key}`}>
-                  <Stack space="space.050">
-                    <Link href={`/browse/${save.key}`} openNewTab>Open {save.key}</Link>
-                    <Text size="small">{save.linked ? `Linked to ${core.issueKey} ("relates to").` : `Could not link it to ${core.issueKey}; link it by hand if needed.`}</Text>
-                  </Stack>
-                </SectionMessage>
-              ) : null}
-              {save.status === 'error' ? <SectionMessage appearance="error" title="Could not save"><Text>{save.error}</Text></SectionMessage> : null}
-            </Stack>
-          </Box>
         </Stack>
       ) : null}
     </Stack>

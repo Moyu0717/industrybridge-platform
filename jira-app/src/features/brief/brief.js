@@ -229,7 +229,7 @@ export async function generateBriefFor(issue, { fetchImpl = fetch, timeoutMs = T
     // The backend's quota text points to the website's AI settings, which do not exist in Jira.
     if (res.status === 429) {
       throw new BriefError(/today|tomorrow/i.test(msg ?? '')
-        ? 'IndustryBridge has used its free AI calls for today. Try again tomorrow; the expert search (Bridge plan tab) still works.'
+        ? 'IndustryBridge has used its free AI calls for today. Try again tomorrow; the expert search (Plan tab) still works.'
         : 'Many people are using IndustryBridge AI right now. Wait a minute and try again.');
     }
     if (res.status === 503) throw new BriefError('The free AI models are busy right now. Try again in a minute.');
