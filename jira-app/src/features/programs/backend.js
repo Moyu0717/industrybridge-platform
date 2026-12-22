@@ -3,7 +3,7 @@
 // parallel (timeline, rubric, prizes) so each part lands on screen as soon as it is ready and every call stays far
 // under Forge's 25 s resolver limit. Jira is written only by programsSaveComment / programsCreateIssue, on a click.
 import api, { route } from '@forge/api';
-import { addComment, addLabel } from '../../lib/jira.js';   // shared helper from the integrator
+import { addComment, addLabel , ibFetch } from '../../lib/jira.js';   // shared helper from the integrator
 import {
   ProgramError, issueBrief, designCore, similarPrograms, designTimeline, designRubric, designPrizes,
   planWarnings, planAdf, planForAgent, tidyPlan,
@@ -41,10 +41,10 @@ const issueKeyOf = (context) => context?.extension?.issue?.key;
 async function designFromIssue(issue, { budgetMs = 12_000 } = {}) {
   const brief = issueBrief(issue);
   if (!issue.summary && !issue.description) throw new ProgramError('The issue has no summary or description to design from.');
-  const { plan, model } = await designCore(brief, { fetchImpl: api.fetch, budgetMs });
+  const { plan, model } = await designCore(brief, { fetchImpl: ibFetch, budgetMs });
   let refs = [], libraryError = null;
   try {
-    refs = await similarPrograms([...plan.keywords, plan.theme, ...plan.tracks.map((t) => t.name)], { fetchImpl: api.fetch });
+    refs = await similarPrograms([...plan.keywords, plan.theme, ...plan.tracks.map((t) => t.name)], { fetchImpl: ibFetch });
   } catch (e) {
     libraryError = e instanceof ProgramError ? e.message : 'The library search failed.';
   }
@@ -103,7 +103,7 @@ export async function programsDetail({ payload, context }) {
     const refs = refsFrom(payload);
     let duedate = null;
     if (part === 'timeline') duedate = (await readIssue(issueKeyOf(context))).duedate;   // dates come from Jira, not the browser
-    const result = await PARTS[part](plan, refs, { duedate, fetchImpl: api.fetch });
+    const result = await PARTS[part](plan, refs, { duedate, fetchImpl: ibFetch });
     return { ok: true, part, result };
   } catch (e) {
     return { ...fail(`programsDetail:${part}`, e), part };
@@ -179,7 +179,7 @@ export async function designHackathonAction(payload) {
     const core = await designFromIssue(issue, { budgetMs: 10_000 });
     const budgetMs = Math.max(3_000, 21_000 - (Date.now() - t0));
     const [timeline, rubric, prizes] = await Promise.all(Object.values(PARTS).map((f) =>
-      f(core.plan, core.refs, { duedate: issue.duedate, fetchImpl: api.fetch, budgetMs }).catch(() => null)));
+      f(core.plan, core.refs, { duedate: issue.duedate, fetchImpl: ibFetch, budgetMs }).catch(() => null)));
     const warnings = planWarnings({ plan: core.plan, timeline, rubric }, issueBrief(issue), core.refs);
     return planForAgent({ ...core, timeline, rubric, prizes, warnings }, issueKey || null);
   } catch (e) {

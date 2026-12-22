@@ -4,7 +4,7 @@ import {
   searchExperts, searchPartners, searchPapers, bridgePlan, planComment,
   expertsForAgent, planForAgent, forAgent, MatchError,
 } from './lib/match.js';
-import { forgeFetch, issueText, addComment, addLabel } from './lib/jira.js';
+import { forgeFetch, issueText, addComment, addLabel, setSite } from './lib/jira.js';
 import { loadBrief, generateBrief, postBrief, applyRoute, scopeIssueAction } from './features/brief/backend.js';
 import { teamsSuggest, teamsAddPlan, suggestTeamAction } from './features/teams/backend.js';
 import {
@@ -19,6 +19,10 @@ const fail = (e) => ({ ok: false, error: e instanceof MatchError ? e.message : '
 const keyOf = (context) => context?.extension?.issue?.key;
 
 const resolver = new Resolver();
+// Every resolver call first records which Jira site it is for (see lib/jira.js setSite).
+const define = resolver.define.bind(resolver);
+resolver.define = (key, fn) => define(key, (req) => { setSite(req?.context?.cloudId); return fn(req); });
+const withSite = (fn) => (payload, ctx) => { setSite(payload?.context?.cloudId ?? ctx?.installContext?.split('/')[1]); return fn(payload, ctx); };
 
 resolver.define('bridgePlan', async ({ context }) => {
   const issueKey = keyOf(context);
@@ -77,7 +81,10 @@ resolver.define('proposals.postTrust', proposals.postTrustCard);
 resolver.define('proposals.choose', proposals.chooseProposal);
 
 export const handler = resolver.getDefinitions();
-export { scopeIssueAction, suggestTeamAction, designHackathonAction };
+const scopeIssueActionSited = withSite(scopeIssueAction);
+const suggestTeamActionSited = withSite(suggestTeamAction);
+const designHackathonActionSited = withSite(designHackathonAction);
+export { scopeIssueActionSited as scopeIssueAction, suggestTeamActionSited as suggestTeamAction, designHackathonActionSited as designHackathonAction };
 export const compareProposalsAction = proposals.compareProposalsAction;
 export const verifyAgentAction = proposals.verifyAgentAction;
 

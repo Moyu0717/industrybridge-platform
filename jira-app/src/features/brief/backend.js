@@ -1,7 +1,7 @@
 // IndustryBridge for Jira · Scoper + Router: resolver functions ({ payload, context }) and a Rovo action.
 // Reads the issue as the user; writes (comment, labels, issue property) only when the user clicks.
 import api, { route } from '@forge/api';
-import { addComment, addLabel, readIssue } from '../../lib/jira.js';
+import { addComment, addLabel, readIssue , ibFetch } from '../../lib/jira.js';
 import { MatchError } from '../../lib/match.js';
 import {
   BriefError, BRIEF_PROPERTY, ROUTES, briefComment, briefForAgent, generateBriefFor, questionsComment, sanitizeBrief,
@@ -55,7 +55,7 @@ export async function generateBrief({ payload, context }) {
   try {
     const issueKey = keyOf(context, payload);
     const issue = await readIssueFields(issueKey);
-    return { ok: true, issueKey, brief: await generateBriefFor(issue, { fetchImpl: api.fetch }) };
+    return { ok: true, issueKey, brief: await generateBriefFor(issue, { fetchImpl: ibFetch }) };
   } catch (e) { return fail('generate', e); }
 }
 
@@ -94,7 +94,7 @@ export async function applyRoute({ payload, context }) {
 export async function scopeIssueAction(payload) {
   try {
     const issueKey = keyOf(null, { issueKey: payload?.issueKey || payload?.context?.jira?.issueKey });
-    const brief = await generateBriefFor(await readIssueFields(issueKey), { fetchImpl: api.fetch });
+    const brief = await generateBriefFor(await readIssueFields(issueKey), { fetchImpl: ibFetch });
     return briefForAgent(brief, issueKey);
   } catch (e) { return `Error: ${fail('action', e).error}`; }
 }

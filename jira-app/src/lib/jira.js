@@ -7,8 +7,23 @@ import { issueQuery, MatchError } from './match.js';
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
 export const STAGE_LABELS = ['ib-scoped', 'ib-matched', 'ib-hackathon', 'ib-team', 'ib-comparing', 'ib-selected'];
 
-/** Forge's fetch (declared egress only), for the backend calls in lib/match.js. */
-export const forgeFetch = { fetchImpl: (...a) => api.fetch(...a) };
+// The Jira site running this call. agent-llm gives the Jira app its own quota per site (headers x-ib-client and
+// x-ib-site; the backend hashes the id and never stores it). One Forge invocation runs at a time per instance.
+let currentSite = null;
+export function setSite(cloudId) {
+  currentSite = /^[A-Za-z0-9-]{8,64}$/.test(String(cloudId ?? '')) ? String(cloudId) : null;
+}
+
+/** Forge's fetch (declared egress only) that tags IndustryBridge AI-router calls with the Jira site. */
+export function ibFetch(url, init = {}) {
+  if (currentSite && String(url).includes('/functions/v1/agent-llm')) {
+    init = { ...init, headers: { ...(init.headers ?? {}), 'x-ib-client': 'jira-forge', 'x-ib-site': currentSite } };
+  }
+  return api.fetch(url, init);
+}
+
+/** For the backend calls in lib/match.js. */
+export const forgeFetch = { fetchImpl: ibFetch };
 
 export function checkKey(issueKey) {
   if (!ISSUE_KEY.test(issueKey ?? '')) throw new MatchError(`"${issueKey}" is not a Jira issue key.`);
