@@ -86,11 +86,16 @@ export function matcher(query) {
 export async function searchExperts(query, { limit = 3, fetchImpl = fetch } = {}) {
   const text = String(query ?? '').trim();
   if (!text) throw new MatchError('The issue has no summary or description to match on.');
-  const rows = asList(await callTool('ib-match', 'search_experts', { query: text, confidential: true, limit }, { fetchImpl, timeoutMs: 15_000 }), 'experts');
+  const rows = asList(await callTool('ib-match', 'search_experts', { query: text, confidential: true, limit: limit + 3 }, { fetchImpl, timeoutMs: 15_000 }), 'experts');
   // Live check: gibberish or off-topic text still gets ~35-37% similarity; real matches score 49-62%. Below the floor
   // an expert is not shown, so a weak query says "no experts matched" instead of looking confident.
-  const relevant = rows.filter((r) => !(r.method === 'vector' && typeof r.similarity === 'number' && r.similarity < MIN_SIMILARITY));
+  // Fictional demo experts (seed codes DX..., "(demo expert)", "Demo Research Lab (fictional)") are never shown in Jira.
+  const relevant = rows.filter((r) => !isDemoExpert(r)).filter((r) => !(r.method === 'vector' && typeof r.similarity === 'number' && r.similarity < MIN_SIMILARITY));
   return relevant.slice(0, limit).map((r) => toExpert(r, text));
+}
+
+export function isDemoExpert(r) {
+  return /^DX\d/i.test(String(r.code ?? '')) || /\bdemo\b|fictional/i.test(`${r.name ?? ''} ${r.university ?? ''} ${r.source ?? ''}`);
 }
 
 /** One expert, with a score and a short reason the user can read. */

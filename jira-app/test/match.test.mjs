@@ -20,7 +20,7 @@ test('calls ib-match search_experts and maps results', async () => {
   const body = JSON.parse(sent.init.body);
   assert.equal(body.params.name, 'search_experts');
   assert.equal(body.params.arguments.confidential, true);
-  assert.equal(body.params.arguments.limit, 3);
+  assert.equal(body.params.arguments.limit, 6);
   assert.ok(sent.init.headers.apikey.startsWith('sb_publishable_'));
   assert.equal(ex.length, 3);
   assert.equal(ex[0].score, 81);
@@ -49,4 +49,16 @@ test('comment and agent output', async () => {
   assert.match(JSON.stringify(doc), /Dr Aina/);
   assert.match(expertsForAgent(ex, 'issue IB-1'), /Dr Aina/);
   assert.match(expertsForAgent([], 'issue IB-1'), /No experts matched/);
+});
+
+test('fictional demo experts are never returned', async () => {
+  const { searchExperts } = await import('../src/lib/match.js');
+  const rows = [
+    { id: 'd1', code: 'DX01', name: 'Dr. Lim Shu Fen (demo expert)', university: 'Demo Research Lab (fictional)', method: 'vector', similarity: 0.6 },
+    { id: 'r1', code: 'EX001', name: 'Real One', university: 'UTeM', method: 'vector', similarity: 0.55 },
+    { id: 'r2', code: 'EX002', name: 'Real Two', university: 'UKM', method: 'vector', similarity: 0.5 },
+  ];
+  const fetchImpl = async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify(rows) }] } }), { status: 200 });
+  const got = await searchExperts('solder joint inspection', { fetchImpl });
+  assert.deepEqual(got.map((e) => e.id), ['r1', 'r2']);
 });
