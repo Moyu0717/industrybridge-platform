@@ -17,6 +17,7 @@
   "llm_router": {
     "base_url": "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/agent-llm",
     "mock": false,
+    "publisher_funded": true,
     "note": "Site default router: free for visitors, rate-limited per visitor, sends only to providers that do not train on data (Groq, Cloudflare). A visitor may pick their own router and key instead; that key stays in their browser."
   },
   "allowed_peers": ["https://iobdfmahakcpimtktvbv.supabase.co"],
