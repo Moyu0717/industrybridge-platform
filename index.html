@@ -749,7 +749,10 @@ body[data-view=signin] .mainnav,body[data-view=signin] .top-actions,body[data-vi
 .cal-toolbar h2{font-size:19px;font-weight:700;flex:1;min-width:200px}
 .pager{display:flex;gap:6px}
 .pager .icon-btn{width:32px;height:32px}
+body[data-view=hall] #ib-agents-launcher{display:none!important}
+@media (max-width:640px){#ib-agents-launcher{font-size:0!important;width:46px;height:46px;padding:0!important;display:grid!important;place-items:center;bottom:max(14px,env(safe-area-inset-bottom,0px))!important;right:14px!important}#ib-agents-launcher::before{content:"\2726";font-size:20px}}
 .cal-scroll{overflow-x:auto;border-top:1px solid var(--line)}
+.planner-grid>*{min-width:0}
 .cal{min-width:660px;display:grid;grid-template-columns:64px repeat(7,1fr)}
 .cal-dh{text-align:center;padding:8px 0;border-left:1px solid var(--line);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
 .cal-dh b{display:block;font-size:16px;color:var(--fg);font-family:var(--font-display)}
@@ -2178,7 +2181,7 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
       <div class="lp-copy" id="lp-copy">
         <div class="kicker">AI-powered challenge management</div>
         <h1 class="page-title hero-title"><span class="soft">A New Bridge</span><br>between Industry and Campus</h1>
-        <p class="page-sub">Clients bring real problems. Solvers (researchers, students and solution partners) answer them. A team of Gemini agents runs everything in between.</p>
+        <p class="page-sub">Clients bring real problems. Solvers (researchers, students and solution partners) answer them. A team of AI agents runs everything in between.</p>
       </div>
       <canvas id="lp-canvas" aria-label="A campus and a factory on two cliffs, joined by an arch bridge with students walking across"></canvas>
       <div class="lp-cue" id="lp-cue">Scroll to sign in<svg class="i sm"><use href="#i-chev-down"/></svg></div>
@@ -3915,7 +3918,7 @@ document.addEventListener('click',e=>{
 const arch={q:'',year:'all',type:'all',topic:'all',all:false};
 function archMatch(a,q){return !q||[a.title,a.organiser,a.topic,a.type,a.city,a.winner,a.participants,...a.sponsors].join(' ').toLowerCase().includes(q)}
 function arRow(a){
-  return `<article class="arch-row"><div class="prow-date"><small>${a.month!=null?MON_S[a.month]:a.year}</small><b>${a.day?String(a.day).padStart(2,'0'):a.month!=null?'·':'–'}</b></div>
+  return `<article class="arch-row"><div class="prow-date"><small>${a.day&&a.month!=null?MON_S[a.month]:a.year}</small><b>${a.day?String(a.day).padStart(2,'0'):a.month!=null?MON_S[a.month].toUpperCase():'–'}</b></div>
     <div class="arch-main"><h4>${esc(a.title)}${a.status==='Upcoming'?' <span class="mtag ink">Upcoming</span>':''}</h4>
       ${a.sponsors.length?`<p class="arch-sp">Sponsors &amp; partners: ${a.sponsors.map(s=>`<i>${esc(s)}</i>`).join('')}</p>`:''}
       <p class="arch-win">${I('trophy','sm')}${a.winner?esc(a.winner):a.status==='Upcoming'?'Not held yet':'Winner not published'}<span class="arch-prize">${a.prize?esc(a.prize):'Prize not published'}</span></p></div>

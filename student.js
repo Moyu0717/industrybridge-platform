@@ -452,7 +452,7 @@
   // The side column and the "Next submission" stat were hard-coded demo text. Draw them from my programs.
   function plannerSide() {
     const now = Date.now(), next = S.progs.filter(p => p.enrolled && p.endsAt && +p.endsAt >= now).sort((a, b) => a.endsAt - b.endsAt)[0];
-    const st = $('#st-pdue'); if (st && st.previousElementSibling) st.previousElementSibling.textContent = next ? shortDate(next.endsAt) : '–';
+    const st = $('#st-pdue'); if (st && st.previousElementSibling) { st.previousElementSibling.textContent = next ? shortDate(next.endsAt) : '–'; if (!next) st.textContent = 'Next submission'; }
     const side = $('#view-planner .side-col'); if (!side) return;
     const open = S.progs.filter(p => p.status === 'open' && !p.enrolled).length;
     // Keep the demo panels in the page (its own code still writes to #sub-checklist), just hidden.
