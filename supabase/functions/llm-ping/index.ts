@@ -3,9 +3,12 @@
 // {"try":[{"provider":"groq","model":"…"}]} pings just those (to test a replacement before it goes in config.ts);
 // {"image":true} draws one small test image with each image model and has each vision model read its text;
 // {"list":true} also returns each provider's current model ids, to pick replacements for retired ones.
+// {"agent_try":[{"provider":"ilmu","model":"…"}]} runs agent-llm's own code with only that model, streaming with tools,
+// on two agent-style requests (a company brief, a hackathon question): did it stream, and did it call the right tool?
 import { createLlm, LlmError } from "../_shared/llm/router.ts";
 import { SupabaseStore } from "../_shared/llm/store.ts";
 import { createImage, IMAGE_MODELS, toB64 } from "../_shared/llm/image.ts";
+import { handleAgentLlm } from "../_shared/agent_llm.ts";
 import { CHAINS, EMBED_CHAIN, M, type ModelRef, PROVIDERS, type ProviderId } from "../_shared/llm/config.ts";
 
 const TARGETS = [M.groqSmall, M.gemLite, M.cfSmall, M.orFree, M.ilmuMini];
@@ -18,7 +21,8 @@ Deno.serve(async (req) => {
   const llm = createLlm({ store: new SupabaseStore(url, key), env });
   const out: Record<string, unknown>[] = [];
   const why = (e: unknown) => e instanceof LlmError ? e.attempts : String(e);
-  const opts = await req.json().catch(() => ({})) as { all?: boolean; list?: boolean; try?: ModelRef[]; image?: boolean };
+  const opts = await req.json().catch(() => ({})) as { all?: boolean; list?: boolean; try?: ModelRef[]; image?: boolean; agent_try?: ModelRef[] };
+  if (opts.agent_try?.length) return Response.json(await agentTry(opts.agent_try.filter((m) => m && m.provider in PROVIDERS), url, key, env));
 
   const tryList = (opts.try ?? []).filter((m) => m && m.model && m.provider in PROVIDERS);
   for (const m of tryList.length ? tryList : opts.all ? Object.values(M) : TARGETS) {
@@ -88,3 +92,46 @@ async function listModels(p: ProviderId, env: (n: string) => string | undefined)
   } catch (e) { return String(e).slice(0, 200); }
 }
 
+
+// ---------- agent_try: agent-llm's own handler with a fixed one-model chain ----------
+const AGENT_CASES = [
+  { name: "brief", expect: "scoper", user: "We are a Melaka factory. Our AOI machine flags too many good solder joints on SMT line 3. Turn this into a brief and find who could help." },
+  { name: "hackathon", expect: "program_scout", user: "Find AI hackathons in Malaysia that a university student can join next month." },
+];
+const AGENT_TOOLS = [
+  { type: "function", function: { name: "scoper", description: "Turn a company's problem into a short brief.", parameters: { type: "object", properties: { problem: { type: "string" } }, required: ["problem"] } } },
+  { type: "function", function: { name: "matchmaker", description: "Shortlist experts and partner companies for a brief.", parameters: { type: "object", properties: { brief: { type: "string" } }, required: ["brief"] } } },
+  { type: "function", function: { name: "program_scout", description: "Find Malaysian programs, hackathons and competitions.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
+];
+const AGENT_SYSTEM = "You are the IndustryBridge concierge. A company describes a problem: call scoper first. Someone asks about hackathons or programs: call program_scout. Only state facts a tool returned.";
+
+async function agentTry(models: ModelRef[], url: string, key: string, env: (n: string) => string | undefined) {
+  const out: Record<string, unknown>[] = [];
+  const store = new SupabaseStore(url, key);
+  for (const m of models) for (const c of AGENT_CASES) {
+    const t0 = Date.now();
+    const req = new Request("https://ping.local/functions/v1/agent-llm/chat/completions", {
+      method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": "llm-ping" },
+      body: JSON.stringify({ model: "ib-agent", stream: true, tools: AGENT_TOOLS, tool_choice: "auto", max_tokens: 400,
+        messages: [{ role: "system", content: AGENT_SYSTEM }, { role: "user", content: c.user }] }),
+    });
+    try {
+      const res = await handleAgentLlm(req, { env, store, chain: [m], countBrowserCalls: async () => 0 });
+      const text = await res.text();
+      const calls = new Set<string>(); let content = ""; let chunks = 0;
+      for (const line of text.split("\n")) {
+        if (!line.startsWith("data: ") || line.includes("[DONE]")) continue;
+        try {
+          const d = JSON.parse(line.slice(6)).choices?.[0]?.delta ?? {};
+          chunks++;
+          for (const tc of d.tool_calls ?? []) if (tc.function?.name) calls.add(tc.function.name);
+          if (d.content) content += d.content;
+        } catch { /* not JSON */ }
+      }
+      out.push({ provider: m.provider, model: m.model, case: c.name, status: res.status, ms: Date.now() - t0, stream_chunks: chunks,
+        tool_calls: [...calls], right_tool: calls.has(c.expect), content: content.slice(0, 120),
+        ...(res.status !== 200 ? { body: text.slice(0, 300) } : {}) });
+    } catch (e) { out.push({ provider: m.provider, model: m.model, case: c.name, ok: false, why: String(e).slice(0, 300) }); }
+  }
+  return out;
+}
