@@ -1,0 +1,20 @@
+/* IndustryBridge for Jira · submission visuals. Same palette and type as the IndustryBridge site (bridge-pages.css). */
+:root{--ink:#0b0b0a;--ink2:#161714;--ink3:#1f211c;--line:#30332d;--paper:#f3f3f0;--muted:#a3a79e;--dim:#73736c;
+  --moss:#5c7a2c;--moss2:#7d9a45;--lime:#a9c76a;--lime2:#c3d697;--amber:#f0b350;--red:#ff8b78;
+  --fd:"Inter Display","Inter",system-ui,sans-serif;--fb:"Inter",system-ui,sans-serif;--fm:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:var(--w);height:var(--h);overflow:hidden}
+body{font-family:var(--fb);color:var(--paper);background:var(--ink);-webkit-font-smoothing:antialiased;position:relative}
+.bg{position:absolute;inset:0;background:
+  radial-gradient(900px 640px at 8% -8%,rgba(169,199,106,.20),transparent 62%),
+  radial-gradient(800px 700px at 105% 112%,rgba(125,154,69,.22),transparent 60%),var(--ink)}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+  background-size:48px 48px;mask-image:radial-gradient(ellipse at 50% 45%,#000 30%,transparent 78%)}
+.brand{display:inline-flex;align-items:center;gap:12px;font:650 30px/1 var(--fd);letter-spacing:-.045em;color:#fff}
+.brand svg{width:34px;height:34px}
+.eyebrow{font:600 15px/1 var(--fm);letter-spacing:.16em;text-transform:uppercase;color:var(--lime)}
+.eyebrow::before{content:"";display:inline-block;width:28px;height:1px;background:currentColor;vertical-align:middle;margin-right:12px;opacity:.7}
+.pill{display:inline-flex;align-items:center;gap:8px;font:600 15px/1 var(--fm);letter-spacing:.06em;padding:9px 15px;border-radius:999px;border:1px solid var(--line);color:#d9dbd3;background:rgba(255,255,255,.03)}
+.pill.l{background:var(--lime);border-color:var(--lime);color:#14180d}
+.pill.m{background:rgba(169,199,106,.14);border-color:rgba(169,199,106,.35);color:var(--lime)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--lime);display:inline-block}
