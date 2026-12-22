@@ -38,7 +38,7 @@ async function readIssue(issueKey) {
 const issueKeyOf = (context) => context?.extension?.issue?.key;
 
 /** Core plan + similar past programs from the IndustryBridge library. */
-async function designFromIssue(issue, { budgetMs = 12_000 } = {}) {
+async function designFromIssue(issue, { budgetMs = 11_000 } = {}) {
   const brief = issueBrief(issue);
   if (!issue.summary && !issue.description) throw new ProgramError('The issue has no summary or description to design from.');
   const { plan, model } = await designCore(brief, { fetchImpl: ibFetch, budgetMs });
