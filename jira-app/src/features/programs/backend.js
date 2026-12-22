@@ -38,10 +38,10 @@ async function readIssue(issueKey) {
 const issueKeyOf = (context) => context?.extension?.issue?.key;
 
 /** Core plan + similar past programs from the IndustryBridge library. */
-async function designFromIssue(issue) {
+async function designFromIssue(issue, { budgetMs = 12_000 } = {}) {
   const brief = issueBrief(issue);
   if (!issue.summary && !issue.description) throw new ProgramError('The issue has no summary or description to design from.');
-  const { plan, model } = await designCore(brief, { fetchImpl: api.fetch });
+  const { plan, model } = await designCore(brief, { fetchImpl: api.fetch, budgetMs });
   let refs = [], libraryError = null;
   try {
     refs = await similarPrograms([...plan.keywords, plan.theme, ...plan.tracks.map((t) => t.name)], { fetchImpl: api.fetch });
@@ -173,9 +173,13 @@ export async function designHackathonAction(payload) {
     if (issueKey) issue = await readIssue(issueKey);
     else if (idea.length >= 10) issue = { summary: idea.slice(0, 300), description: idea, duedate: null, labels: [] };
     else return 'Error: open a Jira issue or describe the hackathon idea in a sentence, then ask again.';
-    const core = await designFromIssue(issue);
+    // One Rovo action must finish inside Forge's 25 s: the core plan gets ~10 s, the three parts share what is left
+    // (in parallel). A part that runs out of time is left out and named in the answer, never invented.
+    const t0 = Date.now();
+    const core = await designFromIssue(issue, { budgetMs: 10_000 });
+    const budgetMs = Math.max(3_000, 21_000 - (Date.now() - t0));
     const [timeline, rubric, prizes] = await Promise.all(Object.values(PARTS).map((f) =>
-      f(core.plan, core.refs, { duedate: issue.duedate, fetchImpl: api.fetch }).catch(() => null)));
+      f(core.plan, core.refs, { duedate: issue.duedate, fetchImpl: api.fetch, budgetMs }).catch(() => null)));
     const warnings = planWarnings({ plan: core.plan, timeline, rubric }, issueBrief(issue), core.refs);
     return planForAgent({ ...core, timeline, rubric, prizes, warnings }, issueKey || null);
   } catch (e) {

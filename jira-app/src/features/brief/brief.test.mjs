@@ -88,7 +88,7 @@ test('generateBriefFor calls the router with the publishable key and reads x-ib-
 
 test('generateBriefFor turns failures into readable errors', async () => {
   const res = (status, body) => async () => ({ ok: false, status, headers: new Map(), json: async () => body });
-  await assert.rejects(generateBriefFor(issue, { fetchImpl: res(429, { error: { message: 'quota' } }) }), /quota/);
+  await assert.rejects(generateBriefFor(issue, { fetchImpl: res(429, { error: { message: 'quota' } }) }), /Wait a minute/);
   await assert.rejects(generateBriefFor(issue, { fetchImpl: res(503, {}) }), /busy/);
   await assert.rejects(generateBriefFor(issue, { fetchImpl: async () => { throw new Error('ENOTFOUND'); } }), /Could not reach/);
   await assert.rejects(generateBriefFor(issue, { fetchImpl: () => new Promise(() => {}), timeoutMs: 20 }), /too long/);

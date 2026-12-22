@@ -171,3 +171,33 @@ test('sample proposals for the demo issue: the on-premise deep learning lab wins
   assert.equal(cloud.rank, 3);
   assert.ok(cloud.risk.flags.some((f) => /on-premise/.test(f.text) && f.level === 'danger'));
 });
+
+test('a bid under the same name from another person never replaces the original, and is flagged', () => {
+  const real = { id: '10', body: doc('Proposal: UTeM Vision Lab', 'Price: RM 48,000', 'Timeline: 10 weeks', 'Approach: real bid'), created: '2026-12-02', author: { accountId: 'a1', displayName: 'Aina' } };
+  const fake = { id: '11', body: doc('Proposal: UTeM Vision Lab', 'Price: RM 1,000', 'Timeline: 1 week', 'Approach: fake'), created: '2026-12-03', author: { accountId: 'x9', displayName: 'Mallory' } };
+  const own = { id: '12', body: doc('Proposal: UTeM Vision Lab', 'Price: RM 45,000', 'Timeline: 10 weeks', 'Approach: revised by Aina'), created: '2026-12-04', author: { accountId: 'a1', displayName: 'Aina' } };
+  const ps = collectProposals({ comments: [real, fake, own] });
+  assert.equal(ps.length, 2);
+  const orig = ps.find((p) => p.authorId === 'a1');
+  assert.equal(orig.price.amount, 45000);
+  assert.equal(orig.revisions, 2);
+  const clash = ps.find((p) => p.authorId === 'x9');
+  assert.ok(clash.nameClash);
+  const r = compare(problemFrom(ISSUE.summary, ISSUE.description), ps);
+  assert.notEqual(r.recommendation.id, clash.id);
+  assert.ok(r.ranked.find((x) => x.id === clash.id).risk.flags.some((f) => f.level === 'danger'));
+});
+
+test('pasting the issue text into a proposal does not buy a perfect fit', () => {
+  const pr = problemFrom(ISSUE.summary, ISSUE.description);
+  const pasted = parseProposal(`Proposal: Copycat\nPrice: RM 40,000\nTimeline: 8 weeks\nApproach: ${pr.text.replace(/\n/g, ' ')}`);
+  const r = compare(pr, [pasted]);
+  assert.ok(r.ranked[0].scores.fit <= 40);
+  assert.ok(r.ranked[0].risk.flags.some((f) => /repeats/.test(f.text)));
+});
+
+test('timelines in years, and dates that are not durations', () => {
+  assert.equal(parseWeeks('1 year'), 52);
+  assert.equal(parseWeeks('Q3 2027'), 3);
+  assert.equal(parseWeeks('by 2027'), null);
+});

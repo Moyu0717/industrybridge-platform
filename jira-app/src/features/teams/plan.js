@@ -28,6 +28,24 @@ export const PROBLEM_WORDS = {
     'deadline', 'procurement', 'vendor'],
 };
 
+/**
+ * The same problem words in Malay and Chinese, so an issue written in either language still gets a real plan.
+ * Malaysian companies often write issues in Bahasa Melayu.
+ */
+export const LOCAL_WORDS = {
+  'ML / vision': ['pengesanan', 'kecacatan', 'imej', 'gambar', 'pengecaman', 'ramalan', 'kecerdasan buatan', 'pembelajaran mesin',
+    'penglihatan komputer', 'pemeriksaan', '视觉', '图像', '缺陷', '检测', '识别', '预测', '模型', '人工智能', '机器学习', '深度学习'],
+  'Data': ['laporan', 'pangkalan data', 'papan pemuka', 'rekod', 'analisis', 'statistik', 'ramalan jualan',
+    '数据', '报表', '报告', '数据库', '仪表板', '分析', '统计'],
+  'Hardware / IoT': ['mesin', 'kilang', 'penderia', 'peranti', 'pendawaian', 'barisan pengeluaran', 'pateri', 'perkakasan',
+    '机器', '工厂', '传感器', '设备', '生产线', '焊', '机器人', '嵌入式', '硬件'],
+  'Web / app': ['aplikasi', 'laman web', 'perisian', 'mudah alih', 'integrasi', 'awan', 'sistem dalam talian',
+    '网站', '应用', '软件', '平台', '集成', '云端', '手机'],
+  'Design / UX': ['pengguna', 'antara muka', 'skrin', 'aliran kerja', 'pekerja', '用户', '界面', '操作员', '流程', '体验'],
+  'Business / pitch': ['bajet', 'kos', 'penjimatan', 'pasaran', 'pelanggan', 'perintis', 'tarikh akhir', 'perolehan', 'pembekal',
+    '预算', '成本', '客户', '市场', '试点', '截止', '供应商'],
+};
+
 /** What each role does on an industry-challenge team. */
 export const DUTIES = {
   'ML / vision': 'Builds and evaluates the model; owns accuracy and the false-call rate.',
@@ -55,7 +73,7 @@ export function analyseIssue(text) {
   const t = String(text ?? '').toLowerCase();
   const out = [];
   for (const role of ROLE_NAMES) {
-    const words = [...new Set([...ROLES[role], ...(PROBLEM_WORDS[role] ?? [])])].filter((w) => has(t, w));
+    const words = [...new Set([...ROLES[role], ...(PROBLEM_WORDS[role] ?? []), ...(LOCAL_WORDS[role] ?? [])])].filter((w) => has(t, w));
     // a longer phrase already counted covers its parts ("computer vision" covers "vision")
     const evidence = words.filter((w) => !words.some((o) => o !== w && o.includes(w)));
     if (evidence.length) out.push({ role, evidence, weight: evidence.length });

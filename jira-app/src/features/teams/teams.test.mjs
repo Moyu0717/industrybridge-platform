@@ -97,3 +97,14 @@ test('comment and agent text', () => {
   assert.equal(a.roles.length, p.slots.length);
   assert.deepEqual(a.students, []);
 });
+
+test('issues in Malay or Chinese still get a real plan', async () => {
+  const { blueprint: bp } = await import('./plan.js');
+  const ms = bp('Kurangkan panggilan palsu pemeriksaan pateri. Mesin AOI di barisan pengeluaran SMT mengesan kecacatan pada imej papan. Bajet RM 50k.');
+  assert.notEqual(ms.confidence, 'low');
+  assert.ok(ms.slots.some((x) => x.role === 'ML / vision' && x.priority === 'core'));
+  assert.ok(ms.slots.some((x) => x.role === 'Hardware / IoT'));
+  const zh = bp('减少焊点检测的误报。生产线上的机器用图像识别缺陷，需要深度学习模型，预算有限。');
+  assert.notEqual(zh.confidence, 'low');
+  assert.ok(zh.slots.some((x) => x.role === 'ML / vision'));
+});
