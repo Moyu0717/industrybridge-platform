@@ -5,6 +5,12 @@ import {
   expertsForAgent, planForAgent, forAgent, MatchError,
 } from './lib/match.js';
 import { forgeFetch, issueText, addComment, addLabel } from './lib/jira.js';
+import { loadBrief, generateBrief, postBrief, applyRoute, scopeIssueAction } from './features/brief/backend.js';
+import { teamsSuggest, teamsAddPlan, suggestTeamAction } from './features/teams/backend.js';
+import {
+  programsDesign, programsDetail, programsSaveComment, programsCreateIssue, designHackathonAction,
+} from './features/programs/backend.js';
+import { dashboardOverview } from './features/dashboard/backend.js';
 
 const opts = forgeFetch;
 
@@ -51,7 +57,21 @@ resolver.define('addShortlist', async ({ payload, context }) => {
   }
 });
 
+// Feature agents (each in src/features/<name>; see its WIRING.md).
+resolver.define('brief.load', loadBrief);
+resolver.define('brief.generate', generateBrief);
+resolver.define('brief.post', postBrief);
+resolver.define('brief.route', applyRoute);
+resolver.define('teamsSuggest', teamsSuggest);
+resolver.define('teamsAddPlan', teamsAddPlan);
+resolver.define('programsDesign', programsDesign);
+resolver.define('programsDetail', programsDetail);
+resolver.define('programsSaveComment', programsSaveComment);
+resolver.define('programsCreateIssue', programsCreateIssue);
+resolver.define('dashboardOverview', dashboardOverview);
+
 export const handler = resolver.getDefinitions();
+export { scopeIssueAction, suggestTeamAction, designHackathonAction };
 
 // ---------------------------------------------------------------- Rovo actions (also Rovo MCP tools)
 const inputKey = (payload) => String(payload?.issueKey ?? payload?.context?.jira?.issueKey ?? '').trim().toUpperCase();

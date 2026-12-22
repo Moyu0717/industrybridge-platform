@@ -33,8 +33,12 @@ jobs:
       - run: npm test
       - name: Live check against the IndustryBridge backend
         run: node scripts/live-check.mjs
-      - name: Probe backend tools
-        run: node scripts/probe.mjs || true
+      - name: Live check · brief
+        run: node src/features/brief/live-check.mjs
+        continue-on-error: true
+      - name: Live check · programs
+        run: node src/features/programs/live-check.mjs
+        continue-on-error: true
 
   forge:
     if: github.event_name == 'workflow_dispatch'

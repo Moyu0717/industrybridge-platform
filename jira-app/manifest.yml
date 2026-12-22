@@ -5,7 +5,15 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: IndustryBridge Bridge plan
+      title: IndustryBridge
+      icon: resource:icons;icon.svg
+  jira:projectPage:
+    - key: industrybridge-overview
+      resource: dashboard
+      resolver:
+        function: resolver
+      render: native
+      title: IndustryBridge overview
       icon: resource:icons;icon.svg
   rovo:agent:
     - key: industrybridge-matchmaker
@@ -23,6 +31,12 @@ modules:
         - find-experts / find-companies: only experts, or only companies (companies can be limited to a Malaysian state).
         - find-research: papers with Malaysian authors on a topic. Use public topic words, never confidential details.
         - post-plan: posts the plan as a comment on the issue. Only call it when the user clearly asks to post or save it.
+        - scope-issue: turns the issue into a structured problem brief, lists what is missing, and recommends a route
+          (university researcher, solution company or open hackathon). Use it for "scope this", "what is missing",
+          or "which route". Summarise the brief, the questions and the recommended route with its reason.
+        - suggest-team: plans a balanced student team (roles, reasons, skills). Name students only if listed.
+        - design-hackathon: designs a student hackathon for the issue (tracks, timeline, rubric, prize suggestion).
+          Say prize amounts are AI suggestions; to save it, point to the Hackathon tab of the IndustryBridge panel.
 
         Answer format:
         1. One line on what the problem needs (from the issue).
@@ -37,13 +51,17 @@ modules:
       conversationStarters:
         - Who can solve this issue?
         - Build a Bridge plan for this issue
-        - Find solution companies in Penang for machine vision inspection
+        - Scope this issue and recommend a route
+        - Turn this issue into a student hackathon
       actions:
         - bridge-plan
         - find-experts
         - find-companies
         - find-research
         - post-plan
+        - scope-issue
+        - suggest-team
+        - design-hackathon
   rovo:mcp:
     - key: industrybridge-mcp
       name: IndustryBridge
@@ -52,6 +70,9 @@ modules:
         - find-experts
         - find-companies
         - find-research
+        - scope-issue
+        - suggest-team
+        - design-hackathon
   action:
     - key: bridge-plan
       name: Build Bridge plan
@@ -128,6 +149,49 @@ modules:
           type: string
           required: false
           description: The Jira issue key. Leave empty to use the issue the user is viewing.
+    - key: scope-issue
+      name: Scope issue
+      function: scopeIssueAction
+      actionVerb: GET
+      description: Turns a Jira issue into a structured problem brief, lists what is missing, and recommends a route (university researcher, solution company or open hackathon). Writes nothing.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, e.g. IB-1. Leave empty to use the issue the user is viewing.
+    - key: suggest-team
+      name: Suggest a team
+      function: suggestTeamAction
+      actionVerb: GET
+      description: Plans a balanced student team for a Jira issue (roles, reasons, skills to look for), with real students from IndustryBridge only when the backend returns them.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, e.g. IB-1. Leave empty to use the issue in view.
+        program:
+          title: Program code
+          type: string
+          required: false
+          description: IndustryBridge program code to match students in.
+    - key: design-hackathon
+      name: Design hackathon
+      function: designHackathonAction
+      actionVerb: GET
+      description: Designs a student hackathon (tracks, timeline, rubric, prize suggestion) that would solve a Jira issue, grounded in similar past Malaysian hackathons. Never writes to Jira.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, e.g. IB-1. Leave empty to use the issue the user is viewing.
+        idea:
+          title: Hackathon idea
+          type: string
+          required: false
+          description: One-sentence idea, used when there is no issue.
   function:
     - key: resolver
       handler: index.handler
@@ -141,9 +205,17 @@ modules:
       handler: index.bridgePlanAction
     - key: postPlanAction
       handler: index.postPlanAction
+    - key: scopeIssueAction
+      handler: index.scopeIssueAction
+    - key: suggestTeamAction
+      handler: index.suggestTeamAction
+    - key: designHackathonAction
+      handler: index.designHackathonAction
 resources:
   - key: main
     path: src/frontend/index.jsx
+  - key: dashboard
+    path: src/frontend/dashboard.jsx
   - key: icons
     path: static/icons
 app:
