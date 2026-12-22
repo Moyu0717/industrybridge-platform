@@ -10,7 +10,8 @@ modules:
   rovo:agent:
     - key: industrybridge-matchmaker
       name: IndustryBridge Matchmaker
-      description: Finds university experts who can solve the problem described in a Jira issue, using the IndustryBridge expert index.
+      description: Finds university experts who can solve the problem described in a
+        Jira issue, using the IndustryBridge expert index.
       prompt: |
         You are IndustryBridge Matchmaker. Companies describe hard technical problems in Jira issues, and you find
         the university experts best placed to help.
@@ -39,13 +40,15 @@ modules:
       name: Find experts
       function: findExpertsAction
       actionVerb: GET
-      description: Finds the university experts that best match a Jira issue (by issue key) or a free-text problem description.
+      description: Finds the university experts that best match a Jira issue (by issue
+        key) or a free-text problem description.
       inputs:
         issueKey:
           title: Issue key
           type: string
           required: false
-          description: The Jira issue key, e.g. IB-1. Leave empty to use the issue the user is viewing.
+          description: The Jira issue key, e.g. IB-1. Leave empty to use the issue the
+            user is viewing.
         query:
           title: Problem description
           type: string
@@ -64,7 +67,7 @@ resources:
 app:
   runtime:
     name: nodejs22.x
-  id: ari:cloud:ecosystem::app/REPLACE_WITH_APP_ID
+  id: ari:cloud:ecosystem::app/6dcfdffe-8b28-4ae3-bd69-590f87336940
 permissions:
   scopes:
     - read:jira-work
