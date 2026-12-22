@@ -28,16 +28,22 @@ export function issueQuery(summary, description) {
 }
 
 /** Calls one tool of an IndustryBridge MCP server and returns its structured result. Never invents results. */
-export async function callTool(server, name, args, { fetchImpl = fetch } = {}) {
+export async function callTool(server, name, args, { fetchImpl = fetch, timeoutMs = 10_000 } = {}) {
   let res;
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
   try {
     res = await fetchImpl(`${IB_BASE}${server}`, {
+      ...(ctl ? { signal: ctl.signal } : {}),
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json', apikey: IB_PUBLISHABLE_KEY },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
     });
   } catch (e) {
+    if (e?.name === 'AbortError') throw new MatchError(`The IndustryBridge ${name.replace(/_/g, ' ')} took too long. Please try again.`);
     throw new MatchError(`Could not reach the IndustryBridge backend (${e?.message ?? e}).`);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   if (!res.ok) throw new MatchError(`The IndustryBridge backend answered HTTP ${res.status}.`);
   const body = await res.json().catch(() => null);
@@ -79,7 +85,7 @@ export function matcher(query) {
 export async function searchExperts(query, { limit = 3, fetchImpl = fetch } = {}) {
   const text = String(query ?? '').trim();
   if (!text) throw new MatchError('The issue has no summary or description to match on.');
-  const rows = asList(await callTool('ib-match', 'search_experts', { query: text, confidential: true, limit }, { fetchImpl }), 'experts');
+  const rows = asList(await callTool('ib-match', 'search_experts', { query: text, confidential: true, limit }, { fetchImpl, timeoutMs: 15_000 }), 'experts');
   return rows.slice(0, limit).map((r) => toExpert(r, text));
 }
 
@@ -159,11 +165,11 @@ export function researchTopic(experts) {
   return words.slice(0, 6).join(' ');
 }
 
-export async function searchPapers(topic, { limit = 3, fetchImpl = fetch } = {}) {
+export async function searchPapers(topic, { limit = 3, fetchImpl = fetch, timeoutMs } = {}) {
   const q = String(topic ?? '').trim();
   if (!q) return [];
   const year = new Date().getUTCFullYear();
-  const rows = asList(await callTool('ib-research', 'search_papers', { query: q, malaysia: true, from_year: year - 6, limit }, { fetchImpl }), 'papers');
+  const rows = asList(await callTool('ib-research', 'search_papers', { query: q, malaysia: true, from_year: year - 6, limit }, { fetchImpl, ...(timeoutMs ? { timeoutMs } : {}) }), 'papers');
   return rows.slice(0, limit).map((p) => ({
     title: p.title ?? 'Untitled',
     year: p.year ?? null,
@@ -179,6 +185,7 @@ export async function searchPapers(topic, { limit = 3, fetchImpl = fetch } = {})
 // ---------------------------------------------------------------- bridge plan
 /** Experts + companies (in parallel), then research evidence on the experts' public topics. Parts fail separately. */
 export async function bridgePlan(query, { fetchImpl = fetch, limit = 3 } = {}) {
+  const t0 = Date.now();
   const [experts, partners] = await Promise.allSettled([
     searchExperts(query, { limit, fetchImpl }), searchPartners(query, { limit, fetchImpl }),
   ]);
@@ -190,8 +197,12 @@ export async function bridgePlan(query, { fetchImpl = fetch, limit = 3 } = {}) {
   if (experts.status === 'rejected') plan.errors.experts = experts.reason?.message ?? 'Expert search failed.';
   if (partners.status === 'rejected') plan.errors.partners = partners.reason?.message ?? 'Company search failed.';
   plan.topic = researchTopic(plan.experts);
-  if (plan.topic) {
-    try { plan.papers = await searchPapers(plan.topic, { limit, fetchImpl }); } catch (e) { plan.errors.papers = e.message; }
+  // Forge stops a function at 25 s: only look for papers when there is time left.
+  const left = 21_000 - (Date.now() - t0);
+  if (plan.topic && left > 3_000) {
+    try { plan.papers = await searchPapers(plan.topic, { limit, fetchImpl, timeoutMs: left }); } catch (e) { plan.errors.papers = e.message; }
+  } else if (plan.topic) {
+    plan.errors.papers = 'Skipped the research search to stay within the time limit. Rebuild to try again.';
   }
   if (!plan.experts.length && !plan.partners.length && Object.keys(plan.errors).length) {
     throw new MatchError(plan.errors.experts ?? plan.errors.partners);
@@ -200,10 +211,19 @@ export async function bridgePlan(query, { fetchImpl = fetch, limit = 3 } = {}) {
 }
 
 // ---------------------------------------------------------------- Jira comment (ADF)
-const t = (text, marks) => ({ type: 'text', text, ...(marks ? { marks } : {}) });
-const link = (text, href) => t(text, [{ type: 'link', attrs: { href } }]);
+const clean = (v, max = 400) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const t = (text, marks) => ({ type: 'text', text: clean(text), ...(marks ? { marks } : {}) });
+const okUrl = (u) => (/^https:\/\/[^\s]+$/i.test(String(u ?? '')) ? String(u) : null);
+const link = (text, href) => (okUrl(href) ? t(text, [{ type: 'link', attrs: { href: okUrl(href) } }]) : t(text));
 const strong = (text) => t(text, [{ type: 'strong' }]);
-const para = (...content) => ({ type: 'paragraph', content });
+// Jira rejects empty text nodes and a paragraph may not start or end with a line break.
+const para = (...content) => {
+  const nodes = content.filter((n) => n && (n.type !== 'text' || n.text));
+  while (nodes[0]?.type === 'hardBreak') nodes.shift();
+  while (nodes.at(-1)?.type === 'hardBreak') nodes.pop();
+  const out = nodes.filter((n, i) => !(n.type === 'hardBreak' && nodes[i + 1]?.type === 'hardBreak'));
+  return { type: 'paragraph', content: out.length ? out : [{ type: 'text', text: '-' }] };
+};
 const bullets = (items) => ({ type: 'bulletList', content: items.map((c) => ({ type: 'listItem', content: [para(...c)] })) });
 const heading = (text) => ({ type: 'heading', attrs: { level: 3 }, content: [t(text)] });
 

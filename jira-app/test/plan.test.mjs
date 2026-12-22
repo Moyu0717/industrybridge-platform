@@ -52,3 +52,18 @@ test('topic, comment, agent json', () => {
   const j = JSON.parse(planForAgent({ experts: [], partners: [p], papers: [], topic: '', errors: {} }, 'issue IB-1'));
   assert.equal(j.solutionCompanies[0].company, 'Vision Co');
 });
+
+test('comment survives empty and odd fields', () => {
+  const doc = planComment({ experts: [{ name: 42, title: '', affiliation: '', scoreLabel: 'x', reason: '', profileUrl: 'javascript:alert(1)' }],
+    partners: [{ company: 'Co', services: '', reason: '', state: '', size: '', website: null }], papers: [] }, 'IB-1');
+  const walk = (n) => [n, ...(n.content ?? []).flatMap(walk)];
+  const nodes = walk(doc);
+  assert.ok(nodes.filter((n) => n.type === 'text').every((n) => typeof n.text === 'string' && n.text.length > 0));
+  assert.ok(!JSON.stringify(doc).includes('javascript:'));
+});
+
+test('a hung backend call times out with a clear error', async () => {
+  const hang = (url, init) => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))));
+  const { callTool } = await import('../src/lib/match.js');
+  await assert.rejects(callTool('ib-match', 'search_experts', {}, { fetchImpl: hang, timeoutMs: 50 }), /took too long/);
+});
