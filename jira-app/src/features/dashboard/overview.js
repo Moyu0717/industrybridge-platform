@@ -168,7 +168,7 @@ export function agentGraph(reachedCount = () => 0) {
       nodes: [
         { id: 'jira', name: 'Jira issue', job: 'The company writes its problem', handoff: 'issue text (confidential)', kind: 'source', inJira: null },
         { id: 'scoper', name: 'Scoper + Router', job: 'Brief, keywords, route scores', handoff: 'brief + route', stage: 'scoped', model: 'ib:confidential' },
-        { id: 'matchmaker', name: 'Matchmaker', job: 'Vector search, 5-fit scores, evidence', handoff: 'shortlist + evidence', stage: 'matched', model: 'ib:confidential' },
+        { id: 'matchmaker', name: 'Matchmaker', job: 'Expert and company search, fit reasons, evidence', handoff: 'shortlist + evidence', stage: 'matched', model: 'ib:confidential' },
         { id: 'messenger', name: 'Guardian + Messenger', job: 'Code rules, then drafts invites', handoff: 'invitations', model: 'ib:confidential', web: true },
         { id: 'analyst', name: 'Proposal Analyst', job: 'Scores bids, gaps, questions', handoff: 'comparison', stage: 'comparing', model: 'ib:confidential' },
         { id: 'procurement', name: 'Procurement agent', job: 'Counters personal agents, 3 rounds', handoff: 'offers', model: 'ib:confidential', web: true },
