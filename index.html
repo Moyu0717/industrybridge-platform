@@ -92,6 +92,17 @@ body[data-view=signin] .mainnav,body[data-view=signin] .top-actions,body[data-vi
 .acct-head .me{margin:0;background:var(--ink);color:#fff}
 .acct-head .me.org{background:var(--moss-deep)}
 .acct-head small{display:block;color:var(--muted);font-size:12px}
+/* Narrower laptops: tighten the nav so the account button stays on screen */
+@media (max-width:1680px) and (min-width:901px){
+  .topbar-in{grid-template-columns:auto minmax(0,1fr) auto;gap:16px}
+  .mainnav>a,.nav-dd>a{padding:0 9px;letter-spacing:.07em}
+  .mainnav .active::after{left:9px;right:9px}
+}
+@media (max-width:1180px) and (min-width:901px){
+  .mainnav>a,.nav-dd>a{padding:0 7px;letter-spacing:.03em;font-size:11.5px}
+  .mainnav .active::after{left:7px;right:7px}
+  .brand-wrap .role-pill{display:none}
+}
 @media (max-width:900px){
   .topbar-in{display:flex;flex-wrap:wrap;height:auto;padding-block:10px 0;gap:6px 12px}
   .brand-wrap{flex:1}
@@ -100,6 +111,12 @@ body[data-view=signin] .mainnav,body[data-view=signin] .top-actions,body[data-vi
   .mainnav::-webkit-scrollbar{display:none}
   .nav-menu,.nav-chev{display:none!important}
 }
+/* Wider screens where this role's nav still does not fit (fitTopbar adds .nav-2row): nav moves to its own row */
+.topbar.nav-2row .topbar-in{display:flex;flex-wrap:wrap;height:auto;padding-block:10px 0;gap:6px 12px}
+.topbar.nav-2row .brand-wrap{flex:1}
+.topbar.nav-2row .brand-wrap .role-pill{display:inline-flex}
+.topbar.nav-2row .mainnav{order:3;width:100%;height:44px;justify-content:center}
+.topbar.nav-2row .mainnav .active::after{bottom:6px}
 
 /* ---------- Shared pieces ---------- */
 .view{padding-block:40px 72px}
@@ -2198,8 +2215,8 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
   <div class="wrap">
     <h1 class="sr-only">Discover programs</h1>
     <section id="library" data-role="organizer" hidden></section>
-    <div class="home-head" data-role="student"><div><span class="eyebrow">01 / Join an event</span><h1 class="home-title"><span class="soft">Find your</span> next event</h1></div><div class="nu-pill" id="nextup" aria-label="Next deadline"></div></div>
-    <section id="spotlight" data-role="student" aria-label="Events you can join"></section>
+    <div class="home-head" data-role="student mentor"><div><span class="eyebrow">01 / Join an event</span><h1 class="home-title"><span class="soft">Find your</span> next event</h1></div><div class="nu-pill" id="nextup" aria-label="Next deadline"></div></div>
+    <section id="spotlight" data-role="student mentor" aria-label="Events you can join"></section>
     <div class="card resume" data-role="none" hidden style="max-width:1132px;margin:30px auto 0">
       <div class="resume-info">
         <div class="resume-label">Your live program</div>
@@ -2224,7 +2241,7 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
       <div class="resume-progress"><div class="bar"><i class="js-progress-bar" style="width:40%"></i></div><span><span class="js-progress">40</span>% complete</span></div>
       <a class="btn primary" href="#programs" data-set-tab="programs:learning">Continue learning <svg class="i sm"><use href="#i-arrow"/></svg></a>
     </div>
-    <section id="upcoming" data-role="student" aria-label="Hot and coming up"></section>
+    <section id="upcoming" data-role="student mentor" aria-label="Hot and coming up"></section>
   </div>
 </section>
 
@@ -3010,6 +3027,7 @@ function setRole(r){
   const tags=ROLE_TAGS[r];
   $$('[data-role]').forEach(el=>el.hidden=!el.dataset.role.split(' ').some(t=>tags.includes(t)));
   renderCards();
+  fitTopbar();
 }
 function go(v){route(v);try{if(location.hash.slice(1)!==v)location.hash=v}catch(e){}}
 function route(v=location.hash.slice(1)){
@@ -3037,6 +3055,17 @@ function route(v=location.hash.slice(1)){
 }
 let mpPending=false;
 function setTB(){document.documentElement.style.setProperty("--tb",($(".topbar")?.offsetHeight||68)+"px")}
+/* Keep the account button on screen: if this role's nav does not fit beside the logo and icons, give it its own row */
+function fitTopbar(){
+  const t=$('.topbar'),n=$('.mainnav'),a=$('.top-actions');if(!t||!n||!a)return;
+  t.classList.remove('nav-2row');
+  if(innerWidth>900&&a.offsetParent){
+    const nr=n.getBoundingClientRect(),ar=a.getBoundingClientRect();
+    if(n.scrollWidth>n.clientWidth+1||nr.right>ar.left-4||document.documentElement.scrollWidth>innerWidth+1)t.classList.add('nav-2row');
+  }
+  setTB();
+}
+addEventListener('resize',fitTopbar);try{document.fonts&&document.fonts.ready.then(fitTopbar)}catch(e){}
 addEventListener("resize",()=>{if(document.body.dataset.view==="hall")setTB()});
 function showMP(mode){$("#mp-home").hidden=mode!=="home";$("#mp-ws").hidden=mode!=="ws";if(mode==="home")renderMyHome()}
 window.addEventListener('hashchange',()=>route());
