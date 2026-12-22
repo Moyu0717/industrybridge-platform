@@ -6,6 +6,7 @@ export const IB_BASE = 'https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/';
 export const IB_MATCH_URL = `${IB_BASE}ib-match`;
 export const IB_PUBLISHABLE_KEY = 'sb_publishable_LTsjlR8bK_M3-Sp3PhnZdA_ymeDNm5i';
 export const MAX_QUERY_CHARS = 2000;
+export const MIN_SIMILARITY = 0.42;
 
 export class MatchError extends Error {}
 
@@ -86,7 +87,10 @@ export async function searchExperts(query, { limit = 3, fetchImpl = fetch } = {}
   const text = String(query ?? '').trim();
   if (!text) throw new MatchError('The issue has no summary or description to match on.');
   const rows = asList(await callTool('ib-match', 'search_experts', { query: text, confidential: true, limit }, { fetchImpl, timeoutMs: 15_000 }), 'experts');
-  return rows.slice(0, limit).map((r) => toExpert(r, text));
+  // Live check: gibberish or off-topic text still gets ~35-37% similarity; real matches score 49-62%. Below the floor
+  // an expert is not shown, so a weak query says "no experts matched" instead of looking confident.
+  const relevant = rows.filter((r) => !(r.method === 'vector' && typeof r.similarity === 'number' && r.similarity < MIN_SIMILARITY));
+  return relevant.slice(0, limit).map((r) => toExpert(r, text));
 }
 
 /** One expert, with a score and a short reason the user can read. */
@@ -126,7 +130,8 @@ export async function searchPartners(query, { limit = 3, state, fetchImpl = fetc
   if (!text) throw new MatchError('Nothing to match companies on.');
   const rows = asList(await callTool('ib-match', 'search_partners', { query: text, limit: limit + 3, ...(state ? { state } : {}) }, { fetchImpl }), 'companies');
   // Real, verified companies first; demo partners only fill the list.
-  const all = rows.map((r) => toPartner(r, text));
+  // A company with no matching word is the backend's default list, not a match (live: Malay text got 3 with reason ".").
+  const all = rows.map((r) => toPartner(r, text)).filter((p) => p.matchedTerms.length > 0 || p.reason !== ".");
   return [...all.filter((p) => !p.demo), ...all.filter((p) => p.demo)].slice(0, limit);
 }
 
