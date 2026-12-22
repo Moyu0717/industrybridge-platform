@@ -108,8 +108,8 @@ You need to be a site admin of a Jira Cloud site (Rovo enabled for the agent par
    - **Brief & route**: **Generate brief**, then look at Gaps and Route.
    - **Student team**: **Suggest a team**.
    - **Hackathon**: **Design hackathon from this issue** (about 20 s, fills in part by part).
-   - **Proposals**: to try it, add three comments that start with `Proposal:` (examples in
-     `jira-app/src/features/proposals/sample-proposals.mjs`), then click **Compare proposals**.
+   - **Proposals**: to try it, paste the three comments from the "Sample proposals" section of
+     https://github.com/Moyu0717/IndustryBridge/blob/main/jira-app/sample-issue.md, then click **Compare proposals**.
 4. Project sidebar or the project's tab bar: **IndustryBridge overview**.
 5. Rovo chat on the issue: pick **IndustryBridge Matchmaker**, ask "Who can solve this issue?" or "Scope this issue
    and recommend a route".

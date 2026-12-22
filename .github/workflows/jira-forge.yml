@@ -10,7 +10,7 @@ on:
         description: 'What to run'
         type: choice
         default: deploy-and-install
-        options: [development, deploy-and-install, production, check, sample-issue, sample-proposals, demo-project, logs]
+        options: [development, deploy-and-install, production, check, sample-issue, sample-proposals, demo-project, review-live, logs]
       site:
         description: 'Jira site to install on (e.g. mysite.atlassian.net). Empty = your Forge demo site.'
         required: false
@@ -36,6 +36,19 @@ jobs:
       - run: npm test
       - name: Live check against the IndustryBridge backend
         run: node scripts/live-check.mjs
+
+  # AI live checks use the shared model quota, so they only run on request.
+  review-live:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'review-live'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: Live review (read only)
+        run: node test/live-review.mjs
+        continue-on-error: true
       - name: Live check · brief
         run: node src/features/brief/live-check.mjs
         continue-on-error: true
@@ -44,7 +57,7 @@ jobs:
         continue-on-error: true
 
   forge:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.task != 'review-live'
     needs: test
     runs-on: ubuntu-latest
     env:
