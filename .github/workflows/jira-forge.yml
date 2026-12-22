@@ -50,6 +50,8 @@ jobs:
       - name: Install Forge CLI
         run: |
           npm install -g @forge/cli@latest
+          # Non-interactive mode needs an explicit answer to the CLI's usage-analytics question.
+          forge settings set usage-analytics true
           forge whoami --non-interactive
 
       - name: Register the app (first run only)
