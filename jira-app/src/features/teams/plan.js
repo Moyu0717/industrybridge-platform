@@ -65,12 +65,42 @@ export const LOOK_FOR = {
   'Business / pitch': ['pitching', 'cost analysis', 'project management'],
 };
 
+/**
+ * Technical phrases where a role word means something else, removed before matching. Example: "0.5 mm pitch" is the
+ * spacing between a chip's pins, not a sales pitch; "board designs" are PCB layouts, not UX design.
+ */
+export const FALSE_FRIENDS = [
+  // pitch = pin / lead / ball / thread spacing, or an angle (roll, pitch, yaw)
+  /\d+(?:[.,]\d+)?\s*(?:mm|µm|um|mil|mils|in|inch|")?[\s-]*pitch\b/g,
+  /\b(?:fine|ultra[- ]?fine|pin|lead|ball|bump|thread|screw|tooth|gear|blade|pixel|dot|row|grid|component|bga|qfp|qfn|tight|small)[\s-]+pitch(?:es)?\b/g,
+  /\bpitch(?:es)?\s+(?:of|between|spacing|angle|diameter|line|circle|qfp|qfn|bga|parts?|components?|ics?|chips?|connectors?)\b/g,
+  /\b(?:roll|yaw)\s*(?:[,/]|and)?\s*pitch\b|\bpitch\s*(?:[,/]|and)\s*(?:roll|yaw)\b/g,
+  // design = hardware / PCB / mechanical design
+  /\b(?:board|pcb|circuit|schematic|mechanical|electrical|layout|chip|ic|mould|mold|fixture|jig|stencil)\s+designs?\b/g,
+  /\bdesign\s+(?:rules?|files?|for manufactur\w*)\b/g,
+  // model = part / product code or a CAD shape
+  /\bmodels?\s+(?:numbers?|no\.?|codes?|years?|variants?)\b|\b(?:cad|3d|car|vehicle|product)\s+models?\b/g,
+  // tool = machining, screen = printing, edge = a physical edge, web = a material sheet, cloud = 3D points, node = chip process
+  /\b(?:machine|cutting|hand|press)\s+tools?\b|\btool\s+(?:wear|life|change|holder)\b/g,
+  /\bscreen[\s-]*print\w*\b|\b(?:solder\s+paste|stencil)\s+screens?\b/g,
+  /\b(?:board|leading|trailing|cutting|sharp|knife)\s+edges?\b|\bedge\s+(?:defects?|chipping|of)\b/g,
+  /\bweb\s+(?:tension|handling|guiding|break|speed)\b|\b(?:paper|film|material)\s+webs?\b/g,
+  /\bpoint\s+clouds?\b/g,
+  /\b\d+\s*nm\s+(?:process\s+)?nodes?\b|\bprocess\s+nodes?\b/g,
+  // interface = a hardware bus; cost / market words inside a part name
+  /\b(?:spi|i2c|uart|can|serial|usb|rs-?485|ethernet|communication|hardware)\s+interfaces?\b/g,
+  // vision = company vision, not computer vision
+  /\b(?:company|corporate)\s+vision\b|\bvision\s+(?:statement|and mission)\b/g,
+];
+/** The text with false friends blanked out (keeps length so nothing else shifts). */
+export const maskFalseFriends = (t) => FALSE_FRIENDS.reduce((s, re) => s.replace(re, (m) => ' '.repeat(m.length)), t);
+
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const has = (text, word) => new RegExp(`(^|[^a-z0-9])${esc(word)}([^a-z0-9]|$)`).test(text);
 
 /** Which roles the issue text calls for, with the words that showed it. Strongest first. */
 export function analyseIssue(text) {
-  const t = String(text ?? '').toLowerCase();
+  const t = maskFalseFriends(String(text ?? '').toLowerCase());
   const out = [];
   for (const role of ROLE_NAMES) {
     const words = [...new Set([...ROLES[role], ...(PROBLEM_WORDS[role] ?? []), ...(LOCAL_WORDS[role] ?? [])])].filter((w) => has(t, w));
