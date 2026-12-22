@@ -20,9 +20,11 @@ companies exist, but finding and comparing them takes weeks of emails. IndustryB
 company challenges with university experts, solution companies and students, with AI agents doing the legwork.
 Business teams already track their problems in Jira, so we brought the whole IndustryBridge flow into Jira.
 
+**Image gallery:** cover.png first, then architecture.png (in `jira-app/docs/`).
+
 ## What it does
 
-Open any Jira issue that describes a problem. The **IndustryBridge** panel has five tabs, one per agent:
+Open any Jira issue that describes a problem. The **IndustryBridge** panel has five working tabs, one per agent, plus an Agent team tab:
 
 1. **Bridge plan:** top 3 university experts (with the fields and publication that match, h-index, profile link),
    top 3 Malaysian solution companies (services, matching terms, past projects, website) and 3 recent research papers
@@ -42,17 +44,19 @@ The **IndustryBridge overview** project page shows every challenge in the projec
 hackathon, team, comparing, selected), key numbers and the agent flow. Stages come from labels the app adds when a
 user posts a result.
 
-**Rovo agent "IndustryBridge Matchmaker"** does all of this in chat: "Who can solve this issue?", "Scope this issue
-and recommend a route", "Turn this issue into a student hackathon", "Which proposal should we pick?". Its 10 actions
-are also exposed as a **Rovo MCP server** so other agents can use them.
+**A Rovo agent team** does all of this in chat. **IndustryBridge Concierge** is the lead agent; six specialists each
+own one job: Bridge Scoper, Bridge Matchmaker, Bridge Program Designer, Bridge Team Builder, Bridge Proposal Analyst
+and Bridge Trust Guard. Ask "Who can solve this issue?", "Scope this issue and recommend a route", "Turn this issue
+into a student hackathon" or "Which proposal should we pick?". The panel's **Agent team** tab shows who does what.
+The 10 actions are also exposed as a **Rovo MCP server** so other agents can use them.
 
 Nothing is written to Jira until the user clicks (or asks the agent to post). Every result comes from the live
 IndustryBridge backend; when something fails the app says so instead of showing made-up results.
 
 ## How we built it
 
-- **Forge modules:** `jira:issuePanel` (UI Kit, native render, 5 tabs), `jira:projectPage` (overview),
-  `rovo:agent`, 10 `action` modules, `rovo:mcp`, Node.js 22 functions with one resolver.
+- **Forge modules:** `jira:issuePanel` (UI Kit, native render, 6 tabs), `jira:projectPage` (overview),
+  7 `rovo:agent` modules, 10 `action` modules, `rovo:mcp`, Node.js 22 functions with one resolver.
 - **Jira:** reads issues and comments as the user (`requestJira` asUser, so Jira permissions apply); writes comments,
   labels, an issue property for the brief and (on click) a linked issue. Scopes: `read:jira-work`, `write:jira-work`.
 - **Backend:** Forge calls our existing IndustryBridge backend on Supabase Edge Functions, declared under
@@ -71,7 +75,7 @@ IndustryBridge backend; when something fails the app says so instead of showing 
 
 A Forge app (manifest + `jira:issuePanel`, `jira:projectPage`, `rovo:agent`, `action`, `rovo:mcp`, `function`) that
 runs on Atlassian Forge and integrates with Jira (reads issues, writes comments, labels, issue properties, linked
-issues) and Rovo (agent with 10 actions, MCP server).
+issues) and Rovo (7-agent team with 10 actions, MCP server).
 
 ## Challenges
 
@@ -81,13 +85,13 @@ one data layer so the panel, the Rovo agent and the MCP tools always give the sa
 
 ## Accomplishments
 
-Five working agents in one Jira panel, an overview page and a Rovo agent, all on live data, built in one evening by a
+Five working agents in one Jira panel, an overview page and a seven-agent Rovo team, all on live data, built in one evening by a
 student team.
 
 ## What's next
 
 Inviting an expert or company straight from Jira through IndustryBridge with their consent, logged-in student
-matching for real teams, and semantic (vector) ranking for experts.
+matching for real teams, and better matching for issues written in Malay or Chinese.
 
 ## Built with
 
@@ -110,11 +114,13 @@ You need to be a site admin of a Jira Cloud site (Rovo enabled for the agent par
    - **Hackathon**: **Design hackathon from this issue** (about 20 s, fills in part by part).
    - **Proposals**: to try it, paste the three comments from the "Sample proposals" section of
      https://github.com/Moyu0717/IndustryBridge/blob/main/jira-app/sample-issue.md, then click **Compare proposals**.
+   - **Agent team**: the seven Rovo agents and what each one does.
 4. Project sidebar or the project's tab bar: **IndustryBridge overview**.
-5. Rovo chat on the issue: pick **IndustryBridge Matchmaker**, ask "Who can solve this issue?" or "Scope this issue
+5. Rovo chat on the issue: pick **IndustryBridge Concierge**, ask "Who can solve this issue?" or "Scope this issue
    and recommend a route".
 
-AI features share a daily budget on our free model tier. If a tab says the AI is busy, wait a minute and retry.
+Bridge plan, Student team, Proposals and the overview page do not use our AI budget, so try those first. Brief & route
+and Hackathon use AI on a shared daily free-tier budget; if they say the AI is busy, wait a minute and retry.
 
 ---
 
@@ -153,8 +159,8 @@ hackathons, and plans a balanced student team with a reason for every seat."
 conflicts: this cheap cloud bid breaks the on-premise rule."
 
 **2:20 Rovo (25 s)**
-[Rovo chat, IndustryBridge Matchmaker, "Who can solve this issue?"]
-"Everything is also a Rovo agent with ten actions, and an MCP server, so you can just ask."
+[Rovo chat, IndustryBridge Concierge, "Who can solve this issue?"]
+"Everything is also a Rovo agent team, a concierge and six specialists with ten actions, and an MCP server, so you can just ask."
 
 **2:45 Overview and close (15 s)**
 [Project tab IndustryBridge overview.]
