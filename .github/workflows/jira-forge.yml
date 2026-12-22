@@ -10,7 +10,7 @@ on:
         description: 'What to run'
         type: choice
         default: deploy-and-install
-        options: [deploy-and-install, production, check, logs]
+        options: [deploy-and-install, production, check, sample-issue, logs]
       site:
         description: 'Jira site to install on (e.g. mysite.atlassian.net). Empty = your Forge demo site.'
         required: false
@@ -87,6 +87,16 @@ jobs:
       - name: Deploy to production (for the shareable install link)
         if: inputs.task == 'production' || inputs.task == 'deploy-and-install'
         run: forge deploy --non-interactive -e production
+
+      - name: Lint
+        if: inputs.task == 'check'
+        run: forge lint --non-interactive || true
+
+      - name: Sample issue on the Jira site
+        if: inputs.task == 'sample-issue'
+        env:
+          SITE: ${{ inputs.site || 'one-atlas-c6r9l.atlassian.net' }}
+        run: node scripts/sample-issue.mjs
 
       - name: Status
         if: always()
