@@ -44,7 +44,7 @@ export function issueBrief(issue) {
 
 /** Forge stops a function after 25 s, so every backend call has its own time limit and a clear message. */
 export const CALL_TIMEOUT_MS = 12_000;
-export const LIBRARY_TIMEOUT_MS = 4_000;
+export const LIBRARY_TIMEOUT_MS = 5_000;
 
 /** The backend's quota messages talk about the website's settings; in Jira they need other words. */
 export function busyMessage(status, msg = '') {
