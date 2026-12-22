@@ -1,0 +1,54 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+:root{--w:1500px;--h:1000px}
+.top{position:absolute;left:84px;right:84px;top:70px;display:flex;align-items:center;justify-content:space-between}
+h1{position:absolute;left:84px;top:178px;font:720 118px/.95 var(--fd);letter-spacing:-.055em;color:#fff}
+h1 span{color:var(--lime)}
+.sub{position:absolute;left:88px;top:430px;width:900px;font:450 34px/1.3 var(--fb);color:#cfd1ca;letter-spacing:-.01em}
+svg.art{position:absolute;left:0;top:500px;width:1500px;height:500px}
+.lbl{font:600 15px var(--fm);letter-spacing:.12em;fill:#a3a79e;text-transform:uppercase}
+.st{font:600 19px var(--fb);fill:#ecede8}
+.res{font:650 24px var(--fd);fill:#fff;letter-spacing:-.02em}
+.ress{font:500 16px var(--fm);fill:#a3a79e;letter-spacing:.04em}
+</style></head><body><div class="bg"></div><div class="grid"></div>
+<div class="top"><div class="brand"><span data-logo></span>IndustryBridge</div><div style="display:flex;gap:10px"><span class="pill m">Forge app</span><span class="pill m">Jira + Rovo</span><span class="pill m">Rovo MCP</span></div></div>
+<h1>IndustryBridge<br><span>for Jira</span></h1>
+<div class="sub">Turn a Jira issue into a plan: the experts, companies and student teams who can solve it.</div>
+<svg class="art" viewBox="0 0 1500 500">
+  <defs>
+    <linearGradient id="arc" x1="0" x2="1"><stop offset="0" stop-color="#7d9a45"/><stop offset=".5" stop-color="#c3d697"/><stop offset="1" stop-color="#a9c76a"/></linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <!-- deck -->
+  <line x1="84" y1="400" x2="1416" y2="400" stroke="#30332d" stroke-width="2"/>
+  <!-- arch -->
+  <path d="M300 400 C 480 130, 1020 130, 1200 400" fill="none" stroke="url(#arc)" stroke-width="5" filter="url(#glow)" opacity=".55"/>
+  <path d="M300 400 C 480 130, 1020 130, 1200 400" fill="none" stroke="url(#arc)" stroke-width="3.5"/>
+  <!-- hangers + stations -->
+  <g id="st"></g>
+  <!-- left pier: issue -->
+  <g transform="translate(84,300)">
+    <rect width="216" height="100" rx="16" fill="#161714" stroke="#30332d" stroke-width="1.5"/>
+    <text x="22" y="36" class="lbl">Jira issue</text>
+    <rect x="22" y="54" width="150" height="9" rx="4.5" fill="#3b3e37"/><rect x="22" y="72" width="110" height="9" rx="4.5" fill="#2c2f29"/>
+  </g>
+  <!-- right pier: results -->
+  <g transform="translate(1200,232)">
+    <g><rect width="216" height="50" rx="12" fill="#a9c76a"/><text x="20" y="32" class="res" style="fill:#14180d;font-size:21px">Experts</text></g>
+    <g transform="translate(0,59)"><rect width="216" height="50" rx="12" fill="#1f211c" stroke="#3b3e37"/><text x="20" y="32" class="res" style="font-size:21px">Companies</text></g>
+    <g transform="translate(0,118)"><rect width="216" height="50" rx="12" fill="#1f211c" stroke="#3b3e37"/><text x="20" y="32" class="res" style="font-size:21px">Research evidence</text></g>
+  </g>
+  <text x="84" y="452" class="lbl">Issue panel · project page · Rovo agent · Rovo MCP tools</text>
+  <text x="1416" y="452" class="lbl" text-anchor="end">Codegeist 2026</text>
+</svg>
+<script src="logo.js"></script>
+<script>
+// 6 stations on the arch = the agents that ship in the app.
+const names=['Scope','Match','Team','Hackathon','Compare','Trust'];
+const P=t=>{const a=[300,400],b=[480,130],c=[1020,130],d=[1200,400],m=1-t;return[0,1].map(i=>m*m*m*a[i]+3*m*m*t*b[i]+3*m*t*t*c[i]+t*t*t*d[i])};
+let g='';names.forEach((n,i)=>{const t=(i+1)/7,[x,y]=P(t);
+ g+=`<line x1="${x}" y1="${y}" x2="${x}" y2="400" stroke="#3b3e37" stroke-width="2"/>`;
+ g+=`<circle cx="${x}" cy="${y}" r="13" fill="#0b0b0a" stroke="#c3d697" stroke-width="3"/><circle cx="${x}" cy="${y}" r="5" fill="#c3d697"/>`;
+ g+=`<text x="${x}" y="${y-28}" text-anchor="middle" class="st">${n}</text>`;});
+document.getElementById('st').innerHTML=g;
+</script></body></html>

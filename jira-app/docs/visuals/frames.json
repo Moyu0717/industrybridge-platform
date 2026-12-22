@@ -1,0 +1,11 @@
+[
+  {"id":"01","kicker":"The problem","title":"A factory has a hard problem.<br>Who can solve it?","text":"Finding the right researcher or solution company takes weeks of emails.","cap":"A real problem, tracked as a Jira issue"},
+  {"id":"02","kicker":"Bridge plan","title":"From an issue to a plan<br>in one click","text":"Top university experts, Malaysian solution companies and research evidence, each with the reason it fits.","cap":"Bridge plan: experts, companies and evidence, with reasons"},
+  {"id":"03","kicker":"Brief & route","title":"Scope the problem,<br>pick the route","text":"An AI brief, a readiness score, the questions to ask the reporter, and a route: researcher, company or open hackathon.","cap":"Brief & route: what is missing, and who should solve it"},
+  {"id":"04","kicker":"Student team","title":"Plan a balanced<br>student team","text":"Roles, reasons and the skills to look for, worked out from the issue.","cap":"Student team: roles and skills for this issue"},
+  {"id":"05","kicker":"Hackathon","title":"Turn the issue into<br>a student hackathon","text":"Tracks, timeline and rubric, grounded in past Malaysian hackathons. Saved as a comment or a linked issue.","cap":"Hackathon designer: tracks, timeline, rubric"},
+  {"id":"06","kicker":"Proposals","title":"Compare the offers,<br>check the agents","text":"Ranks the partner proposals on the issue by fit, price, timeline and risk, with a trust card for each partner's AI agent.","cap":"Proposals: ranking and partner agent trust card"},
+  {"id":"07","kicker":"Overview","title":"Every challenge,<br>stage by stage","text":"A project page with challenges by stage, key numbers, the agent flow and trends.","cap":"Project page: IndustryBridge overview"},
+  {"id":"08","kicker":"Rovo","title":"Ask Rovo:<br>who can solve this issue?","text":"IndustryBridge Matchmaker uses the same actions as the panel. The same tools are open to other agents through Rovo MCP.","cap":"Rovo agent IndustryBridge Matchmaker, plus Rovo MCP tools"},
+  {"id":"09","kicker":"Under the hood","title":"One Forge app,<br>one trusted backend","text":"Built on Forge during Codegeist 2026, connected to the IndustryBridge backend we built before. Issue text stays confidential.","cap":"Forge app + existing IndustryBridge backend"}
+]
