@@ -26,7 +26,6 @@ export const AGENTS = [
     prompt: 'concierge.md',
     actions: [...READ_ACTIONS, ...WRITE_ACTIONS],
     starters: [
-      'Where is this issue in the IndustryBridge pipeline?',
       'Who can solve this issue?',
       'Run the full IndustryBridge pipeline on this issue',
       'Which IndustryBridge agent should I talk to next?',
@@ -166,11 +165,11 @@ export function nextAgent(labels, issueKey) {
     case 'ib-hackathon':
       return pick('ib-team-builder', 'The hackathon is planned. Build balanced teams for it.', `Suggest a student team for${k}`);
     case 'ib-team':
-      return pick('industrybridge-matchmaker', 'The team is set. Get a status summary.', `Where is${k} in the IndustryBridge pipeline?`);
+      return pick('industrybridge-matchmaker', 'The team is set. Get a status summary.', `The stage of${k} is ib-team. What is done and what comes next?`);
     case 'ib-comparing':
       return pick('ib-trust-guard', 'Proposals are being compared. Check the partner agents before choosing.', `Check the partner agents on${k}`);
     default:
-      return pick('industrybridge-matchmaker', 'A proposal is chosen. Confirm the deal in IndustryBridge.', `Summarise where${k} stands`);
+      return pick('industrybridge-matchmaker', 'A proposal is chosen. Confirm the deal in IndustryBridge.', `The stage of${k} is ib-selected. Summarise what is done and what is left`);
   }
 }
 

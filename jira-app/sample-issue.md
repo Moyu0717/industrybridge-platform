@@ -28,7 +28,6 @@ Approach: Train a deep learning second-opinion classifier on the 250,000 labelle
 Team: 2 senior lecturers, 1 postdoc, 2 final-year students
 Support: 6 months
 IP: client owns the trained model; the lab may publish anonymised results
-Agent: https://ib-sponsor-scout.netlify.app/sponsor_scout
 ```
 
 2.

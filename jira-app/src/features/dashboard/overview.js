@@ -24,7 +24,7 @@ const HEADER_RULES = [
   [/\b(proposal|trust card|compar)/i, 'comparing'],
   [/\bteam/i, 'team'],
   [/\b(hackathon|program)/i, 'hackathon'],
-  [/\b(shortlist|experts?|compan(y|ies)|partners?|bridge plan)\b/i, 'matched'],
+  [/\b(shortlist|experts?|compan(y|ies)|partners?|bridge plan)\b|^industrybridge plan/i, 'matched'],
   [/\b(brief|scop|route)/i, 'scoped'],
 ];
 
@@ -46,12 +46,22 @@ export function stageFromComment(body) {
   return null;
 }
 
-/** Number of experts listed in a shortlist comment (list items), 0 if none. */
+/**
+ * Number of experts listed in a shortlist or plan comment (list items), 0 if none. A Bridge plan also lists companies
+ * and papers under their own headings, so when there is a "University experts" heading only that section counts.
+ */
 export function listedCount(body) {
   if (!body || typeof body !== 'object') return 0;
+  let blocks = body.content ?? [];
+  const headings = blocks.map((b, i) => (b?.type === 'heading' ? i : -1)).filter((i) => i >= 0);
+  if (headings.length) {
+    const start = headings.find((i) => /expert/i.test((blocks[i].content ?? []).map((c) => c.text ?? '').join('')));
+    if (start === undefined) return 0;
+    blocks = blocks.slice(start + 1, headings.find((i) => i > start) ?? blocks.length);
+  }
   let n = 0;
   const walk = (x) => { if (!x || typeof x !== 'object') return; if (x.type === 'listItem') n += 1; (x.content ?? []).forEach(walk); };
-  walk(body);
+  blocks.forEach(walk);
   return n;
 }
 

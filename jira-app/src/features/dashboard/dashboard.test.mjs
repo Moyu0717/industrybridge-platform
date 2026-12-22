@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toChallenge, summarize, stageFromComment, listedCount, weekly, agentGraph, fmtHours } from './overview.js';
+import { toChallenge, summarize, stageFromComment, firstLine, listedCount, weekly, agentGraph, fmtHours } from './overview.js';
+import { planComment } from '../../lib/match.js';
 import { dashboardOverview, overviewJql, searchIssues } from './backend.js';
 
 // The real comment the issue panel writes today (lib/match.js shortlistComment).
@@ -22,6 +23,21 @@ test('stage from comment headers', () => {
   assert.equal(stageFromComment('IndustryBridge proposal comparison and trust card'), 'comparing');
   assert.equal(stageFromComment('Looks good, thanks'), null);
   assert.equal(listedCount(shortlist), 3);
+});
+
+test('the Bridge plan comment the panel posts counts as matched, and only its experts are counted', () => {
+  const e = (name) => ({ name, scoreLabel: '50% semantic match', reason: 'r' });
+  const p = (company) => ({ company, state: 'Penang', services: 's', reason: 'r' });
+  const paper = (title) => ({ title, venue: 'v', year: 2025, citations: 1, malaysianInstitutions: [] });
+  const body = planComment({ experts: [e('A'), e('B'), e('C')], partners: [p('X'), p('Y')], papers: [paper('T')] }, 'IB-1');
+  assert.equal(stageFromComment(body), 'matched');
+  assert.match(firstLine(body), /^IndustryBridge plan for IB-1:/);
+  assert.equal(stageFromComment('IndustryBridge planfor IB-1: posted by an older version'), 'matched');
+  assert.equal(listedCount(body), 3);
+  assert.equal(listedCount(planComment({ experts: [], partners: [p('X')], papers: [] }, 'IB-1')), 0);
+  const c = toChallenge(issue('A-9', { labels: ['ib-matched'], comments: [{ created: '2026-12-20T01:00:00.000+0800', body }] }));
+  assert.equal(c.suggested, 3);
+  assert.equal(c.firstResultAt, '2026-12-20T01:00:00.000+0800');
 });
 
 test('labels win, furthest stage, comment fallback', () => {

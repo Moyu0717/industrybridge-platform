@@ -221,7 +221,8 @@ export async function bridgePlan(query, { fetchImpl = fetch, limit = 3 } = {}) {
 }
 
 // ---------------------------------------------------------------- Jira comment (ADF)
-const clean = (v, max = 400) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+// One space at either end is kept: comments are built from pieces such as "IndustryBridge plan" + " for IB-1".
+const clean = (v, max = 400) => { const s = String(v ?? '').replace(/\s+/g, ' ').slice(0, max); return s.trim() ? s : ''; };
 const t = (text, marks) => ({ type: 'text', text: clean(text), ...(marks ? { marks } : {}) });
 const okUrl = (u) => (/^https:\/\/[^\s]+$/i.test(String(u ?? '')) ? String(u) : null);
 const link = (text, href) => (okUrl(href) ? t(text, [{ type: 'link', attrs: { href: okUrl(href) } }]) : t(text));

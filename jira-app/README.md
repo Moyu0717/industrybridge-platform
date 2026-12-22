@@ -34,13 +34,14 @@ Every write also adds a stage label (`ib-scoped`, `ib-matched`, `ib-team`, `ib-h
 A read-only page in the project sidebar: challenges by stage, key numbers, the agent flow and trends, built from the
 project's issues and their `ib-*` labels.
 
-### Rovo agent: IndustryBridge Matchmaker
+### Rovo agent team: IndustryBridge Concierge and six specialists
 
 In Rovo chat, ask *"Who can solve this issue?"*, *"Scope this issue and recommend a route"* or *"Turn this issue into a
-student hackathon"*. The agent has 10 actions: `bridge-plan`, `find-experts`, `find-companies`, `find-research`,
-`scope-issue`, `suggest-team`, `design-hackathon`, `compare-proposals`, `verify-agent` and `post-plan`. It uses only
-what the actions return and never invents people, companies or contact details. It posts to the issue only when you
-ask it to.
+student hackathon"*. The Concierge leads six specialists (Bridge Scoper, Matchmaker, Program Designer,
+Team Builder, Proposal Analyst and Trust Guard); the **Agent team** tab opens each one. Together they have 10 actions: `bridge-plan`, `find-experts`, `find-companies`, `find-research`,
+`scope-issue`, `suggest-team`, `design-hackathon`, `compare-proposals`, `verify-agent` and `post-plan`. They use only
+what the actions return and never invent people, companies or contact details. They post to the issue only when you
+ask them to.
 
 ### Rovo MCP tools
 
@@ -59,9 +60,9 @@ You need site admin on a Jira Cloud site. Rovo must be enabled for the agent par
    - **Student team** and **Hackathon**: a team plan and a hackathon design for the same issue.
    - **Proposals**: add a comment whose first line is `Proposal: <partner name>`, with lines such as
      `Price: RM 52,000` and `Timeline: 4 months`. Add two or three, then **Compare bids**.
-     [sample-proposals.mjs](src/features/proposals/sample-proposals.mjs) has three ready-made ones.
+     [sample-issue.md](sample-issue.md) has three ready to paste.
 4. Open **IndustryBridge overview** in the project sidebar.
-5. Open Rovo chat on the issue, pick **IndustryBridge Matchmaker** and ask *"Who can solve this issue?"*.
+5. Open Rovo chat on the issue, pick **IndustryBridge Concierge** and ask *"Who can solve this issue?"*.
 
 ## How it works
 
@@ -69,7 +70,7 @@ You need site admin on a Jira Cloud site. Rovo must be enabled for the agent par
 
 - **Forge, UI Kit:** the issue panel (`jira:issuePanel`) and project page (`jira:projectPage`) render natively with
   Forge UI Kit and call one resolver function on the Node.js 22 runtime.
-- **Rovo:** `rovo:agent` with 10 `action` modules, and `rovo:mcp` exposing 9 of them as MCP tools.
+- **Rovo:** seven `rovo:agent` modules with 10 shared `action` modules, and `rovo:mcp` exposing 9 of them as MCP tools.
 - **One shared core:** the panel, the agent and the MCP tools call the same code in `src/lib`, so every surface gives
   the same answer.
 - **Jira as the user:** the app reads and writes with `requestJira` as the signed-in user, so Jira's own permissions

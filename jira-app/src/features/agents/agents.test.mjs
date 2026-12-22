@@ -68,6 +68,14 @@ test('next agent follows the pipeline and the Scoper route', () => {
   assert.equal(nextAgent(['ib-selected']).agent.key, 'industrybridge-matchmaker');
 });
 
+test('the Concierge never runs a tool to answer a status question', () => {
+  const lead = AGENTS[0];
+  assert.doesNotMatch(promptText(lead), /run scope-issue for the brief/);
+  assert.match(promptText(lead), /never call a tool \(above all not scope-issue\) for a status question/i);
+  assert.equal(lead.starters[0], 'Who can solve this issue?');
+  assert.match(nextAgent(['ib-team'], 'IB-1').prompt, /stage of IB-1 is ib-team/);
+});
+
 test('pipeline steps mark visited and current', () => {
   assert.deepEqual(pipelineSteps([]).map((s) => s.status), ['current', 'unvisited', 'unvisited', 'unvisited', 'unvisited']);
   assert.deepEqual(pipelineSteps(['ib-hackathon']).map((s) => s.status), ['visited', 'visited', 'current', 'unvisited', 'unvisited']);
