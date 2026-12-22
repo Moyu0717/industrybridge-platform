@@ -29,6 +29,11 @@ modules:
         - Find experts in computer vision for defect inspection
       actions:
         - find-experts
+  rovo:mcp:
+    - key: industrybridge-mcp
+      name: IndustryBridge experts
+      tools:
+        - find-experts
   action:
     - key: find-experts
       name: Find experts

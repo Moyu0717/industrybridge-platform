@@ -9,6 +9,8 @@ IndustryBridge finds the university experts best placed to solve it.
   Nothing is written until the user clicks.
 - **Rovo agent "IndustryBridge Matchmaker":** ask "Who can solve this issue?" in Rovo chat on an issue, or describe a
   problem in words. It calls the same `find-experts` action the panel uses.
+- **Rovo MCP server (`rovo:mcp`):** the `find-experts` action is also exposed as an MCP tool, so any MCP-aware
+  agent in Rovo can look up experts.
 
 The app calls the existing IndustryBridge backend: the read-only MCP server `ib-match` (Supabase Edge Function),
 tool `search_experts`, which runs a vector search over expert fields and publications and falls back to keywords.
