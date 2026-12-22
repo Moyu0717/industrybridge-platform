@@ -58,7 +58,14 @@ jobs:
         if: inputs.task == 'deploy-and-install'
         run: |
           if grep -q REPLACE_WITH_APP_ID manifest.yml; then
-            forge register "IndustryBridge for Jira" --accept-terms --non-interactive
+            forge developer-spaces list --json --non-interactive | tee /tmp/spaces.json || true
+            SPACE=$(node -e 'try{const d=JSON.parse(require("fs").readFileSync("/tmp/spaces.json","utf8"));const a=Array.isArray(d)?d:(d.developerSpaces||d.spaces||d.items||[]);console.log(a[0]?.id||a[0]?.developerSpaceId||"")}catch{console.log("")}')
+            if [ -z "$SPACE" ]; then
+              forge developer-spaces create "IndustryBridge" --json --non-interactive | tee /tmp/space.json
+              SPACE=$(node -e 'const d=JSON.parse(require("fs").readFileSync("/tmp/space.json","utf8"));console.log(d.id||d.developerSpaceId||d.developerSpace?.id||"")')
+            fi
+            echo "Developer Space: $SPACE"
+            forge register "IndustryBridge for Jira" -s "$SPACE" --accept-terms --non-interactive
             grep -n "app/" manifest.yml
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
