@@ -306,7 +306,7 @@ export default function ProposalsView() {
   return (
     <Stack space="space.200">
       <Inline space="space.100" shouldWrap>
-        <Button appearance={view === 'compare' ? 'primary' : 'subtle'} iconBefore="scales" onClick={() => setView('compare')}>Compare</Button>
+        <Button appearance={view === 'compare' ? 'primary' : 'subtle'} iconBefore="scales" onClick={() => setView('compare')}>Compare bids</Button>
         <Button appearance={view === 'trust' ? 'primary' : 'subtle'} iconBefore="shield" onClick={() => setView('trust')}>Agent trust</Button>
       </Inline>
       {/* Both stay mounted so switching views keeps the results. */}
