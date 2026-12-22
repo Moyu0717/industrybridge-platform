@@ -52,6 +52,9 @@ on:
       demo_program:
         description: "One sentence -> full program plan with program_designer; prints the plan (#16)"
         default: ""
+      expert_query:
+        description: "After embedding: run this text through ib-match search_experts as a confidential search (like the Matchmaker) and print the ranking"
+        default: "Camera-based solder joint defect detection on a PCB SMT line, AOI false calls"
       ping_body:
         description: 'llm-ping body: {} = one model per provider, {"all":true} = every model, add "list":true for each provider model list'
         default: "{}"
@@ -181,6 +184,17 @@ jobs:
           /tmp/sql.sh "select model, count(*) as n, count(embedding) as gemini_768, count(embedding_bge) as bge_1024 from public.expert_embeddings group by model" | jq -c '.[]'
           echo "cron runs (latest 3):"
           /tmp/sql.sh "select status, left(return_message,120) as msg, start_time from cron.job_run_details order by start_time desc limit 3" | jq -c '.[]'
+
+      - name: Confidential expert search check (ib-match search_experts, confidential = true)
+        if: ${{ !inputs.only_ping && inputs.expert_query != '' }}
+        env:
+          Q: ${{ inputs.expert_query }}
+        run: |
+          # the publishable key from supabase-config.js (public; RLS applies), as a visitor's browser would send it
+          KEY=$(grep -o "sb_publishable_[A-Za-z0-9_-]*" supabase-config.js | head -1)
+          body=$(jq -n --arg q "$Q" '{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"search_experts",arguments:{query:$q,confidential:true,limit:5}}}')
+          curl -s -X POST "https://$PROJECT_REF.supabase.co/functions/v1/ib-match" -H "content-type: application/json" -H "apikey: $KEY" -d "$body" \
+            | jq -c '.result.structuredContent.result // .result // . | if type=="array" then .[] | {name, university, method, similarity, keyword_hits} else . end'
 
       - name: Demo poster (poster.design through the cron worker)
         if: ${{ inputs.demo_poster }}
