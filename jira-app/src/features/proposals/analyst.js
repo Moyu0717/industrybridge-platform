@@ -300,7 +300,7 @@ export function recommend(rows) {
   // A proposal whose partner agent failed its trust check is never recommended while a safe one exists.
   const safe = rows.filter((r) => r.trust?.verdict !== 'red');
   const best = safe[0] ?? rows[0];
-  const second = safe.length ? safe[1] : rows[1];
+  const second = safe[1] ?? rows.find((r) => r !== best);
   const skipped = rows.filter((r) => r.trust?.verdict === 'red' && r.scores.total > best.scores.total);
   const why = [];
   if (best.fit.requirements.length) {

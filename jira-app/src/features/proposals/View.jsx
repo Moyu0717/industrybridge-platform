@@ -2,7 +2,7 @@
 // Resolver keys: WIRING.md. The app recommends only: nothing is accepted, and Jira is written only on a click.
 import React, { useEffect, useState } from 'react';
 import {
-  Box, Button, ButtonGroup, CodeBlock, DynamicTable, EmptyState, Heading, Icon, Inline, Lozenge, ProgressBar,
+  Box, Button, CodeBlock, DynamicTable, EmptyState, Heading, Icon, Inline, Lozenge, ProgressBar,
   SectionMessage, Spinner, Stack, StackBarChart, Strong, Tag, TagGroup, Text, Textfield, Tooltip, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
@@ -49,9 +49,10 @@ export function Recommendation({ rec, onPost, posting }) {
       <Stack space="space.100">
         <Inline space="space.100" alignBlock="center" shouldWrap>
           <Icon glyph="lightbulb" label="Recommendation" color="color.icon.success" />
-          <Heading size="small">Recommended: {rec.headline}</Heading>
+          <Text><Strong>Recommended</Strong></Text>
           <Lozenge appearance={CONF[rec.confidence]} isBold>{rec.confidence}</Lozenge>
         </Inline>
+        <Heading size="small">{rec.headline}</Heading>
         <Text>Because it {rec.because.join(', ')}.{rec.runnerUp ? ` Scores ${rec.total} against ${rec.runnerUp.total} for ${rec.runnerUp.name}.` : ''}</Text>
         {rec.caveats.length ? (
           <Stack space="space.050">
@@ -61,10 +62,10 @@ export function Recommendation({ rec, onPost, posting }) {
             ))}
           </Stack>
         ) : null}
-        <Inline space="space.100" alignBlock="center" shouldWrap>
-          <Button appearance="primary" iconBefore="comment-add" onClick={onPost} isDisabled={posting}>Post comparison to issue</Button>
+        <Stack space="space.075">
+          <Inline><Button appearance="primary" iconBefore="comment-add" onClick={onPost} isDisabled={posting}>Post to issue</Button></Inline>
           <Text size="small">A recommendation only. The team decides and accepts offers in IndustryBridge.</Text>
-        </Inline>
+        </Stack>
       </Stack>
     </Box>
   );
@@ -75,28 +76,30 @@ export function ProposalCard({ p, weights, onChoose, chosen, onTrust }) {
   return (
     <Box xcss={cardStyle}>
       <Stack space="space.150">
-        <Inline spread="space-between" alignBlock="center" shouldWrap>
-          <Inline space="space.100" alignBlock="center" shouldWrap>
+        <Stack space="space.050">
+          <Inline space="space.100" alignBlock="center" spread="space-between">
             <Text><Strong>#{p.rank} {p.name}</Strong></Text>
+            <Text><Strong>{p.scores.total}</Strong>/100</Text>
+          </Inline>
+          <Inline space="space.100" alignBlock="center" shouldWrap>
             <Lozenge appearance={RISK[p.risk.level]}>{`${p.risk.level} risk`}</Lozenge>
             <TrustLozenge trust={p.trust} url={p.agentUrl} />
             {p.revisions > 1 ? <Lozenge appearance="new">{`revised ×${p.revisions - 1}`}</Lozenge> : null}
           </Inline>
-          <Text><Strong>{p.scores.total}</Strong>/100</Text>
-        </Inline>
-        <Inline space="space.200" shouldWrap>
+        </Stack>
+        <Inline space="space.100" rowSpace="space.050" shouldWrap>
           <Inline space="space.050" alignBlock="center"><Icon glyph="cash" label="Price" size="small" /><Text size="small">{money(p)}</Text></Inline>
           <Inline space="space.050" alignBlock="center"><Icon glyph="clock" label="Timeline" size="small" /><Text size="small">{p.weeks != null ? `${p.weeks} weeks` : 'No timeline'}</Text></Inline>
           <Inline space="space.050" alignBlock="center"><Icon glyph="support" label="Support" size="small" /><Text size="small">{p.supportText ?? 'Support not stated'}</Text></Inline>
           <Inline space="space.050" alignBlock="center"><Icon glyph="lock-locked" label="IP" size="small" /><Text size="small">{p.ip ?? 'IP not stated'}</Text></Inline>
           <Text size="small">From {p.source === 'subtask' ? `subtask ${p.sourceRef}` : `a comment${p.author ? ` by ${p.author}` : ''}`}</Text>
         </Inline>
-        <Inline space="space.200" shouldWrap>
-          <Box xcss={xcss({ width: '45%' })}><ScoreBar label={`Fit ${weights.fit * 100}%`} value={p.scores.fit} hint="Requirements met and key terms of the issue covered by the approach." /></Box>
-          <Box xcss={xcss({ width: '45%' })}><ScoreBar label={`Price ${weights.price * 100}%`} value={p.scores.price} hint="Cheapest proposal = 100; others relative to it." /></Box>
-          <Box xcss={xcss({ width: '45%' })}><ScoreBar label={`Timeline ${weights.timeline * 100}%`} value={p.scores.timeline} hint="Fastest proposal = 100; others relative to it." /></Box>
-          <Box xcss={xcss({ width: '45%' })}><ScoreBar label={`Low risk ${weights.risk * 100}%`} value={p.scores.safety} hint="100 minus the risk points listed below." /></Box>
-        </Inline>
+        <Stack space="space.100">
+          <ScoreBar label={`Fit ${weights.fit * 100}%`} value={p.scores.fit} hint="Requirements met and key terms of the issue covered by the approach." />
+          <ScoreBar label={`Price ${weights.price * 100}%`} value={p.scores.price} hint="Cheapest proposal = 100; others relative to it." />
+          <ScoreBar label={`Timeline ${weights.timeline * 100}%`} value={p.scores.timeline} hint="Fastest proposal = 100; others relative to it." />
+          <ScoreBar label={`Low risk ${weights.risk * 100}%`} value={p.scores.safety} hint="100 minus the risk points listed below." />
+        </Stack>
         {p.fit.requirements.length ? (
           <Stack space="space.050">
             <Text size="small"><Strong>Requirements {met}/{p.fit.requirements.length}</Strong></Text>
@@ -122,10 +125,10 @@ export function ProposalCard({ p, weights, onChoose, chosen, onTrust }) {
             ))}
           </Stack>
         ) : <Inline space="space.075" alignBlock="center"><Icon glyph="status-success" label="" size="small" color="color.icon.success" /><Text size="small">No risk flags.</Text></Inline>}
-        <ButtonGroup label="Proposal actions">
+        <Inline space="space.100" shouldWrap>
           {p.agentUrl ? <Button iconBefore="shield" onClick={() => onTrust(p.agentUrl)}>Open trust card</Button> : null}
           <Button onClick={() => onChoose(p)} isDisabled={chosen != null}>{chosen === p.id ? 'Chosen' : 'Mark as chosen'}</Button>
-        </ButtonGroup>
+        </Inline>
       </Stack>
     </Box>
   );
@@ -133,16 +136,13 @@ export function ProposalCard({ p, weights, onChoose, chosen, onTrust }) {
 
 export function Matrix({ ranked }) {
   const head = { cells: [
-    { key: 'rank', content: '#', isSortable: true }, { key: 'name', content: 'Proposal', isSortable: true },
-    { key: 'price', content: 'Price', isSortable: true }, { key: 'weeks', content: 'Weeks', isSortable: true },
-    { key: 'fit', content: 'Fit', isSortable: true }, { key: 'risk', content: 'Risk', isSortable: true },
-    { key: 'agent', content: 'Agent' }, { key: 'total', content: 'Score', isSortable: true },
+    { key: 'name', content: 'Proposal', isSortable: true }, { key: 'price', content: 'Price', isSortable: true },
+    { key: 'risk', content: 'Risk', isSortable: true }, { key: 'total', content: 'Score', isSortable: true },
   ] };
   const rows = ranked.map((p) => ({ key: p.id, isHighlighted: p.rank === 1, cells: [
-    { key: p.rank, content: String(p.rank) }, { key: p.name, content: p.name },
-    { key: p.price?.amount ?? Infinity, content: money(p) }, { key: p.weeks ?? Infinity, content: p.weeks != null ? String(p.weeks) : '–' },
-    { key: p.scores.fit, content: `${p.scores.fit}` }, { key: p.risk.score, content: <Lozenge appearance={RISK[p.risk.level]}>{p.risk.level}</Lozenge> },
-    { key: p.trust?.verdict ?? 'none', content: <TrustLozenge trust={p.trust} url={p.agentUrl} /> },
+    { key: p.rank, content: <Text size="small">{`${p.rank}. ${p.name}`}</Text> },
+    { key: p.price?.amount ?? Infinity, content: <Text size="small">{`${money(p)}${p.weeks != null ? ` · ${p.weeks}w` : ''}`}</Text> },
+    { key: p.risk.score, content: <Lozenge appearance={RISK[p.risk.level]}>{p.risk.level}</Lozenge> },
     { key: p.scores.total, content: <Strong>{p.scores.total}</Strong> },
   ] }));
   return <DynamicTable caption="Side by side" head={head} rows={rows} />;
@@ -184,10 +184,10 @@ function Compare({ onTrust }) {
   const ranked = d?.result?.ranked ?? [];
   return (
     <Stack space="space.200">
-      <Inline space="space.100" alignBlock="center" shouldWrap>
-        <Button appearance="primary" iconBefore="scales" onClick={run} isDisabled={state.status === 'loading'}>{d ? 'Compare again' : 'Compare proposals'}</Button>
-        <Text size="small">Reads the proposals posted on this issue and ranks them against its requirements. Proposal text stays in Jira: no AI model sees it.</Text>
-      </Inline>
+      <Stack space="space.075">
+        <Inline><Button appearance="primary" iconBefore="scales" onClick={run} isDisabled={state.status === 'loading'}>{d ? 'Compare again' : 'Compare proposals'}</Button></Inline>
+        <Text size="small">Ranks the proposals posted on this issue against its requirements. Proposal text stays in Jira: no AI model sees it.</Text>
+      </Stack>
       {state.status === 'loading' ? <Spinner label="Comparing proposals" /> : null}
       {state.status === 'error' ? <SectionMessage appearance="error" title="Comparison failed"><Text>{state.error}</Text></SectionMessage> : null}
       {state.status === 'done' && !ranked.length ? (
@@ -241,7 +241,7 @@ export function TrustCard({ card, onPost, posting }) {
         <Stack space="space.075">
           <Inline space="space.100" alignBlock="center" shouldWrap>
             <Icon glyph={card.verdict === 'red' ? 'shield-strikethrough' : 'shield'} label="Trust" size="large" />
-            <Heading size="medium">{card.label}</Heading>
+            <Heading size="small">{card.label}</Heading>
             <Lozenge appearance={card.appearance} isBold>{card.verdict}</Lozenge>
             <Text size="small">{card.passed}/{card.checks.length} checks passed</Text>
           </Inline>
@@ -257,7 +257,8 @@ export function TrustCard({ card, onPost, posting }) {
       {card.digests.manifest ? (
         <Stack space="space.050">
           <Text size="small"><Strong>Pinned file digests (SRI sha256)</Strong></Text>
-          <CodeBlock language="text" text={`manifest  ${card.digests.manifest}\nnetwork   ${card.digests.network}`} />
+          <Text size="small">{`manifest ${card.digests.manifest.slice(0, 22)}…`}</Text>
+          <Text size="small">{`network ${String(card.digests.network ?? '').slice(0, 22)}…`}</Text>
         </Stack>
       ) : null}
       <Text size="small">{card.note}</Text>
@@ -285,12 +286,10 @@ function Trust({ open }) {
   return (
     <Stack space="space.200">
       <Text>Before your agents talk to a partner's AI agent, check it. IndustryBridge verifies the address, HTTPS, refused sites, and whether the agent's files changed since they were first seen. It does not claim the agent is honest.</Text>
-      <Inline space="space.100" alignBlock="center">
-        <Box xcss={xcss({ width: '70%' })}>
-          <Textfield name="agent-url" placeholder="https://partner.example/network or …/agent-manifest.json" value={url} onChange={(e) => setUrl(e.target.value)} />
-        </Box>
-        <Button appearance="primary" iconBefore="shield" onClick={() => check()} isDisabled={!url || state.status === 'loading'}>Verify agent</Button>
-      </Inline>
+      <Stack space="space.100">
+        <Textfield name="agent-url" placeholder="https://partner.example/network or …/agent-manifest.json" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <Inline><Button appearance="primary" iconBefore="shield" onClick={() => check()} isDisabled={!url || state.status === 'loading'}>Verify agent</Button></Inline>
+      </Stack>
       {state.status === 'loading' ? <Spinner label="Checking the agent" /> : null}
       {state.status === 'error' ? <SectionMessage appearance="error" title="Trust check failed"><Text>{state.error}</Text></SectionMessage> : null}
       {state.status === 'done' ? <TrustCard card={state.card} onPost={post} posting={write.status !== 'idle' && write.status !== 'error'} /> : null}
@@ -306,10 +305,10 @@ export default function ProposalsView() {
   const openTrust = (url) => { setOpen({ url }); setView('trust'); };
   return (
     <Stack space="space.200">
-      <ButtonGroup label="Proposal Analyst views">
-        <Button appearance={view === 'compare' ? 'primary' : 'subtle'} iconBefore="scales" onClick={() => setView('compare')}>Compare proposals</Button>
-        <Button appearance={view === 'trust' ? 'primary' : 'subtle'} iconBefore="shield" onClick={() => setView('trust')}>Partner agent trust</Button>
-      </ButtonGroup>
+      <Inline space="space.100" shouldWrap>
+        <Button appearance={view === 'compare' ? 'primary' : 'subtle'} iconBefore="scales" onClick={() => setView('compare')}>Compare bids</Button>
+        <Button appearance={view === 'trust' ? 'primary' : 'subtle'} iconBefore="shield" onClick={() => setView('trust')}>Agent trust</Button>
+      </Inline>
       {/* Both stay mounted so switching views keeps the results. */}
       <Box xcss={xcss({ display: view === 'compare' ? 'block' : 'none' })}><Compare onTrust={openTrust} /></Box>
       <Box xcss={xcss({ display: view === 'trust' ? 'block' : 'none' })}><Trust open={open} /></Box>
