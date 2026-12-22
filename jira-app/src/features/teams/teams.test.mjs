@@ -108,3 +108,40 @@ test('issues in Malay or Chinese still get a real plan', async () => {
   assert.notEqual(zh.confidence, 'low');
   assert.ok(zh.slots.some((x) => x.role === 'ML / vision'));
 });
+
+// MOBL-58 on celine's site = the sample issue in jira-app/sample-issue.md (summary + description).
+const MOBL_58 = 'Cut false calls on solder joint inspection without letting defects through\n' +
+  'We are a (fictional) PCB assembler for automotive body electronics in Melaka. On SMT line 3 the AOI machine flags ' +
+  'about 6,000 solder joints per shift as suspect, but around 92% of them are fine. Two operators per shift re-check every ' +
+  'flagged joint under a microscope. Real defects still get through: insufficient solder and bridging on 0.5 mm pitch ' +
+  'QFP parts.\nWe want a second opinion on the AOI images, using computer vision / deep learning, that halves false calls ' +
+  'with zero extra escapes. It must run on-premise: board designs are confidential. We have about 250,000 labelled images ' +
+  '(pass / fail) and the AOI XML results.';
+
+test('MOBL-58: "0.5 mm pitch" is pin spacing, not a sales pitch', () => {
+  const needs = analyseIssue(MOBL_58);
+  const words = needs.flatMap((n) => n.evidence);
+  assert.ok(!words.includes('pitch'), JSON.stringify(needs));
+  assert.ok(!needs.some((n) => n.role === 'Business / pitch' && n.evidence.length));
+  assert.ok(!words.includes('design'));
+  assert.deepEqual(needs.slice(0, 2).map((n) => n.role).sort(), ['Hardware / IoT', 'ML / vision']);
+  const p = blueprint(MOBL_58);
+  assert.ok(p.slots.every((s) => !s.evidence.includes('pitch')));
+});
+
+test('technical double meanings are ignored, real uses still count', () => {
+  const words = (t) => analyseIssue(t).flatMap((n) => n.evidence);
+  for (const t of ['fine-pitch BGA rework', '0.4mm pitch connectors', 'pitch of 1.27 mm', 'drone roll, pitch and yaw',
+    'pcb design rules', 'model number lookup', 'machine tool wear', 'solder paste screen printing', 'board edge chipping',
+    'web tension control', 'SPI interface', 'company vision statement']) {
+    const w = words(t);
+    for (const bad of ['pitch', 'design', 'model', 'tool', 'screen', 'edge', 'web', 'interface', 'vision']) {
+      assert.ok(!w.includes(bad), `${t} -> ${w}`);
+    }
+  }
+  assert.ok(words('We need a pitch deck for investors').includes('pitch'));
+  assert.ok(words('UX design for the operators').includes('design'));
+  assert.ok(words('a vision model on the edge device').includes('model'));
+  assert.ok(words('our vision system misses defects').includes('vision'));
+  assert.ok(words('a web portal for suppliers').includes('web'));
+});
