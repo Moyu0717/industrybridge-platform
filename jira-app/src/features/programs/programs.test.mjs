@@ -77,7 +77,7 @@ test('a bad answer gets one repair try, then a clear error', async () => {
 
 test('router errors are shown, never replaced by made-up plans', async () => {
   const busy = async () => reply({ error: { message: 'The agent models are busy right now. (groq: HTTP 429 ...)' } }, false, 503);
-  await assert.rejects(llmJson({ system: 's', prompt: 'p', check: () => null, fetchImpl: busy }), (e) => e instanceof ProgramError && /HTTP 503: The agent models are busy right now\.$/.test(e.message));
+  await assert.rejects(llmJson({ system: 's', prompt: 'p', check: () => null, fetchImpl: busy }), (e) => e instanceof ProgramError && /AI models are busy right now/.test(e.message) && !/settings/.test(e.message));
   await assert.rejects(llmJson({ system: 's', prompt: 'p', check: () => null, fetchImpl: async () => { throw new Error('ENOTFOUND'); } }), /Could not reach/);
 });
 
@@ -153,4 +153,13 @@ test('core plan only (parts failed) still renders', () => {
   const doc = planAdf({ plan, refs: [] }, 'IB-2');
   const walk = (n) => { if (n.type === 'text') assert.ok(n.text.length); (n.content ?? []).forEach(walk); };
   walk(doc);
+});
+
+test('quota and slow answers get Jira wording and stay inside Forge time limits', async () => {
+  const daily = async () => reply({ error: { message: "You have used today's free agent calls. Try again tomorrow, or add your own key in AI model settings." } }, false, 429);
+  await assert.rejects(llmJson({ system: 's', prompt: 'p', check: () => null, fetchImpl: daily }), (e) => /for today/.test(e.message) && !/settings/.test(e.message));
+  const hang = () => new Promise(() => {});
+  const t0 = Date.now();
+  await assert.rejects(llmJson({ system: 's', prompt: 'p', check: () => null, fetchImpl: hang, budgetMs: 300 }), /took too long/);
+  assert.ok(Date.now() - t0 < 1500);
 });
