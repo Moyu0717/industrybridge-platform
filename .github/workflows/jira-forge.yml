@@ -1,0 +1,90 @@
+name: Jira app (Forge)
+# Tests on every push. "Run workflow" (Actions tab) builds, deploys and installs the Forge app.
+# Needs two repository secrets: FORGE_EMAIL (Atlassian account email) and FORGE_API_TOKEN (Atlassian API token).
+on:
+  push:
+    paths: ['jira-app/**', '.github/workflows/jira-forge.yml']
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'What to run'
+        type: choice
+        default: deploy-and-install
+        options: [deploy-and-install, production, check, logs]
+      site:
+        description: 'Jira site to install on (e.g. mysite.atlassian.net). Empty = your Forge demo site.'
+        required: false
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: jira-app
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - name: Live check against the IndustryBridge backend
+        run: node scripts/live-check.mjs
+
+  forge:
+    if: github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+      SITE: ${{ inputs.site }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: Install Forge CLI
+        run: |
+          npm install -g @forge/cli@latest
+          forge whoami --non-interactive
+
+      - name: Register the app (first run only)
+        if: inputs.task == 'deploy-and-install'
+        run: |
+          if grep -q REPLACE_WITH_APP_ID manifest.yml; then
+            forge register "IndustryBridge for Jira" --accept-terms --non-interactive
+            grep -n "app/" manifest.yml
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "Register Forge app id" && git push
+          fi
+
+      - name: Demo site (first run only)
+        if: inputs.task == 'deploy-and-install' && inputs.site == ''
+        run: forge site provision --non-interactive || echo "Demo site already exists, or provisioning failed (see above)."
+
+      - name: Deploy and install (development)
+        if: inputs.task == 'deploy-and-install'
+        run: |
+          forge deploy --non-interactive -e development
+          TARGET="--demo-site"; [ -n "$SITE" ] && TARGET="--site $SITE"
+          forge install $TARGET --product jira -e development --confirm-scopes --non-interactive \
+            || forge install $TARGET --product jira -e development --upgrade --confirm-scopes --non-interactive
+
+      - name: Deploy to production (for the shareable install link)
+        if: inputs.task == 'production' || inputs.task == 'deploy-and-install'
+        run: forge deploy --non-interactive -e production
+
+      - name: Status
+        if: always()
+        run: |
+          forge install list --non-interactive || true
+          forge console --non-interactive || true
+
+      - name: Logs
+        if: inputs.task == 'logs' || failure()
+        run: forge logs -e development --non-interactive || true

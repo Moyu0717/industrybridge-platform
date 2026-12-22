@@ -1,0 +1,70 @@
+modules:
+  jira:issuePanel:
+    - key: industrybridge-experts-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: IndustryBridge experts
+      icon: resource:icons;icon.svg
+  rovo:agent:
+    - key: industrybridge-matchmaker
+      name: IndustryBridge Matchmaker
+      description: Finds university experts who can solve the problem described in a Jira issue, using the IndustryBridge expert index.
+      prompt: |
+        You are IndustryBridge Matchmaker. Companies describe hard technical problems in Jira issues, and you find
+        the university experts best placed to help.
+
+        When the user asks who can solve an issue, who to talk to, or for experts on a topic:
+        1. Call the find-experts action. If you are on an issue page, pass its issue key. If the user describes a
+           problem in the chat instead, pass that text as query.
+        2. Reply with the top experts as a short numbered list: name, title and university, a one-line reason that
+           cites their fields or a publication from the result, and the match score shown in the result.
+        3. Only use experts returned by the action. Never invent experts, emails or phone numbers. Contact details
+           are not in the index: tell the user to use the Add shortlist button in the IndustryBridge panel, or the
+           expert's profile link if one is returned.
+        4. If the action returns an error, say plainly what failed. Do not guess results.
+      conversationStarters:
+        - Who can solve this issue?
+        - Find experts in computer vision for defect inspection
+      actions:
+        - find-experts
+  action:
+    - key: find-experts
+      name: Find experts
+      function: findExpertsAction
+      actionVerb: GET
+      description: Finds the university experts that best match a Jira issue (by issue key) or a free-text problem description.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, e.g. IB-1. Leave empty to use the issue the user is viewing.
+        query:
+          title: Problem description
+          type: string
+          required: false
+          description: Free-text problem description, used when there is no issue.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: findExpertsAction
+      handler: index.findExpertsAction
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: icons
+    path: static/icons
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/REPLACE_WITH_APP_ID
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+  external:
+    fetch:
+      backend:
+        - address: iobdfmahakcpimtktvbv.supabase.co
