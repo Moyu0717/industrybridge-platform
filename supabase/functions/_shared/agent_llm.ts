@@ -11,6 +11,10 @@ export const AGENT_LIMITS = {
   perVisitorDay: 150,
   /** Model calls all visitors together may make per minute (the free tiers' per-minute limits come first). */
   allPerMinute: 40,
+  /** The Jira (Atlassian Forge) app: its calls come from Atlassian's shared addresses, so they get their own bucket,
+   *  keyed by the Jira site (x-ib-client: jira-forge + x-ib-site: <cloudId>). The headers can be faked, so the whole
+   *  bucket has its own daily and per-minute caps: a faker can only use up the Jira bucket, never the website's. */
+  jira: { perSiteDay: 200, allDay: 1000, allPerMinute: 20 },
   messages: 80,
   chars: 120_000,
   tools: 40,
@@ -38,7 +42,7 @@ export function cors(req: Request): Record<string, string> {
   return {
     ...(ALLOWED_ORIGINS.some((r) => r.test(o)) ? { "access-control-allow-origin": o, vary: "origin" } : {}),
     "access-control-allow-methods": "POST, GET, OPTIONS",
-    "access-control-allow-headers": "authorization, apikey, content-type, accept, x-client-info",
+    "access-control-allow-headers": "authorization, apikey, content-type, accept, x-client-info, x-ib-client, x-ib-site",
     "access-control-expose-headers": "x-ib-model",
   };
 }
@@ -47,6 +51,15 @@ function err(req: Request, status: number, message: string, type = "invalid_requ
   return new Response(JSON.stringify({ error: { message, type } }), {
     status, headers: { ...cors(req), "content-type": "application/json" },
   });
+}
+
+/** The Jira app's bucket label, or null for a normal visitor. The site id is hashed, never stored raw. */
+export async function jiraLabel(req: Request): Promise<string | null> {
+  if ((req.headers.get("x-ib-client") ?? "").toLowerCase() !== "jira-forge") return null;
+  const site = (req.headers.get("x-ib-site") ?? "").trim();
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(site)) return "jira:invalid";
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ib-jira:" + site.toLowerCase()));
+  return "jira:" + [...new Uint8Array(d)].slice(0, 6).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** A short, one-way label for the caller's IP (the raw IP is never stored). */
@@ -94,12 +107,25 @@ export async function handleAgentLlm(req: Request, deps: AgentLlmDeps): Promise<
   const bad = checkBody(body as Body);
   if (bad) return err(req, 400, bad);
 
-  const who = await visitorLabel(req);
+  const jira = await jiraLabel(req);
+  const who = jira ?? await visitorLabel(req);
   const t = now();
-  if (await deps.countBrowserCalls(who, new Date(t - 86_400_000).toISOString(), false) >= AGENT_LIMITS.perVisitorDay) {
+  if (jira === "jira:invalid") return err(req, 400, "x-ib-site must be the Jira site's cloudId.");
+  if (jira) {
+    const J = AGENT_LIMITS.jira;
+    if (await deps.countBrowserCalls(who, new Date(t - 86_400_000).toISOString(), false) >= J.perSiteDay) {
+      return err(req, 429, "This Jira site has used today's free agent calls. Try again tomorrow.", "rate_limit");
+    }
+    if (await deps.countBrowserCalls("jira:", new Date(t - 86_400_000).toISOString(), true) >= J.allDay) {
+      return err(req, 429, "The Jira app has used today's free agent calls. Try again tomorrow.", "rate_limit");
+    }
+    if (await deps.countBrowserCalls("jira:", new Date(t - 60_000).toISOString(), true) >= J.allPerMinute) {
+      return err(req, 429, "Many people are using the agents right now. Wait a minute and try again.", "rate_limit");
+    }
+  } else if (await deps.countBrowserCalls(who, new Date(t - 86_400_000).toISOString(), false) >= AGENT_LIMITS.perVisitorDay) {
     return err(req, 429, "You have used today's free agent calls. Try again tomorrow, or add your own key in AI model settings.", "rate_limit");
   }
-  if (await deps.countBrowserCalls("browser:", new Date(t - 60_000).toISOString(), true) >= AGENT_LIMITS.allPerMinute) {
+  if (!jira && await deps.countBrowserCalls("browser:", new Date(t - 60_000).toISOString(), true) >= AGENT_LIMITS.allPerMinute) {
     return err(req, 429, "Many people are using the agents right now. Wait a minute and try again.", "rate_limit");
   }
 
