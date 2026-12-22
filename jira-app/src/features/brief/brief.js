@@ -97,7 +97,9 @@ export function issuePrompt(issue) {
     Array.isArray(f.labels) && f.labels.length ? `Labels: ${f.labels.join(', ')}` : null,
     `Description:\n${desc || '(none)'}`,
   ].filter(Boolean);
-  return `<issue>\n${lines.join('\n').slice(0, MAX_ISSUE_CHARS)}\n</issue>`;
+  // The issue cannot close the <issue> wrapper early and pose as instructions after it.
+  const body = lines.join('\n').slice(0, MAX_ISSUE_CHARS).replace(/<\/?\s*issue\s*>/gi, '[issue]');
+  return `<issue>\n${body}\n</issue>`;
 }
 
 export function hasText(issue) {
