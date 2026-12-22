@@ -35,6 +35,8 @@ export interface AgentLlmDeps {
   now?: () => number;
   /** Counts this visitor's (or, with prefix true, all visitors') model calls since a time. */
   countBrowserCalls: (agent: string, sinceIso: string, prefix: boolean) => Promise<number>;
+  /** Test only (llm-ping agent_try): run this chain instead of the live one. agent-llm never sets it. */
+  chain?: ModelRef[];
 }
 
 export function cors(req: Request): Record<string, string> {
@@ -130,7 +132,7 @@ export async function handleAgentLlm(req: Request, deps: AgentLlmDeps): Promise<
   }
 
   const tried: string[] = [];
-  const chain = agentChain();
+  const chain = deps.chain ?? agentChain();
   for (let i = 0; i < chain.length; i++) {
     const m = chain[i];
     const p = PROVIDERS[m.provider];
