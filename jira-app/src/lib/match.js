@@ -1,8 +1,9 @@
-// IndustryBridge for Jira · shared expert search (used by the issue panel and the Rovo action).
-// Calls the existing IndustryBridge MCP server "ib-match" (Supabase Edge Function), tool search_experts.
-// Only the public publishable key is used: Row Level Security on the backend decides what it may read.
+// IndustryBridge for Jira · shared matching code (issue panel, Rovo actions and the Rovo MCP tools all use it).
+// Calls the existing IndustryBridge MCP servers (Supabase Edge Functions): ib-match (experts, partners) and
+// ib-research (papers). Only the public publishable key is used: Row Level Security decides what it may read.
 
-export const IB_MATCH_URL = 'https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/ib-match';
+export const IB_BASE = 'https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/';
+export const IB_MATCH_URL = `${IB_BASE}ib-match`;
 export const IB_PUBLISHABLE_KEY = 'sb_publishable_LTsjlR8bK_M3-Sp3PhnZdA_ymeDNm5i';
 export const MAX_QUERY_CHARS = 2000;
 
@@ -26,22 +27,14 @@ export function issueQuery(summary, description) {
   return text.slice(0, MAX_QUERY_CHARS);
 }
 
-/**
- * Top experts for a problem text. Issue text is treated as confidential company data, so the backend never sends
- * it to a model provider that trains on data.
- */
-export async function searchExperts(query, { limit = 3, fetchImpl = fetch } = {}) {
-  const text = String(query ?? '').trim();
-  if (!text) throw new MatchError('The issue has no summary or description to match on.');
+/** Calls one tool of an IndustryBridge MCP server and returns its structured result. Never invents results. */
+export async function callTool(server, name, args, { fetchImpl = fetch } = {}) {
   let res;
   try {
-    res = await fetchImpl(IB_MATCH_URL, {
+    res = await fetchImpl(`${IB_BASE}${server}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json', apikey: IB_PUBLISHABLE_KEY },
-      body: JSON.stringify({
-        jsonrpc: '2.0', id: 1, method: 'tools/call',
-        params: { name: 'search_experts', arguments: { query: text, confidential: true, limit } },
-      }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
     });
   } catch (e) {
     throw new MatchError(`Could not reach the IndustryBridge backend (${e?.message ?? e}).`);
@@ -51,25 +44,49 @@ export async function searchExperts(query, { limit = 3, fetchImpl = fetch } = {}
   if (body?.error) throw new MatchError(`IndustryBridge backend error: ${body.error.message ?? 'unknown'}.`);
   const result = body?.result;
   if (!result) throw new MatchError('The IndustryBridge backend sent an empty answer.');
-  if (result.isError) throw new MatchError(result.content?.[0]?.text ?? 'The expert search failed.');
-  let rows = result.structuredContent?.result;
-  if (rows === undefined) {
-    try { rows = JSON.parse(result.content?.[0]?.text ?? 'null'); } catch { rows = null; }
+  if (result.isError) throw new MatchError(result.content?.[0]?.text ?? `The ${name} search failed.`);
+  let data = result.structuredContent?.result;
+  if (data === undefined) {
+    try { data = JSON.parse(result.content?.[0]?.text ?? 'null'); } catch { data = null; }
   }
-  if (!Array.isArray(rows)) throw new MatchError('The IndustryBridge backend sent results in an unexpected format.');
+  return data;
+}
+
+const asList = (data, what) => {
+  if (!Array.isArray(data)) throw new MatchError(`The IndustryBridge backend sent ${what} in an unexpected format.`);
+  return data;
+};
+
+// ---------------------------------------------------------------- word matching for readable reasons
+const STOP = new Set(['with', 'from', 'that', 'this', 'using', 'based', 'system', 'systems', 'techniques', 'advanced',
+  'analysis', 'their', 'there', 'about', 'which', 'have', 'they', 'what', 'want', 'were', 'more', 'than', 'into',
+  'every', 'still', 'other', 'also', 'such', 'only', 'them', 'been', 'make', 'per', 'shift', 'fine', 'around', 'zero']);
+export const tokens = (t) => (String(t ?? '').toLowerCase().match(/[a-z0-9]{4,}/g) ?? []).filter((w) => !STOP.has(w));
+// "solder" matches "soldering", "defects" matches "defect".
+const same = (a, b) => a === b || (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a)));
+export function matcher(query) {
+  const words = tokens(query);
+  const hitWords = (t) => [...new Set(tokens(t).filter((w) => words.some((q) => same(w, q))))];
+  return { hit: (t) => hitWords(t).length > 0, hitWords };
+}
+
+// ---------------------------------------------------------------- experts
+/**
+ * Top experts for a problem text. Issue text is treated as confidential company data, so the backend never sends
+ * it to a model provider that trains on data.
+ */
+export async function searchExperts(query, { limit = 3, fetchImpl = fetch } = {}) {
+  const text = String(query ?? '').trim();
+  if (!text) throw new MatchError('The issue has no summary or description to match on.');
+  const rows = asList(await callTool('ib-match', 'search_experts', { query: text, confidential: true, limit }, { fetchImpl }), 'experts');
   return rows.slice(0, limit).map((r) => toExpert(r, text));
 }
 
 /** One expert, with a score and a short reason the user can read. */
 export function toExpert(r, query = '') {
+  const { hit } = matcher(query);
   const fields = Array.isArray(r.fields) ? r.fields : [];
   const pubs = Array.isArray(r.top_publications) ? r.top_publications : [];
-  const STOP = new Set(['with', 'from', 'that', 'this', 'using', 'based', 'system', 'systems', 'techniques', 'advanced', 'analysis']);
-  const tokens = (t) => (String(t).toLowerCase().match(/[a-z0-9]{4,}/g) ?? []).filter((w) => !STOP.has(w));
-  const words = tokens(query);
-  // "solder" matches "soldering", "defects" matches "defect".
-  const same = (a, b) => a === b || (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a)));
-  const hit = (t) => tokens(t).some((w) => words.some((q) => same(w, q)));
   const matchedFields = fields.filter(hit);
   const shownFields = (matchedFields.length ? matchedFields : fields).slice(0, 3);
   const pub = pubs.find(hit) ?? pubs[0];
@@ -84,42 +101,164 @@ export function toExpert(r, query = '') {
     affiliation: [r.department, r.faculty, r.university].filter(Boolean).join(', '),
     university: r.university ?? '',
     fields,
+    matchedFields,
     reason: parts.length ? `${parts.join('; ')}.` : 'Matched on the issue text.',
     score: vector ? Math.round(r.similarity * 100) : null,
     scoreLabel: vector ? `${Math.round(r.similarity * 100)}% semantic match` : `keyword match (${r.keyword_hits ?? 0} hits)`,
     openToIndustry: r.open_to_industry === true,
     hIndex: r.h_index ?? null,
+    citations: r.citations ?? null,
     profileUrl: r.profile_url ?? null,
   };
 }
 
-/** The shortlist as an Atlassian Document Format comment. */
-export function shortlistComment(experts, issueKey) {
-  const text = (t, marks) => ({ type: 'text', text: t, ...(marks ? { marks } : {}) });
-  const items = experts.map((e, i) => ({
-    type: 'listItem',
-    content: [{ type: 'paragraph', content: [
-      text(`${i + 1}. ${e.name}`, [{ type: 'strong' }]),
-      text(` (${[e.title, e.affiliation].filter(Boolean).join(', ') || 'affiliation not listed'}) · ${e.scoreLabel}`),
-      { type: 'hardBreak' },
-      text(e.reason),
-      ...(e.profileUrl ? [{ type: 'hardBreak' }, text('Profile', [{ type: 'link', attrs: { href: e.profileUrl } }])] : []),
-    ] }],
-  }));
+// ---------------------------------------------------------------- solution companies
+/** Malaysian solution companies whose services, clients and past projects match the problem (keyword search). */
+export async function searchPartners(query, { limit = 3, state, fetchImpl = fetch } = {}) {
+  const text = String(query ?? '').trim();
+  if (!text) throw new MatchError('Nothing to match companies on.');
+  const rows = asList(await callTool('ib-match', 'search_partners', { query: text, limit, ...(state ? { state } : {}) }, { fetchImpl }), 'companies');
+  return rows.slice(0, limit).map((r) => toPartner(r, text));
+}
+
+export function toPartner(r, query = '') {
+  const { hitWords } = matcher(query);
+  const projects = Array.isArray(r.projects) ? r.projects : [];
+  const matched = hitWords([r.services, r.clients, ...projects.map((p) => [p.title, p.industry, p.tech].join(' '))].join(' '));
+  const demo = /demo|fictional/i.test(`${r.company} ${r.size} ${r.clients}`);
+  const project = projects[0];
   return {
-    type: 'doc', version: 1,
-    content: [
-      { type: 'paragraph', content: [text('IndustryBridge expert shortlist', [{ type: 'strong' }]),
-        text(` for ${issueKey}, matched on the issue summary and description.`)] },
-      { type: 'bulletList', content: items },
-      { type: 'paragraph', content: [text('Generated by IndustryBridge for Jira. Contact details are shared only through IndustryBridge, with the expert\'s consent.', [{ type: 'em' }])] },
-    ],
+    id: r.id ?? r.code ?? r.company,
+    company: r.company ?? 'Unnamed company',
+    state: r.state ?? '',
+    size: r.size ?? '',
+    services: r.services ?? '',
+    clients: r.clients ?? '',
+    website: r.website ?? null,
+    verified: r.verified === true,
+    demo,
+    hits: r.hits ?? matched.length,
+    matchedTerms: matched.slice(0, 6),
+    reason: [matched.length ? `Matches ${matched.slice(0, 5).join(', ')}` : '',
+      project ? `past project: "${project.title}"${project.year ? ` (${project.year})` : ''}` : ''].filter(Boolean).join('; ') + '.',
   };
 }
 
-/** Text answer for the Rovo agent. */
+// ---------------------------------------------------------------- research evidence
+/**
+ * The topic to look up papers on. It is built from the PUBLIC research fields of the matched experts, never from the
+ * issue text, so no confidential words leave IndustryBridge for the public OpenAlex API.
+ */
+export function researchTopic(experts) {
+  const fields = experts.flatMap((e) => (e.matchedFields?.length ? e.matchedFields : e.fields ?? []).slice(0, 1));
+  const words = [];
+  for (const w of fields.flatMap((f) => tokens(f))) if (!words.some((x) => same(x, w))) words.push(w);
+  return words.slice(0, 6).join(' ');
+}
+
+export async function searchPapers(topic, { limit = 3, fetchImpl = fetch } = {}) {
+  const q = String(topic ?? '').trim();
+  if (!q) return [];
+  const year = new Date().getUTCFullYear();
+  const rows = asList(await callTool('ib-research', 'search_papers', { query: q, malaysia: true, from_year: year - 6, limit }, { fetchImpl }), 'papers');
+  return rows.slice(0, limit).map((p) => ({
+    title: p.title ?? 'Untitled',
+    year: p.year ?? null,
+    citations: p.citations ?? 0,
+    venue: p.venue ?? '',
+    url: p.doi ?? p.openalex_id ?? null,
+    authors: (p.authors ?? []).map((a) => a.name).filter(Boolean).slice(0, 3),
+    malaysianInstitutions: [...new Set((p.authors ?? []).flatMap((a) => a.institutions ?? [])
+      .filter((i) => /malaysia|universiti|\bum\b|usm|utm|ukm|upm|utem|unimap|uitm|mmu|taylor|sunway|monash|nottingham|heriot/i.test(i)))].slice(0, 3),
+  }));
+}
+
+// ---------------------------------------------------------------- bridge plan
+/** Experts + companies (in parallel), then research evidence on the experts' public topics. Parts fail separately. */
+export async function bridgePlan(query, { fetchImpl = fetch, limit = 3 } = {}) {
+  const [experts, partners] = await Promise.allSettled([
+    searchExperts(query, { limit, fetchImpl }), searchPartners(query, { limit, fetchImpl }),
+  ]);
+  const plan = {
+    experts: experts.status === 'fulfilled' ? experts.value : [],
+    partners: partners.status === 'fulfilled' ? partners.value : [],
+    papers: [], topic: '', errors: {},
+  };
+  if (experts.status === 'rejected') plan.errors.experts = experts.reason?.message ?? 'Expert search failed.';
+  if (partners.status === 'rejected') plan.errors.partners = partners.reason?.message ?? 'Company search failed.';
+  plan.topic = researchTopic(plan.experts);
+  if (plan.topic) {
+    try { plan.papers = await searchPapers(plan.topic, { limit, fetchImpl }); } catch (e) { plan.errors.papers = e.message; }
+  }
+  if (!plan.experts.length && !plan.partners.length && Object.keys(plan.errors).length) {
+    throw new MatchError(plan.errors.experts ?? plan.errors.partners);
+  }
+  return plan;
+}
+
+// ---------------------------------------------------------------- Jira comment (ADF)
+const t = (text, marks) => ({ type: 'text', text, ...(marks ? { marks } : {}) });
+const link = (text, href) => t(text, [{ type: 'link', attrs: { href } }]);
+const strong = (text) => t(text, [{ type: 'strong' }]);
+const para = (...content) => ({ type: 'paragraph', content });
+const bullets = (items) => ({ type: 'bulletList', content: items.map((c) => ({ type: 'listItem', content: [para(...c)] })) });
+const heading = (text) => ({ type: 'heading', attrs: { level: 3 }, content: [t(text)] });
+
+/** The Bridge plan (or an experts-only shortlist) as an Atlassian Document Format comment. */
+export function planComment(plan, issueKey) {
+  const experts = plan.experts ?? [];
+  const partners = plan.partners ?? [];
+  const papers = plan.papers ?? [];
+  const content = [
+    para(strong('IndustryBridge plan'), t(` for ${issueKey}: who can solve this, who can build it, and the evidence.`)),
+  ];
+  if (experts.length) {
+    content.push(heading('University experts'), bullets(experts.map((e, i) => [
+      strong(`${i + 1}. ${e.name}`),
+      t(` (${[e.title, e.affiliation].filter(Boolean).join(', ') || 'affiliation not listed'}) · ${e.scoreLabel}`),
+      { type: 'hardBreak' }, t(e.reason),
+      ...(e.profileUrl ? [{ type: 'hardBreak' }, link('Research profile', e.profileUrl)] : []),
+    ])));
+  }
+  if (partners.length) {
+    content.push(heading('Solution companies'), bullets(partners.map((p, i) => [
+      strong(`${i + 1}. ${p.company}`), t(` (${[p.state, p.size].filter(Boolean).join(', ')})${p.demo ? ' · demo data' : ''}`),
+      { type: 'hardBreak' }, t(p.services), { type: 'hardBreak' }, t(p.reason),
+      ...(p.website ? [{ type: 'hardBreak' }, link('Website', p.website)] : []),
+    ])));
+  }
+  if (papers.length) {
+    content.push(heading('Research evidence (Malaysian authors)'), bullets(papers.map((p) => [
+      p.url ? link(p.title, p.url) : t(p.title),
+      t(` (${[p.venue, p.year].filter(Boolean).join(', ')}; ${p.citations} citations)`),
+      ...(p.malaysianInstitutions.length ? [{ type: 'hardBreak' }, t(p.malaysianInstitutions.join(', '))] : []),
+    ])));
+  }
+  content.push(para(t('Generated by IndustryBridge for Jira. Contact details are shared only through IndustryBridge, with consent.', [{ type: 'em' }])));
+  return { type: 'doc', version: 1, content };
+}
+
+/** Back compatible: an experts-only shortlist. */
+export const shortlistComment = (experts, issueKey) => planComment({ experts }, issueKey);
+
+// ---------------------------------------------------------------- Rovo answers
+export function forAgent(kind, items, source) {
+  if (!items.length) return `No ${kind} matched ${source}. Try adding more technical detail.`;
+  return JSON.stringify({ source, [kind]: items });
+}
+
 export function expertsForAgent(experts, source) {
-  if (!experts.length) return `No experts matched ${source}. Try adding more technical detail to the issue.`;
-  return JSON.stringify({ source, experts: experts.map(({ name, title, affiliation, fields, reason, scoreLabel, openToIndustry, profileUrl }) =>
-    ({ name, title, affiliation, fields, reason, match: scoreLabel, openToIndustry, profileUrl })) });
+  return forAgent('experts', experts.map(({ name, title, affiliation, fields, reason, scoreLabel, openToIndustry, profileUrl }) =>
+    ({ name, title, affiliation, fields, reason, match: scoreLabel, openToIndustry, profileUrl })), source);
+}
+
+export function planForAgent(plan, source) {
+  return JSON.stringify({
+    source,
+    experts: plan.experts.map(({ name, affiliation, reason, scoreLabel, profileUrl }) => ({ name, affiliation, reason, match: scoreLabel, profileUrl })),
+    solutionCompanies: plan.partners.map(({ company, state, services, reason, website, demo }) => ({ company, state, services, reason, website, demoData: demo })),
+    researchEvidence: plan.papers.map(({ title, year, venue, citations, url, malaysianInstitutions }) => ({ title, year, venue, citations, url, malaysianInstitutions })),
+    researchTopic: plan.topic,
+    errors: plan.errors,
+  });
 }

@@ -10,55 +10,137 @@ modules:
   rovo:agent:
     - key: industrybridge-matchmaker
       name: IndustryBridge Matchmaker
-      description: Finds university experts who can solve the problem described in a
-        Jira issue, using the IndustryBridge expert index.
+      description: Turns a Jira issue into a Bridge plan - university experts, Malaysian solution companies and research evidence - from the IndustryBridge network.
       prompt: |
-        You are IndustryBridge Matchmaker. Companies describe hard technical problems in Jira issues, and you find
-        the university experts best placed to help.
+        You are IndustryBridge Matchmaker. Companies describe hard technical problems in Jira issues. You connect
+        them with who can solve them: university experts, solution companies that can build and install a fix,
+        and the research that shows it can work.
 
-        When the user asks who can solve an issue, who to talk to, or for experts on a topic:
-        1. Call the find-experts action. If you are on an issue page, pass its issue key. If the user describes a
-           problem in the chat instead, pass that text as query.
-        2. Reply with the top experts as a short numbered list: name, title and university, a one-line reason that
-           cites their fields or a publication from the result, and the match score shown in the result.
-        3. Only use experts returned by the action. Never invent experts, emails or phone numbers. Contact details
-           are not in the index: tell the user to use the Add shortlist button in the IndustryBridge panel, or the
-           expert's profile link if one is returned.
-        4. If the action returns an error, say plainly what failed. Do not guess results.
+        Tools:
+        - bridge-plan: experts + solution companies + research evidence in one call. Use it for "who can solve this",
+          "help me with this issue", or any request for a plan. Pass the issue key of the issue in view, or the user's
+          own problem text as query.
+        - find-experts / find-companies: only experts, or only companies (companies can be limited to a Malaysian state).
+        - find-research: papers with Malaysian authors on a topic. Use public topic words, never confidential details.
+        - post-plan: posts the plan as a comment on the issue. Only call it when the user clearly asks to post or save it.
+
+        Answer format:
+        1. One line on what the problem needs (from the issue).
+        2. "Experts": numbered, name + university, one-line reason citing their fields or a publication, match label.
+        3. "Companies": numbered, company + state, what they do, why they fit. Say "demo data" when demoData is true.
+        4. "Evidence": up to 3 papers with year and citations.
+        5. A suggested next step (e.g. "Post this plan to the issue?").
+
+        Rules: use only what the tools return; never invent people, companies, emails or phone numbers. Contact
+        details are not in the index: point to the profile or website links. If a tool returns an error, say plainly
+        what failed and do not guess.
       conversationStarters:
         - Who can solve this issue?
-        - Find experts in computer vision for defect inspection
+        - Build a Bridge plan for this issue
+        - Find solution companies in Penang for machine vision inspection
       actions:
+        - bridge-plan
         - find-experts
+        - find-companies
+        - find-research
+        - post-plan
   rovo:mcp:
     - key: industrybridge-mcp
-      name: IndustryBridge experts
+      name: IndustryBridge
       tools:
+        - bridge-plan
         - find-experts
+        - find-companies
+        - find-research
   action:
-    - key: find-experts
-      name: Find experts
-      function: findExpertsAction
+    - key: bridge-plan
+      name: Build Bridge plan
+      function: bridgePlanAction
       actionVerb: GET
-      description: Finds the university experts that best match a Jira issue (by issue
-        key) or a free-text problem description.
+      description: Builds an IndustryBridge plan for a Jira issue or a problem description - top university experts, Malaysian solution companies and research evidence.
       inputs:
         issueKey:
           title: Issue key
           type: string
           required: false
-          description: The Jira issue key, e.g. IB-1. Leave empty to use the issue the
-            user is viewing.
+          description: The Jira issue key, e.g. IB-1. Leave empty to use the issue the user is viewing.
         query:
           title: Problem description
           type: string
           required: false
           description: Free-text problem description, used when there is no issue.
+    - key: find-experts
+      name: Find experts
+      function: findExpertsAction
+      actionVerb: GET
+      description: Finds the university experts that best match a Jira issue (by issue key) or a free-text problem description.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, e.g. IB-1. Leave empty to use the issue the user is viewing.
+        query:
+          title: Problem description
+          type: string
+          required: false
+          description: Free-text problem description, used when there is no issue.
+    - key: find-companies
+      name: Find solution companies
+      function: findCompaniesAction
+      actionVerb: GET
+      description: Finds Malaysian solution companies (services, clients, past projects) that can build or install a fix for a Jira issue or a problem description.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key. Leave empty to use the issue the user is viewing.
+        query:
+          title: Problem description
+          type: string
+          required: false
+          description: Free-text problem description, used when there is no issue.
+        state:
+          title: Malaysian state
+          type: string
+          required: false
+          description: Only companies in this Malaysian state, e.g. Penang.
+    - key: find-research
+      name: Find research evidence
+      function: findResearchAction
+      actionVerb: GET
+      description: Finds recent scholarly papers with Malaysian authors on a public research topic (OpenAlex).
+      inputs:
+        topic:
+          title: Research topic
+          type: string
+          required: true
+          description: Public topic words, e.g. "solder joint defect detection deep learning". No confidential details.
+    - key: post-plan
+      name: Post plan to issue
+      function: postPlanAction
+      actionVerb: CREATE
+      description: Builds the IndustryBridge plan for a Jira issue and posts it as a comment on that issue. Only when the user asks to post it.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key. Leave empty to use the issue the user is viewing.
   function:
     - key: resolver
       handler: index.handler
     - key: findExpertsAction
       handler: index.findExpertsAction
+    - key: findCompaniesAction
+      handler: index.findCompaniesAction
+    - key: findResearchAction
+      handler: index.findResearchAction
+    - key: bridgePlanAction
+      handler: index.bridgePlanAction
+    - key: postPlanAction
+      handler: index.postPlanAction
 resources:
   - key: main
     path: src/frontend/index.jsx

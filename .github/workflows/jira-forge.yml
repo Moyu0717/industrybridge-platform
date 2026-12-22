@@ -10,7 +10,7 @@ on:
         description: 'What to run'
         type: choice
         default: deploy-and-install
-        options: [deploy-and-install, production, check, sample-issue, logs]
+        options: [development, deploy-and-install, production, check, sample-issue, logs]
       site:
         description: 'Jira site to install on (e.g. mysite.atlassian.net). Empty = your Forge demo site.'
         required: false
@@ -79,7 +79,7 @@ jobs:
         run: forge site provision --non-interactive || echo "Demo site already exists, or provisioning failed (see above)."
 
       - name: Deploy and install (development)
-        if: inputs.task == 'deploy-and-install'
+        if: inputs.task == 'deploy-and-install' || inputs.task == 'development'
         run: |
           forge deploy --non-interactive -e development
           TARGET="--demo-site"; [ -n "$SITE" ] && TARGET="--site $SITE"

@@ -1,34 +1,35 @@
-// IndustryBridge for Jira · backend functions (Forge resolver for the issue panel + Rovo action).
+// IndustryBridge for Jira · backend functions: the issue panel's resolver, Rovo actions (also served as Rovo MCP tools).
 import Resolver from '@forge/resolver';
-import api, { route } from '@forge/api';
-import { searchExperts, issueQuery, shortlistComment, expertsForAgent, MatchError } from './lib/match.js';
+import {
+  searchExperts, searchPartners, searchPapers, bridgePlan, planComment,
+  expertsForAgent, planForAgent, forAgent, MatchError,
+} from './lib/match.js';
+import { forgeFetch, issueText, addComment, addLabel } from './lib/jira.js';
 
-const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
-
-async function readIssue(issueKey) {
-  if (!ISSUE_KEY.test(issueKey ?? '')) throw new MatchError(`"${issueKey}" is not a Jira issue key.`);
-  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description`, {
-    headers: { Accept: 'application/json' },
-  });
-  if (res.status === 404) throw new MatchError(`Issue ${issueKey} was not found, or you cannot see it.`);
-  if (!res.ok) throw new MatchError(`Jira answered HTTP ${res.status} when reading ${issueKey}.`);
-  const issue = await res.json();
-  return { summary: issue.fields?.summary ?? '', description: issue.fields?.description ?? null };
-}
-
-async function expertsForIssue(issueKey, limit = 3) {
-  const { summary, description } = await readIssue(issueKey);
-  return searchExperts(issueQuery(summary, description), { limit, fetchImpl: api.fetch });
-}
+const opts = forgeFetch;
 
 const fail = (e) => ({ ok: false, error: e instanceof MatchError ? e.message : 'Something went wrong. Please try again.' });
+const keyOf = (context) => context?.extension?.issue?.key;
 
 const resolver = new Resolver();
 
-resolver.define('findExperts', async ({ context }) => {
-  const issueKey = context?.extension?.issue?.key;
+resolver.define('bridgePlan', async ({ context }) => {
+  const issueKey = keyOf(context);
   try {
-    return { ok: true, issueKey, experts: await expertsForIssue(issueKey) };
+    const t0 = Date.now();
+    const plan = await bridgePlan(await issueText(issueKey), opts);
+    return { ok: true, issueKey, ms: Date.now() - t0, ...plan };
+  } catch (e) {
+    console.error('bridgePlan', e);
+    return fail(e);
+  }
+});
+
+// First version's endpoint, kept so an older panel still works during an upgrade.
+resolver.define('findExperts', async ({ context }) => {
+  const issueKey = keyOf(context);
+  try {
+    return { ok: true, issueKey, experts: await searchExperts(await issueText(issueKey), opts) };
   } catch (e) {
     console.error('findExperts', e);
     return fail(e);
@@ -36,16 +37,13 @@ resolver.define('findExperts', async ({ context }) => {
 });
 
 resolver.define('addShortlist', async ({ payload, context }) => {
-  const issueKey = context?.extension?.issue?.key;
-  const experts = Array.isArray(payload?.experts) ? payload.experts.slice(0, 5) : [];
-  if (!experts.length) return { ok: false, error: 'Find experts first.' };
+  const issueKey = keyOf(context);
+  const cap = (a) => (Array.isArray(a) ? a.slice(0, 5) : []);
+  const plan = { experts: cap(payload?.experts), partners: cap(payload?.partners), papers: cap(payload?.papers) };
+  if (!plan.experts.length && !plan.partners.length) return { ok: false, error: 'Build the plan first.' };
   try {
-    const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ body: shortlistComment(experts, issueKey) }),
-    });
-    if (!res.ok) throw new MatchError(`Jira answered HTTP ${res.status} when adding the comment.`);
+    await addComment(issueKey, planComment(plan, issueKey));
+    await addLabel(issueKey, 'ib-matched');
     return { ok: true };
   } catch (e) {
     console.error('addShortlist', e);
@@ -55,16 +53,55 @@ resolver.define('addShortlist', async ({ payload, context }) => {
 
 export const handler = resolver.getDefinitions();
 
-/** Rovo action "find-experts": by issue key (given, or the issue in view) or by free text. */
-export async function findExpertsAction(payload) {
-  const issueKey = String(payload?.issueKey ?? payload?.context?.jira?.issueKey ?? '').trim().toUpperCase();
+// ---------------------------------------------------------------- Rovo actions (also Rovo MCP tools)
+const inputKey = (payload) => String(payload?.issueKey ?? payload?.context?.jira?.issueKey ?? '').trim().toUpperCase();
+
+async function problemText(payload) {
+  const issueKey = inputKey(payload);
+  if (issueKey) return { text: await issueText(issueKey), source: `issue ${issueKey}` };
   const query = String(payload?.query ?? '').trim();
+  if (query) return { text: query, source: 'the description' };
+  throw new MatchError('Open a Jira issue or describe the problem, then ask again.');
+}
+
+const asAction = (name, fn) => async (payload) => {
   try {
-    if (issueKey) return expertsForAgent(await expertsForIssue(issueKey), `issue ${issueKey}`);
-    if (query) return expertsForAgent(await searchExperts(query, { limit: 3, fetchImpl: api.fetch }), 'the description');
-    return 'Error: open a Jira issue or describe the problem, then ask again.';
+    return await fn(payload);
   } catch (e) {
-    console.error('findExpertsAction', e);
+    console.error(name, e);
     return `Error: ${fail(e).error}`;
   }
-}
+};
+
+export const findExpertsAction = asAction('findExperts', async (payload) => {
+  const { text, source } = await problemText(payload);
+  return expertsForAgent(await searchExperts(text, opts), source);
+});
+
+export const findCompaniesAction = asAction('findCompanies', async (payload) => {
+  const { text, source } = await problemText(payload);
+  const state = String(payload?.state ?? '').trim() || undefined;
+  const partners = await searchPartners(text, { ...opts, state });
+  return forAgent('solutionCompanies', partners.map(({ company, state: s, size, services, reason, website, demo }) =>
+    ({ company, state: s, size, services, reason, website, demoData: demo })), source);
+});
+
+export const findResearchAction = asAction('findResearch', async (payload) => {
+  const topic = String(payload?.topic ?? '').trim();
+  if (!topic) throw new MatchError('Give a research topic, e.g. "solder joint defect detection".');
+  return forAgent('papers', await searchPapers(topic, opts), `topic "${topic}"`);
+});
+
+export const bridgePlanAction = asAction('bridgePlan', async (payload) => {
+  const { text, source } = await problemText(payload);
+  return planForAgent(await bridgePlan(text, opts), source);
+});
+
+export const postPlanAction = asAction('postPlan', async (payload) => {
+  const issueKey = inputKey(payload);
+  if (!issueKey) throw new MatchError('Open the Jira issue to post the plan on.');
+  const plan = await bridgePlan(await issueText(issueKey), opts);
+  await addComment(issueKey, planComment(plan, issueKey));
+  await addLabel(issueKey, 'ib-matched');
+  return `Posted the IndustryBridge plan on ${issueKey}: ${plan.experts.length} experts, ${plan.partners.length} companies, ${plan.papers.length} papers.`;
+});
