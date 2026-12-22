@@ -67,7 +67,8 @@ push 到 `jira-app/` 时只跑自动测试和专家搜索检查，不用 AI 额�
 - 同一个 issue 没改过就直接用上次的 AI 结果，不再叫 AI（省额度）
 - AI busy 时自动重试一次，提示写清楚「稍后再试，Bridge plan / Student team / Proposals 照常可用」
 - 改善马来文和中文 issue 的配对
-- rovo:mcp 在 2027 年 1 月 5 日起需要 `app.rovo` 设定（现在只是警告）
+- rovo:mcp：Atlassian 文档说 2027 年 1 月 5 日起，有 rovo:mcp 的应用要加 `app.rovo`（tag、description、keywords），否则**之后的部署**会被挡。已部署的版本文档没说会受影响。现在最新的 Forge CLI（16.2.0）还不接受这个设定（会报错），所以今晚加不了。1 月 5 日前如果要再部署，先升级 CLI 再加：
+  `app: rovo: { tag: ibridge, description: "Match Jira issues with Malaysian university experts, solution companies and research", keywords: [expert-matching, industry, research] }`
 
 ## AI 额度和 ILMU 备用（交给队友）
 
