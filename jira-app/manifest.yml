@@ -5,7 +5,7 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: IndustryBridge experts
+      title: IndustryBridge Bridge plan
       icon: resource:icons;icon.svg
   rovo:agent:
     - key: industrybridge-matchmaker

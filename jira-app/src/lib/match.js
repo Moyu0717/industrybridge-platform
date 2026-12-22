@@ -60,7 +60,8 @@ const asList = (data, what) => {
 // ---------------------------------------------------------------- word matching for readable reasons
 const STOP = new Set(['with', 'from', 'that', 'this', 'using', 'based', 'system', 'systems', 'techniques', 'advanced',
   'analysis', 'their', 'there', 'about', 'which', 'have', 'they', 'what', 'want', 'were', 'more', 'than', 'into',
-  'every', 'still', 'other', 'also', 'such', 'only', 'them', 'been', 'make', 'per', 'shift', 'fine', 'around', 'zero']);
+  'every', 'still', 'other', 'also', 'such', 'only', 'them', 'been', 'make', 'per', 'shift', 'fine', 'around', 'zero',
+  'fictional', 'demo', 'false', 'line', 'lines', 'machine', 'machines', 'real', 'half', 'halves', 'plant', 'need', 'needs']);
 export const tokens = (t) => (String(t ?? '').toLowerCase().match(/[a-z0-9]{4,}/g) ?? []).filter((w) => !STOP.has(w));
 // "solder" matches "soldering", "defects" matches "defect".
 const same = (a, b) => a === b || (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a)));
@@ -117,14 +118,16 @@ export function toExpert(r, query = '') {
 export async function searchPartners(query, { limit = 3, state, fetchImpl = fetch } = {}) {
   const text = String(query ?? '').trim();
   if (!text) throw new MatchError('Nothing to match companies on.');
-  const rows = asList(await callTool('ib-match', 'search_partners', { query: text, limit, ...(state ? { state } : {}) }, { fetchImpl }), 'companies');
-  return rows.slice(0, limit).map((r) => toPartner(r, text));
+  const rows = asList(await callTool('ib-match', 'search_partners', { query: text, limit: limit + 3, ...(state ? { state } : {}) }, { fetchImpl }), 'companies');
+  // Real, verified companies first; demo partners only fill the list.
+  const all = rows.map((r) => toPartner(r, text));
+  return [...all.filter((p) => !p.demo), ...all.filter((p) => p.demo)].slice(0, limit);
 }
 
 export function toPartner(r, query = '') {
   const { hitWords } = matcher(query);
   const projects = Array.isArray(r.projects) ? r.projects : [];
-  const matched = hitWords([r.services, r.clients, ...projects.map((p) => [p.title, p.industry, p.tech].join(' '))].join(' '));
+  const matched = hitWords([r.services, ...projects.map((p) => [p.title, p.industry, p.tech].join(' '))].join(' '));
   const demo = /demo|fictional/i.test(`${r.company} ${r.size} ${r.clients}`);
   const project = projects[0];
   return {
