@@ -112,3 +112,52 @@ Deno.test("bad requests, preflight, model list and unknown origins", async () =>
   assertEquals((await handleAgentLlm(req(chat, { path: "/embeddings" }), deps)).status, 404);
   assertEquals(seen.length, 1);
 });
+
+// ---- the Jira (Forge) app's own bucket ----
+function jiraReq(site: string | null, ip = "9.9.9.9") {
+  const h: Record<string, string> = { "x-forwarded-for": ip, "content-type": "application/json", "x-ib-client": "jira-forge" };
+  if (site !== null) h["x-ib-site"] = site;
+  return new Request("https://x.supabase.co/functions/v1/agent-llm/chat/completions", { method: "POST", headers: h, body: JSON.stringify(chat) });
+}
+function jiraSetup(counts: Record<string, number>) {
+  const s = setup({});
+  const asked: string[] = [];
+  s.deps.countBrowserCalls = async (a: string, since: string, prefix: boolean) => {
+    const day = Date.now() - Date.parse(since) > 3_600_000;
+    const k = prefix ? `${a}*${day ? "day" : "min"}` : a.startsWith("jira:") ? "site" : "visitor";
+    asked.push(k);
+    return counts[k] ?? 0;
+  };
+  return { ...s, asked };
+}
+const SITE = "a1b2c3d4-0000-4000-8000-123456789abc";
+
+Deno.test("Jira app: its own bucket per Jira site, logged as jira:<hash>, never counted against the website", async () => {
+  const s = jiraSetup({ visitor: AGENT_LIMITS.perVisitorDay, "browser:*min": AGENT_LIMITS.allPerMinute });
+  const res = await handleAgentLlm(jiraReq(SITE), s.deps);
+  assertEquals(res.status, 200, "a full website bucket does not block the Jira app");
+  assertEquals(s.store.calls.length, 1);
+  assert(/^jira:[0-9a-f]{12}$/.test(String(s.store.calls[0].agent)), String(s.store.calls[0].agent));
+  assert(!String(s.store.calls[0].agent).includes(SITE.slice(0, 8)), "the cloudId is hashed");
+  assertEquals(s.asked, ["site", "jira:*day", "jira:*min"]);
+});
+
+Deno.test("Jira app: per-site, whole-bucket daily and per-minute caps; a bad site id is refused", async () => {
+  for (const [k, n] of [["site", AGENT_LIMITS.jira.perSiteDay], ["jira:*day", AGENT_LIMITS.jira.allDay], ["jira:*min", AGENT_LIMITS.jira.allPerMinute]] as const) {
+    const s = jiraSetup({ [k]: n });
+    const res = await handleAgentLlm(jiraReq(SITE), s.deps);
+    assertEquals(res.status, 429, k);
+    assertEquals(s.seen.length, 0, k);
+  }
+  for (const bad of [null, "x", "../../etc", "a".repeat(80)]) {
+    const s = jiraSetup({});
+    assertEquals((await handleAgentLlm(jiraReq(bad), s.deps)).status, 400, String(bad));
+  }
+});
+
+Deno.test("website visitors keep their limits; a faked Jira header only reaches the Jira bucket", async () => {
+  const s = jiraSetup({ visitor: AGENT_LIMITS.perVisitorDay });
+  assertEquals((await handleAgentLlm(req(chat), s.deps)).status, 429, "website visitor limit unchanged");
+  const f = jiraSetup({ "jira:*day": AGENT_LIMITS.jira.allDay, visitor: 0 });
+  assertEquals((await handleAgentLlm(jiraReq(SITE), f.deps)).status, 429, "the Jira bucket's own cap holds");
+});
