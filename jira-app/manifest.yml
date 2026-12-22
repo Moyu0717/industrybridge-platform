@@ -37,6 +37,11 @@ modules:
         - suggest-team: plans a balanced student team (roles, reasons, skills). Name students only if listed.
         - design-hackathon: designs a student hackathon for the issue (tracks, timeline, rubric, prize suggestion).
           Say prize amounts are AI suggestions; to save it, point to the Hackathon tab of the IndustryBridge panel.
+        - compare-proposals: ranks the partner proposals posted on the issue. Give the recommendation first with its
+          reasons, then the ranking with price, weeks, score and main risks. It is a recommendation: the team decides
+          and accepts offers in IndustryBridge. Never accept an offer or claim one was accepted.
+        - verify-agent: trust card for a partner's AI agent network address. Show the verdict, the checks and the
+          reasons, and say the card cannot prove the agent is honest.
 
         Answer format:
         1. One line on what the problem needs (from the issue).
@@ -62,6 +67,8 @@ modules:
         - scope-issue
         - suggest-team
         - design-hackathon
+        - compare-proposals
+        - verify-agent
   rovo:mcp:
     - key: industrybridge-mcp
       name: IndustryBridge
@@ -73,6 +80,8 @@ modules:
         - scope-issue
         - suggest-team
         - design-hackathon
+        - compare-proposals
+        - verify-agent
   action:
     - key: bridge-plan
       name: Build Bridge plan
@@ -192,6 +201,28 @@ modules:
           type: string
           required: false
           description: One-sentence idea, used when there is no issue.
+    - key: compare-proposals
+      name: Compare proposals
+      function: compareProposalsAction
+      actionVerb: GET
+      description: Ranks the partner proposals posted on a Jira issue by fit, price, timeline and risk, with the partner agent's trust verdict, and recommends one. Recommendation only; it never accepts an offer.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, e.g. IB-1. Leave empty to use the issue the user is viewing.
+    - key: verify-agent
+      name: Verify partner agent
+      function: verifyAgentAction
+      actionVerb: GET
+      description: Trust card (green, amber or red, with the checks behind it) for a partner's AI agent network address, from IndustryBridge ib-trust. It does not prove the agent is honest.
+      inputs:
+        url:
+          title: Agent network address
+          type: string
+          required: true
+          description: e.g. https://partner.example/network, or a URL ending in /agent-manifest.json
   function:
     - key: resolver
       handler: index.handler
@@ -211,6 +242,10 @@ modules:
       handler: index.suggestTeamAction
     - key: designHackathonAction
       handler: index.designHackathonAction
+    - key: compareProposalsAction
+      handler: index.compareProposalsAction
+    - key: verifyAgentAction
+      handler: index.verifyAgentAction
 resources:
   - key: main
     path: src/frontend/index.jsx

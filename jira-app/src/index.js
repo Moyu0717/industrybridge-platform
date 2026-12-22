@@ -11,6 +11,7 @@ import {
   programsDesign, programsDetail, programsSaveComment, programsCreateIssue, designHackathonAction,
 } from './features/programs/backend.js';
 import { dashboardOverview } from './features/dashboard/backend.js';
+import * as proposals from './features/proposals/backend.js';
 
 const opts = forgeFetch;
 
@@ -69,9 +70,16 @@ resolver.define('programsDetail', programsDetail);
 resolver.define('programsSaveComment', programsSaveComment);
 resolver.define('programsCreateIssue', programsCreateIssue);
 resolver.define('dashboardOverview', dashboardOverview);
+resolver.define('proposals.compare', proposals.compareProposals);
+resolver.define('proposals.verifyAgent', proposals.verifyPartnerAgent);
+resolver.define('proposals.postComparison', proposals.postComparison);
+resolver.define('proposals.postTrust', proposals.postTrustCard);
+resolver.define('proposals.choose', proposals.chooseProposal);
 
 export const handler = resolver.getDefinitions();
 export { scopeIssueAction, suggestTeamAction, designHackathonAction };
+export const compareProposalsAction = proposals.compareProposalsAction;
+export const verifyAgentAction = proposals.verifyAgentAction;
 
 // ---------------------------------------------------------------- Rovo actions (also Rovo MCP tools)
 const inputKey = (payload) => String(payload?.issueKey ?? payload?.context?.jira?.issueKey ?? '').trim().toUpperCase();

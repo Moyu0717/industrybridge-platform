@@ -10,7 +10,7 @@ on:
         description: 'What to run'
         type: choice
         default: deploy-and-install
-        options: [development, deploy-and-install, production, check, sample-issue, logs]
+        options: [development, deploy-and-install, production, check, sample-issue, sample-proposals, logs]
       site:
         description: 'Jira site to install on (e.g. mysite.atlassian.net). Empty = your Forge demo site.'
         required: false
@@ -103,6 +103,13 @@ jobs:
         env:
           SITE: ${{ inputs.site || 'one-atlas-c6r9l.atlassian.net' }}
         run: node scripts/sample-issue.mjs
+
+      - name: Sample proposals on the sample issue
+        if: inputs.task == 'sample-proposals'
+        env:
+          SITE: ${{ inputs.site || 'one-atlas-c6r9l.atlassian.net' }}
+          ISSUE: MOBL-58
+        run: node src/features/proposals/sample-proposals.mjs
 
       - name: Status
         if: always()

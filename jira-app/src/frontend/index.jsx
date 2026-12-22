@@ -5,6 +5,7 @@ import BridgePlanView from './BridgePlanView.jsx';
 import BriefView from '../features/brief/View.jsx';
 import TeamsView from '../features/teams/View.jsx';
 import ProgramDesigner from '../features/programs/View.jsx';
+import ProposalsView from '../features/proposals/View.jsx';
 
 const pad = xcss({ paddingTop: 'space.150' });
 
@@ -16,11 +17,13 @@ function App() {
         <Tab>Brief &amp; route</Tab>
         <Tab>Student team</Tab>
         <Tab>Hackathon</Tab>
+        <Tab>Proposals</Tab>
       </TabList>
       <TabPanel><Box xcss={pad}><BridgePlanView /></Box></TabPanel>
       <TabPanel><Box xcss={pad}><BriefView /></Box></TabPanel>
       <TabPanel><Box xcss={pad}><TeamsView /></Box></TabPanel>
       <TabPanel><Box xcss={pad}><ProgramDesigner /></Box></TabPanel>
+      <TabPanel><Box xcss={pad}><ProposalsView /></Box></TabPanel>
     </Tabs>
   );
 }
