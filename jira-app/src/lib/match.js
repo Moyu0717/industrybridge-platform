@@ -64,8 +64,12 @@ export async function searchExperts(query, { limit = 3, fetchImpl = fetch } = {}
 export function toExpert(r, query = '') {
   const fields = Array.isArray(r.fields) ? r.fields : [];
   const pubs = Array.isArray(r.top_publications) ? r.top_publications : [];
-  const words = new Set(String(query).toLowerCase().match(/[a-z0-9]{4,}/g) ?? []);
-  const hit = (s) => String(s).toLowerCase().match(/[a-z0-9]{4,}/g)?.some((w) => words.has(w)) ?? false;
+  const STOP = new Set(['with', 'from', 'that', 'this', 'using', 'based', 'system', 'systems', 'techniques', 'advanced', 'analysis']);
+  const tokens = (t) => (String(t).toLowerCase().match(/[a-z0-9]{4,}/g) ?? []).filter((w) => !STOP.has(w));
+  const words = tokens(query);
+  // "solder" matches "soldering", "defects" matches "defect".
+  const same = (a, b) => a === b || (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a)));
+  const hit = (t) => tokens(t).some((w) => words.some((q) => same(w, q)));
   const matchedFields = fields.filter(hit);
   const shownFields = (matchedFields.length ? matchedFields : fields).slice(0, 3);
   const pub = pubs.find(hit) ?? pubs[0];
