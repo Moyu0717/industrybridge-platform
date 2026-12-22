@@ -71,22 +71,57 @@ function fakeDb(selects: Record<string, any[]> = {}) {
   return { db, inserts };
 }
 
-Deno.test("worker: embed.experts embeds new/changed experts only and upserts the right column", async () => {
+Deno.test("worker: embed.experts embeds new/changed experts with every model, each in its own column", async () => {
   const { db, inserts } = fakeDb({
     experts: [
       { id: "e1", fields: ["Flood modelling"], university: "UTeM", publications: [{ title: "Rain", citations: 3 }], expert_embeddings: null },
-      { id: "e2", fields: ["IoT"], university: "USM", publications: [], expert_embeddings: { fingerprint: "Fields: IoT\nUSM" } },
+      { id: "e2", fields: ["IoT"], university: "USM", publications: [], expert_embeddings: { fingerprint: "Fields: IoT\nUSM", model: "gemini-embedding-001 + bge-m3" } },
     ],
   });
   const jobs = new MemoryJobsStore();
   jobs.enqueue("embed.experts", {});
-  const llm = createLlm({ store: new MemoryStore(), env: (k) => KEYS[k], fetch: embedFetch({}) });
+  const seen: any[] = [];
+  const llm = createLlm({ store: new MemoryStore(), env: (k) => KEYS[k], fetch: embedFetch({}, seen) });
   const [r] = await runWorker({ jobs, llm, agents: AGENTS, db });
   assertEquals(r.status, "done");
-  const up = inserts.find((i) => i.table === "expert_embeddings")!;
-  assertEquals(up.rows.length, 1);
-  assertEquals(up.rows[0].expert_id, "e1");
-  assert(up.rows[0].embedding.startsWith("["));
-  assertEquals(up.rows[0].embedding_bge, null);
-  assertEquals((jobs.runs[0] as any).output, { experts: 2, embedded: 1, byModel: { "gemini-embedding-001": 1 } });
+  const ups = inserts.filter((i) => i.table === "expert_embeddings");
+  assertEquals(ups.length, 1);
+  const row = ups[0].rows[0];
+  assertEquals(ups[0].rows.length, 1);
+  assertEquals(row.expert_id, "e1");
+  assert(row.embedding.startsWith("[") && row.embedding_bge.startsWith("["), "both columns filled");
+  assertEquals(JSON.parse(row.embedding_bge).length, 1024);
+  assertEquals(row.model, "gemini-embedding-001 + bge-m3");
+  assertEquals((jobs.runs[0] as any).output, { experts: 2, embedded: 1, byModel: { "gemini-embedding-001": 1, "bge-m3": 1 } });
+});
+
+Deno.test("worker: an expert with only the Gemini vector gets just the bge-m3 one; Gemini's is kept", async () => {
+  const { db, inserts } = fakeDb({
+    experts: [{ id: "e2", fields: ["IoT"], university: "USM", publications: [], expert_embeddings: { fingerprint: "Fields: IoT\nUSM", model: "gemini-embedding-001" } }],
+  });
+  const jobs = new MemoryJobsStore();
+  jobs.enqueue("embed.experts", {});
+  const seen: any[] = [];
+  const llm = createLlm({ store: new MemoryStore(), env: (k) => KEYS[k], fetch: embedFetch({}, seen) });
+  await runWorker({ jobs, llm, agents: AGENTS, db });
+  const row = inserts.find((i) => i.table === "expert_embeddings")!.rows[0];
+  assert(!("embedding" in row), "the Gemini vector is not touched");
+  assert(row.embedding_bge.startsWith("["));
+  assertEquals(row.model, "gemini-embedding-001 + bge-m3");
+  assertEquals(seen.map((x) => x.body.model), ["bge-m3"]);
+});
+
+Deno.test("worker: if ILMU is down the Gemini vector is still saved, and the job says why", async () => {
+  const { db, inserts } = fakeDb({
+    experts: [{ id: "e1", fields: ["Flood modelling"], university: "UTeM", publications: [], expert_embeddings: null }],
+  });
+  const jobs = new MemoryJobsStore();
+  jobs.enqueue("embed.experts", {});
+  const llm = createLlm({ store: new MemoryStore(), env: (k) => KEYS[k], fetch: embedFetch({ "bge-m3": 500 }) });
+  const [r] = await runWorker({ jobs, llm, agents: AGENTS, db });
+  assertEquals(r.status, "done");
+  const row = inserts.find((i) => i.table === "expert_embeddings")!.rows[0];
+  assert(row.embedding.startsWith("[") && row.embedding_bge === null);
+  assertEquals(row.model, "gemini-embedding-001");
+  assert((jobs.runs[0] as any).output.errors[0].startsWith("bge-m3"));
 });
