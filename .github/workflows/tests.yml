@@ -51,6 +51,20 @@ jobs:
           npm i --no-save @electric-sql/pglite@0.2.17
           ls *.test.mjs | xargs -P 4 -I{} sh -c 'node {} ../migrations > /tmp/{}.log 2>&1; c=$?; tail -n 3 /tmp/{}.log; [ $c -eq 0 ] || { cat /tmp/{}.log; exit 1; }'
 
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The agents in the trial are the ones in supabase/functions
+        run: |
+          npm i --no-save --no-package-lock esbuild@0.25 >/dev/null
+          node trial/tools/build-agents.mjs && git diff --exit-code --stat trial/agents.js
+      - name: The trial with stand-in models
+        run: node trial/test/world.test.mjs
+
   agents-page:
     runs-on: ubuntu-latest
     timeout-minutes: 10
