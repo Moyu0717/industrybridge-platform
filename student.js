@@ -149,7 +149,7 @@
       actions: `<button class="btn primary" type="button" data-ws-open="${e.id}">Open workspace ${I('arrow', 'sm')}</button>${share(e.id)}` };
     const c = programs.filter(p => p.status === 'open' && !p.enrolled && p.closes > now).sort((a, b) => a.closes - b.closes)[0];
     return c ? { id: c.id, at: c.closes, label: 'Next registration deadline', title: c.title, meta: `Registration closes ${fmtDate(c.closes)}, 11:59 PM MYT · ${c.format} · ${c.prize}`,
-      actions: `<button class="btn primary" type="button" data-register="${c.id}">Register team ${I('arrow', 'sm')}</button><button class="btn ghost" type="button" data-view-program="${c.id}">View program</button>${share(c.id)}` } : null;
+      actions: (isMentor() ? '' : `<button class="btn primary" type="button" data-register="${c.id}">Register team ${I('arrow', 'sm')}</button>`) + `<button class="btn ghost" type="button" data-view-program="${c.id}">View program</button>${share(c.id)}` } : null;
   };
 
   // ---------- S09: save, remind, register ----------
