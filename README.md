@@ -94,7 +94,7 @@ We would rather say this here than have you wonder.
 ## Built for ForgeHacks, and what existed before
 
 The building period of ForgeHacks started on 21 December 2026, 1:00 AM Malaysia time. The last commit before that is
-[`4e1c8bc`](https://github.com/Moyu0717/industrybridge-platform/commit/4e1c8bc306308ff564b0176778a75c1f4a8a88ef).
+[`97a306a`](https://github.com/Moyu0717/industrybridge-platform/commit/97a306ae95ddb9a0b55ffc6aca0b2bd7caa8f1c8).
 
 **Built during the hackathon**
 
