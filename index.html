@@ -1987,7 +1987,15 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
 #view-signin .signin-note{margin-top:12px}
 .lp-cue{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:6px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#55554f;background:rgba(255,255,255,.8);border:1px solid var(--line);border-radius:999px;padding:7px 14px;animation:lpbob 1.8s ease-in-out infinite}
 @keyframes lpbob{50%{transform:translate(-50%,5px)}}
-@media (max-width:760px){#view-signin .lp{height:240vh}#view-signin .role-card ul{display:none}}
+/* Phones: no rising cards (they ended on top of the headline); headline, bridge, then the sign-in cards in normal flow */
+@media (max-width:760px){
+  #view-signin .lp{height:auto}
+  #view-signin .lp-st{position:relative;top:0;height:auto;overflow:visible;padding-bottom:28px}
+  #lp-canvas{position:relative;display:block;height:clamp(190px,56vw,300px)}
+  #view-signin .lp-cards{position:relative;left:auto;bottom:auto;width:auto;margin:0 14px;transform:none!important}
+  .lp-cue{display:none}
+  #view-signin .role-card ul{display:none}
+}
 @media (prefers-reduced-motion:reduce){.lp-cue{animation:none}}
 
 /* ===== Bridge Match + roles (Client · Solvers · Bridge Admin · AI Agent Team) ===== */
@@ -2195,6 +2203,7 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
           <label class="field-label" for="signin-addr">Or get a sign-in link by email</label>
           <div class="signin-row"><input class="text-input" id="signin-addr" type="email" autocomplete="email" placeholder="you@example.com" required><button class="btn light" type="submit">Email me a link</button></div>
         </form>
+        <div id="trial-slot"></div>
         <p class="signin-msg" id="signin-msg" role="status" aria-live="polite"></p>
       </div>
       <div class="role-card solver">
@@ -5831,7 +5840,11 @@ hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState
   const base=new Image(); base.decoding='async'; base.src='landing/base.webp';
   const pp=[]; let loaded=false;
   function load(){ if(loaded) return; loaded=true; for(let i=0;i<PPN;i++){ const im=new Image(); im.decoding='async'; im.src='landing/pp'+String(i).padStart(2,'0')+'.webp'; pp.push(im); } }
-  function size(){ const top=copy.offsetTop+copy.offsetHeight+6, H=Math.max(200,st.clientHeight-top); cv.style.top=top+'px'; cv.style.height=H+'px'; const d=Math.min(devicePixelRatio||1,2); cv.width=cv.clientWidth*d; cv.height=H*d; cv._d=d; }
+  const phone=matchMedia('(max-width:760px)');
+  function size(){ const d=Math.min(devicePixelRatio||1,2); let H;
+    if(phone.matches){ cv.style.top=''; cv.style.height=''; H=cv.clientHeight; }
+    else { const top=copy.offsetTop+copy.offsetHeight+6; H=Math.max(200,st.clientHeight-top); cv.style.top=top+'px'; cv.style.height=H+'px'; }
+    cv.width=cv.clientWidth*d; cv.height=H*d; cv._d=d; }
   addEventListener('resize',size); addEventListener('load',size); if(document.fonts) document.fonts.ready.then(size);
   const ss=x=>x<=0?0:x>=1?1:x*x*(3-2*x); let last=0, wasHidden=true;
   function tick(t){
@@ -5839,7 +5852,7 @@ hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState
     if(view.hidden){ wasHidden=true; return; }
     if(wasHidden){ wasHidden=false; load(); size(); }
     const r=lp.getBoundingClientRect(), p=Math.min(1,Math.max(0,-r.top/Math.max(1,lp.offsetHeight-st.clientHeight))), e=ss(p*1.25);
-    cards.style.transform='translate(-50%,calc('+((1-e)*100).toFixed(2)+'% + '+((1-e)*60).toFixed(1)+'px))';
+    if(!phone.matches) cards.style.transform='translate(-50%,calc('+((1-e)*100).toFixed(2)+'% + '+((1-e)*60).toFixed(1)+'px))';
     cue.style.opacity=(1-Math.min(1,p*4)).toFixed(2);
     const W=cv.clientWidth,H=cv.clientHeight,d=cv._d||1; cx.setTransform(d,0,0,d,0,0); cx.clearRect(0,0,W,H);
     if(!(base.complete&&base.naturalWidth)) return;
