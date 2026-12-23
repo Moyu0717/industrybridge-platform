@@ -96,5 +96,35 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   const r = w.store.get('ai_jury_reviews').find(x => x.submission_id === next.id);
   check('organiser: the jury answers on request with five judges', !!r && r.judges.length === 5 && !!r.verdict.consensus);
 }
+{   // the Jira bridge: the server's code against the stand-in for Jira
+  const seen = [], { w } = world('company', { seen });
+  const call = async (fn, args = {}) => w.answer('POST', '/rest/v1/rpc/' + fn, {}, args), con = async () => (await call('my_jira')).body[0];
+  const item = k => w.jira.items().find(i => i.key === k), text = k => item(k).comments.map(c => c.text).join('\n===\n');
+  check('jira: the sample work item has the brief, the shortlist, the invitations and three bids as comments',
+    /brief/.test(text('FAC-12')) && /expert shortlist/.test(text('FAC-12')) && (text('FAC-12').match(/^Proposal: /gm) || []).length === 3, text('FAC-12').slice(0, 400));
+  const a = await w.jira.addLabel('FAC-15'); await w.idle();
+  const c = w.store.get('challenges').find(x => x.title === item('FAC-15').title);
+  check('jira: a label makes an invite-only challenge, and the search follows the brief by itself', a.ok && c && c.status === 'shortlisted' && c.confidentiality === 'invited', c && c.status);
+  check('jira: that story is replayed too', seen.length === 0, seen.join());
+  check('jira: the brief and the shortlist come back with their labels', item('FAC-15').labels.join() === 'industrybridge,ib-scoped,ib-matched' && /Nobody has been contacted/.test(text('FAC-15')), item('FAC-15').labels.join());
+  const url = new URL(text('FAC-15').match(/https?:\S+challenge\.html\S+/)[0]), p = { ch: url.searchParams.get('ch'), ck: url.searchParams.get('ck') };
+  const page = body => w.answer('POST', '/functions/v1/jira-bridge', {}, body);
+  const list = await page({ action: 'shortlist', ...p });
+  check('jira: the link in the comment opens the shortlist', list.status === 200 && list.body.issue.key === 'FAC-15' && list.body.candidates.length > 4);
+  check('jira: a changed link does not', (await page({ action: 'shortlist', ch: p.ch, ck: p.ck.slice(0, -1) + (p.ck.endsWith('A') ? 'B' : 'A') })).status === 403);
+  const real = list.body.candidates.find(k => k.only_shown && k.type === 'expert'), demo = list.body.candidates.find(k => !k.only_shown && k.type === 'expert' && !/opted out/.test(k.name));
+  check('jira: a real person cannot be invited in the trial', (await page({ action: 'invite', ...p, track: 'research', candidates: [real.id] })).status === 400);
+  check('jira: a demo expert can', (await page({ action: 'invite', ...p, track: 'research', candidates: [demo.id] })).body.invited === 1);
+  await w.idle();
+  check('jira: the invitation is told to Jira', new RegExp('Sent to ' + demo.name.replace(/[.()]/g, '\\$&')).test(text('FAC-15')), text('FAC-15').slice(-500));
+  const [mine] = (await w.answer('POST', '/rest/v1/challenges', { prefer: 'return=representation' }, { owner_id: w.me, title: 'Count returned lunch trays', problem_text: 'Staff count returned trays by hand and miss about one in ten, so we order too much food.', status: 'draft' })).body;
+  await call('jira_send', { p_id: (await con()).id, p_ch: mine.id }); await w.idle();
+  const it = (await con()).items.find(i => i.challenge_id === mine.id);
+  check('jira: a challenge from the website becomes a work item', !!it && it.issue_key === 'FAC-16' && it.from === 'website' && /came from IndustryBridge/.test(text('FAC-16')), JSON.stringify(it));
+  check('jira: it is sent once', (await call('jira_send', { p_id: (await con()).id, p_ch: mine.id })).status >= 400);
+  await call('challenge_brief', { p_ch: mine.id }); await w.idle();
+  check('jira: and then follows the same path', w.store.get('challenges').find(x => x.id === mine.id).status === 'shortlisted' && /IndustryBridge brief/.test(text('FAC-16')));
+  check('jira: nothing is sent to an Atlassian address', !seen.some(u => /atlassian/.test(u)));
+}
 console.log(`\n${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

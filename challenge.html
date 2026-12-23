@@ -237,15 +237,40 @@ function wireSolver(){
 }
 
 /* =====================================================================  CLIENT  */
-const cSig=d=>JSON.stringify((d.bids||[]).map(b=>[b.proposal_id,b.cost_rm,b.status,b.counter_status,b.counter_price,b.bid_round,b.ai_score]).concat([d.challenge.status,d.engagement&&d.engagement.milestones]));
+const cSig=d=>JSON.stringify((d.bids||[]).map(b=>[b.proposal_id,b.cost_rm,b.status,b.counter_status,b.counter_price,b.bid_round,b.ai_score]).concat([d.challenge.status,d.engagement&&d.engagement.milestones,d.jira&&[d.jira.status,!!d.jira.brief,d.jira.candidates.map(k=>[k.id,k.invited,k.response])]]));
 let CF=null; // open counter form: proposal_id
-async function loadClient(){D=await call('clientBids',P);lastSig=cSig(D)}
+/* A challenge that came from Jira: the person there has no login here, so the signed link also shows the brief and the shortlist. */
+let FROMJIRA=!!P.ck;const JT={track:null,ids:new Set(),asked:[]};
+async function clientData(){const d=await call('clientBids',P);if(FROMJIRA)try{d.jira=await IB.jira('shortlist',P);if(!d.jira)FROMJIRA=false}catch(e){d.jira=D&&D.jira||null}return d}
+async function loadClient(){D=await clientData();lastSig=cSig(D)}
+const JWORK={briefing:'The Scoper and the Router are writing the brief.',briefed:'The search for experts and companies starts now.',scouting:'The Matchmaker is searching experts and companies.',inviting:'The Guardian is checking opt-outs and the Messenger is writing each invitation.'};
+function jiraBrief(j){const b=j.brief;return b?`<section class="box"><h2>Brief</h2><p>${esc(b.brief_summary||'')}</p><dl class="kv" style="margin-top:12px">${b.success_kpi?`<dt>Success</dt><dd>${esc(b.success_kpi)}</dd>`:''}${b.recommended_track?`<dt>Best route</dt><dd>${{research:'University experts',partner:'Solution companies',open:'A student hackathon'}[b.recommended_track]||esc(b.recommended_track)}${b.recommend_reason?' · '+esc(b.recommend_reason):''}</dd>`:''}</dl></section>`:''}
+function jiraPick(j){
+  if(!['shortlisted','invited','receiving'].includes(j.status))return '';
+  const of=t=>j.candidates.filter(k=>k.type===(t==='research'?'expert':'partner'));
+  if(!j.candidates.length)return `<section class="box"><h2>Shortlist</h2><p class="note">Nobody on IndustryBridge fits this problem yet. Add detail to ${esc(j.issue.key)} in Jira and add the label again.</p></section>`;
+  const t=JT.track=JT.track||j.selected_track||(j.brief&&j.brief.recommended_track==='partner'?'partner':'research'),left=of(t).some(k=>!k.invited),held=j.candidates.filter(k=>JT.asked.includes(k.id)&&!k.invited);
+  return `<section class="box" id="jpick"><h2>Whom do you want to invite?</h2><p class="note">Nobody is contacted before you press the button. Each one gets a single email from IndustryBridge.</p>
+    <div class="seg" style="margin:12px 0">${[['research','University experts'],['partner','Solution companies']].map(x=>`<label><input type="radio" name="jt" value="${x[0]}" ${t===x[0]?'checked':''}> ${x[1]} (${of(x[0]).length})</label>`).join('')}</div>
+    <ul class="list">${of(t).map(k=>`<li><label class="check" style="margin:0"><input type="checkbox" data-jk="${esc(k.id)}" ${k.invited?'checked disabled':k.only_shown?'disabled':JT.ids.has(k.id)?'checked':''}><span><b>${esc(k.name)}</b> <span class="note">· ${k.score==null?'–':esc(k.score)}/100${k.org?' · '+esc(k.org):''}</span>${k.invited?` <span class="pill g">${k.response?esc(k.response):'Invited'}</span>`:''}${k.evidence?`<br><span class="note">${esc(k.evidence)}</span>`:''}</span></label></li>`).join('')||'<li class="note">Nobody on this route.</li>'}</ul>
+    ${of(t).some(k=>k.only_shown)?'<p class="note" style="margin-top:10px">In the trial, real people and companies are only shown. The ones marked “demo” can be invited.</p>':''}
+    ${held.length?`<p class="note" style="margin-top:10px;color:var(--open)">No email went to ${esc(held.map(k=>k.name).join(', '))}. They opted out, were invited in the last week or have no contact address, or the AI was busy. In the last case, try again in a minute.</p>`:''}
+    <div class="btns"><button class="lime" id="jinvite" ${left?'':'disabled'}>Invite the ticked ${t==='research'?'experts':'companies'}</button></div><p class="err" id="jerr"></p></section>`;
+}
+function wireJira(){
+  document.querySelectorAll('[name=jt]').forEach(i=>i.onchange=()=>{JT.track=i.value;JT.ids.clear();render()});
+  document.querySelectorAll('[data-jk]').forEach(i=>i.onchange=()=>{i.checked?JT.ids.add(i.dataset.jk):JT.ids.delete(i.dataset.jk)});
+  const b=$('jinvite');if(b)b.onclick=async()=>{
+    if(!JT.ids.size){err('Tick at least one name first.','jerr');return}
+    busy(b,true,'Writing the invitations…');
+    try{await IB.jira('invite',{...P,track:JT.track,candidates:[...JT.ids]},true);JT.asked=[...JT.ids];JT.ids.clear();await load()}catch(e){busy(b,false);err(e.message,'jerr')}};
+}
 function cHero(){
   const c=D.challenge,bids=D.bids||[],sel=bids.find(b=>b.decision==='selected');
   const now=sel?4:bids.some(b=>b.counterOpen||/accepted|revised/i.test(b.counter_status))?2:bids.length?1:0;
-  return `<div class="eyebrow">Client · Bid Room · ${esc(c.challenge_id)}</div><h1>${esc(c.title)}</h1>
-  <div class="pills"><span class="pill">${esc(c.owner_org||'')}</span>${c.budget_band?`<span class="pill">Budget ${esc(c.budget_band)}</span>`:''}${c.bid_deadline?`<span class="pill o">Bids close ${date(c.bid_deadline)}</span>`:''}<span class="pill g">${esc(c.status)}</span></div>
-  ${track(['Invited','Sealed bids in','Counter-offer','Selected'],now)}`;
+  return `<div class="eyebrow">Client · Bid Room${/^[0-9a-f-]{36}$/i.test(c.challenge_id)?'':' · '+esc(c.challenge_id)}</div><h1>${esc(c.title)}</h1>
+  <div class="pills">${D.jira?`<span class="pill g">From Jira · ${esc(D.jira.issue.key)}</span>`:''}${c.owner_org?`<span class="pill">${esc(c.owner_org)}</span>`:''}${c.budget_band?`<span class="pill">Budget ${esc(c.budget_band)}</span>`:''}${c.bid_deadline?`<span class="pill o">Bids close ${date(c.bid_deadline)}</span>`:''}<span class="pill g">${esc(c.status)}</span></div>
+  ${D.jira?track(['Brief','Shortlist','Invited','Bids in','Counter-offer','Selected'],now||bids.length?now+2:{invited:2,inviting:2,shortlisted:1,scouting:1}[D.jira.status]||0):track(['Invited','Sealed bids in','Counter-offer','Selected'],now)}`;
 }
 function cBid(b,decided){
   const P_=b.solver_type==='Partner',win=b.decision==='selected',cf=CF===b.proposal_id;
@@ -268,19 +293,21 @@ function cBid(b,decided){
   </div></div>`;
 }
 function clientPage(){
-  const c=D.challenge,bids=(D.bids||[]).slice().sort((a,b)=>(num(b.ai_score)||0)-(num(a.ai_score)||0)||num(a.cost_rm)-num(b.cost_rm)),sel=bids.find(b=>b.decision==='selected'),m=market();
+  const c=D.challenge,bids=(D.bids||[]).slice().sort((a,b)=>(num(b.ai_score)||0)-(num(a.ai_score)||0)||num(a.cost_rm)-num(b.cost_rm)),sel=bids.find(b=>b.decision==='selected'),m=market(),j=D.jira,early=j&&['draft','briefing','briefed','scouting','shortlisted','inviting'].includes(j.status)&&!bids.length;
   const pins=bids.filter(b=>!b.decision||b.decision==='selected').map(b=>({v:num(b.cost_rm),label:String(b.solver_name).replace(/^((Profesor|Prof\.) Madya |Profesor |Ts\. |Dr\. |Ir\. )+/,'').split(' ').slice(0,2).join(' ')}))
     .concat(bids.filter(b=>b.counterOpen&&num(b.counter_price)).map(b=>({v:num(b.counter_price),cls:'ctr'})));
   const main=`${sel?`<div class="banner ok pop"><h2>Selected: ${esc(sel.solver_name)}</h2><p>The Bid Room is closed. ${D.engagement?esc(D.engagement.agreement_type||'')+' · '+esc(D.engagement.start_date)+' → '+esc(D.engagement.end_date):''}</p>
       ${D.engagement&&D.engagement.milestones?`<ol class="steps">${split(D.engagement.milestones).map(x=>`<li><span>${esc(x)}</span></li>`).join('')}</ol>`:''}</div>`:''}
-    <section class="box"><h2>Sealed bids <span class="note" style="font-weight:400">· ${bids.length} received</span></h2>
+    ${j&&JWORK[j.status]?`<div class="banner wait"><h2><span class="spin"></span> ${JWORK[j.status]}</h2><p>This page updates by itself, and each result is also a comment on ${esc(j.issue.key)}.</p></div>`:''}
+    ${j&&!sel?jiraPick(j)+(bids.length?'':jiraBrief(j)):''}
+    ${j&&early?'':`<section class="box"><h2>Sealed bids <span class="note" style="font-weight:400">· ${bids.length} received</span></h2>
     ${m&&pins.length?mktBar(pins,true):''}
     ${c.compare_summary?`<p style="margin-top:14px"><b>Proposal Analyst:</b> ${esc(c.compare_summary)}</p>`:''}
-    <div style="margin-top:10px">${bids.length?bids.map(b=>cBid(b,!!sel)).join(''):'<p class="note">No bids yet. Invited solvers bid from the link in their email; this page updates by itself.</p>'}</div><p class="err" id="err"></p></section>`;
+    <div style="margin-top:10px">${bids.length?bids.map(b=>cBid(b,!!sel)).join(''):'<p class="note">No bids yet. Invited solvers bid from the link in their email; this page updates by itself.</p>'}</div><p class="err" id="err"></p></section>`}`;
   const lo=bids.length?Math.min(...bids.map(b=>num(b.cost_rm))):0;
   const side=`<section class="box statusbox ${sel?'ok':'wait'}"><div class="panel-k">Bid Room</div><div class="big">${bids.length} bid${bids.length===1?'':'s'}</div>
     <dl class="mini">${lo?`<dt>Lowest</dt><dd>${rm(lo)}</dd>`:''}${m?`<dt>Market</dt><dd>${rm(m[0])} – ${rm(m[1])}</dd>`:''}${c.bid_deadline?`<dt>Bids close</dt><dd>${date(c.bid_deadline)}</dd>`:''}<dt>Status</dt><dd>${esc(c.status)}</dd></dl></section>
-    <section class="box"><div class="panel-k">How it works</div><ol class="steps"><li><span><b>Accept this bid</b> selects the solver and closes the Bid Room.</span></li><li><span><b>Counter-offer</b> sends one final price and terms; the solver accepts, revises or withdraws.</span></li><li><span>Everything here also shows in the IndustryBridge app.</span></li></ol></section>`;
+    <section class="box"><div class="panel-k">How it works</div><ol class="steps"><li><span><b>Accept this bid</b> selects the solver and closes the Bid Room.</span></li><li><span><b>Counter-offer</b> sends one final price and terms; the solver accepts, revises or withdraws.</span></li><li><span>Everything here also shows ${j?'as comments on '+esc(j.issue.key)+' in Jira':'in the IndustryBridge app'}.</span></li></ol></section>`;
   return page(cHero(),main,side);
 }
 function wireClient(){
@@ -291,6 +318,7 @@ function wireClient(){
   const cs=$('csend');if(cs)cs.onclick=async()=>{busy(cs,true,'Sending…');
     try{await call('clientCounter',{...P,proposal_id:cs.dataset.id,counter_price:num($('cp').value),counter_terms:$('ct').value.trim(),counter_note:$('cn').value.trim()},true);CF=null;await load()}
     catch(e){busy(cs,false);err(e.message,'cerr')}};
+  wireJira();
 }
 
 /* =====================================================================  shared  */
@@ -312,7 +340,7 @@ function render(){
 }
 async function check(){
   if(document.hidden||(!CLIENT&&view==='bid')||(CLIENT&&CF))return;
-  try{if(CLIENT){const d=await call('clientBids',P);if(cSig(d)!==lastSig){D=d;lastSig=cSig(d);render()}}
+  try{if(CLIENT){const d=await clientData();if(cSig(d)!==lastSig){D=d;lastSig=cSig(d);render()}}
     else{const d=await call('bid',P);if(sigOf(d)!==lastSig){await load();try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}}}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D)check()});

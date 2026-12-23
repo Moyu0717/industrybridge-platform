@@ -67,6 +67,18 @@ if (LIVE) {
   await page.waitForSelector('.tr-bar >> text=The milestones are in', { timeout: 30000 });
   await page.goto(BASE + 'live.html?ch=CH001'); await page.waitForSelector('text=/^Week \\d+/', { timeout: 20000 }).catch(() => {});
   ok('company: the live view shows the selected solver', /Week \d+/i.test(await page.textContent('body')), (await page.innerText('body')).slice(0, 700));
+  await page.goto(BASE + 'index.html#jira'); await page.waitForSelector('#jb-standin');
+  ok('jira bridge: the page says that Jira is a stand-in', /No Jira site is connected/.test(await page.textContent('#jb-standin')));
+  await page.click('[data-item="FAC-15"]'); await page.click('#jb-label');
+  await page.waitForSelector('#jb-standin >> text=IndustryBridge expert shortlist', { timeout: 40000 });
+  const tab = await v.ctx.newPage(); tab.on('pageerror', e => v.seen.errors.push(String(e)));
+  await tab.goto(await page.locator('#jb-standin .jb-text a').first().getAttribute('href'));
+  await tab.waitForSelector('#jpick', { timeout: 15000 });
+  await tab.locator('[data-jk]:not([disabled])').first().check(); await tab.click('#jinvite');
+  ok('jira bridge: whom to invite is ticked on the page behind the comment', await tab.waitForSelector('.pill:has-text("Invited")', { timeout: 40000 }).then(() => true, () => false));
+  await tab.close();
+  ok('jira bridge: the invitation is a new comment', await page.waitForSelector('#jb-standin >> text=/IndustryBridge invitations/', { timeout: 15000 }).then(() => true, () => false));
+  await v.shot('jira');
   await page.goto(BASE + 'index.html#challenges'); await page.waitForSelector('#og-ch-new');
   await post(page);
   await page.waitForSelector('text=by the Scoper', { timeout: 40000 });
@@ -106,6 +118,7 @@ if (LIVE) {
   v = await visitor({ width: 390, height: 844 }); page = v.page;
   await v.pick(1, '[data-step=compare]');
   const widths = [await v.wide()];
+  await v.go('jira', '#jb-standin'); widths.push(await v.wide()); await page.click('#jb-setup'); await page.waitForSelector('.jb-rule'); widths.push(await v.wide());
   await page.goto(BASE + 'challenge.html?ch=CH001'); await page.waitForSelector('[data-counter]'); widths.push(await v.wide());
   ok('phone: no page is wider than the screen', widths.every(w => w <= 0), widths.join());
   await v.shot('phone'); await v.done();

@@ -21,6 +21,9 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   const must = (ok, what) => { if (!ok) throw new Error('the story broke: ' + what); };
   // the visitor meets these lines as a recording, whatever they were when the story ran
   const asRecorded = list => list.map(a => a.how === 'live' ? { ...a, how: 'recorded', text: `recorded answer from ${a.model}` } : a);
+  // The company's story began nine days before: bids take days, and the Guardian lets nobody be invited twice in a week.
+  const earlier = v => typeof v === 'string' ? (/^\d{4}-\d\d-\d\dT/.test(v) ? new Date(Date.parse(v) - 9 * 864e5).toISOString() : v)
+    : Array.isArray(v) ? v.map(earlier) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, earlier(x)])) : v;
   const snapshot = (w, names) => Object.fromEntries(names.map(t => [t, structuredClone(w.tables()[t])]));
 
   /* ---- the company: CH001 up to three bids in ---- */
@@ -29,9 +32,9 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   const ch = w.store.get('challenges')[0], status = () => w.store.get('challenges')[0].status;
   const code = k => { const s = w.store.get(k.expert_id ? 'experts' : 'partners').find(x => x.id === (k.expert_id || k.partner_id)); return s.code; };
   const rpc = async (fn, args) => { const r = await w.answer('POST', `/rest/v1/rpc/${fn}`, {}, args); must(r.status < 300, `${fn}: ${r.body && r.body.message}`); await w.idle(); };
-  say('brief'); await rpc('challenge_brief', { p_ch: ch.id }); must(status() === 'briefed', 'no brief');
+  say('brief'); await rpc('challenge_brief', { p_ch: ch.id });    // it came from Jira: the search follows the brief by itself
   const list = () => w.store.get('candidates'), by = c => list().find(k => code(k) === c);
-  say('shortlist'); await rpc('challenge_scout', { p_ch: ch.id }); must(status() === 'shortlisted', 'no shortlist');
+  must(status() === 'shortlisted', 'no shortlist');
   say('  ' + list().map(k => `${code(k)} ${k.score}`).join(', '));
   // Only the fictional solvers may bid. One that the Matchmaker did not pick is added by the company, and the page says so.
   for (const b of data.bids.filter(x => !by(x.candidate_ref))) {
@@ -49,8 +52,13 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
       support_months: b.support_months, payment_terms: /upfront/.test(b.payment_terms) ? 'one payment' : 'by milestone' });
   }
   await w.idle(); must(status() === 'receiving', 'no bids');
+  must(w.jira.items()[0].comments.length >= 6, 'the comments did not reach the sample Jira');
   out.log.company = asRecorded(w.activity);
-  out.story.company = snapshot(w, ['challenges', 'challenge_briefs', 'candidates', 'invitations', 'proposals', 'agent_runs']);
+  out.story.company = earlier(snapshot(w, ['challenges', 'challenge_briefs', 'candidates', 'invitations', 'proposals', 'agent_runs', 'jira_connections', 'jira_links', 'jira_events', 'trial_jira']));
+  say('a work item gets the label');
+  const w1 = open('company', kv.copy()), took = await w1.jira.addLabel('FAC-15'); await w1.idle();
+  const fac = w1.store.get('challenges').find(c => c.title === w1.jira.items().find(i => i.key === 'FAC-15').title);
+  must(took.ok && fac && fac.status === 'shortlisted', 'FAC-15: ' + (fac ? fac.status : took.message));
   say('compare'); await rpc('challenge_compare', { p_ch: ch.id }); must(status() === 'selecting', 'no comparison');
   for (const b of data.bids) {   // one plan per possible winner
     say('plan for ' + b.candidate_ref);
@@ -81,8 +89,9 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   const win = {};
   vm.runInNewContext(fs.readFileSync(path.join(root, 'supabase-config.js'), 'utf8'), { window: win });
   // Every answer is written down at once: if a later step fails, the next run (PART=file) goes on from there.
-  const part = process.env.PART || path.join(root, 'trial/recorded.part.json');
-  const keep = fs.existsSync(part) ? JSON.parse(fs.readFileSync(part, 'utf8')) : {};
+  // Answers of the last recording are kept while their question is the same; FRESH=1 asks everything again.
+  const part = process.env.PART || path.join(root, 'trial/recorded.part.json'), last = path.join(root, 'trial/recorded.json');
+  const from = fs.existsSync(part) ? part : !process.env.FRESH && fs.existsSync(last) ? last : null, keep = from ? JSON.parse(fs.readFileSync(from, 'utf8')) : {};
   const out = await recordAll({ data, net: { url: win.IB_SUPABASE.url, key: win.IB_SUPABASE.key, fetch }, keep, onPart: o => fs.writeFileSync(part, JSON.stringify({ llm: Object.fromEntries(Object.entries(o.llm).filter(([, v]) => !v.fail)), search: o.search })) });
   fs.writeFileSync(path.join(root, 'trial/recorded.json'), JSON.stringify(out));
   fs.rmSync(part, { force: true });

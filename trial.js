@@ -151,7 +151,7 @@
 
   /* ---------------- the bar: what this is, what to try next, what the agents just did ---------------- */
   const HOW = { live: 'live answer', recorded: 'recorded answer', rule: 'demo rule', note: '', busy: 'busy' };
-  const NAMES = { scoper: 'Scoper', matchmaker: 'Matchmaker', guardian_messenger: 'Messenger', messenger: 'Messenger', proposal_analyst: 'Proposal Analyst', project_planner: 'Project Planner', program_designer: 'Program Designer', jury_panel: 'AI jury' };
+  const NAMES = { scoper: 'Scoper', matchmaker: 'Matchmaker', guardian_messenger: 'Messenger', messenger: 'Messenger', proposal_analyst: 'Proposal Analyst', project_planner: 'Project Planner', program_designer: 'Program Designer', jury_panel: 'AI jury', jira_bridge: 'Jira bridge' };
   const nameOf = a => NAMES[a.agent] || a.agent;
   const bar = {
     el: null, hold: 0,
@@ -178,9 +178,12 @@
     if (kind === 'company') {
       const own = t.challenges.filter(c => c.owner_id === w.me && c.code !== 'CH001'), c = t.challenges.find(x => x.code === 'CH001');
       const newest = own[own.length - 1], room = 'challenge.html?ch=CH001';
+      if (onIndex() && document.body.dataset.view === 'jira' && !t.jira_links.some(l => l.issue_key === 'FAC-15')) return 'This is the company’s side of Jira. Open FAC-15 and add the label industrybridge.';
       if (newest && newest.status !== 'draft') {
         const s = newest.status, open = link(at('challenges'), 'Open your problem');
-        if (/ing$/.test(s) && s !== 'receiving' && s !== 'negotiating' && s !== 'selecting') return 'The agents are working on your own problem, live. It takes up to a minute.';
+        const jira = t.jira_links.find(l => l.challenge_id === newest.id);
+        if (/ing$/.test(s) && s !== 'receiving' && s !== 'negotiating' && s !== 'selecting') return jira ? `The agents are working on ${esc(jira.issue_key)}. Their answers come back as comments.` : 'The agents are working on your own problem, live. It takes up to a minute.';
+        if (jira && s === 'shortlisted') return `The shortlist is a comment on ${esc(jira.issue_key)} now. Its link opens the page where you tick whom to invite.`;
         if (s === 'briefed') return `${open} and press Find solvers.`;
         if (s === 'shortlisted') return `${open}. Real experts are only shown here: just the ones marked “demo” can be invited.`;
         if (s === 'invited') { const i = t.invitations.find(x => x.sent_at && (t.candidates.find(k => k.id === x.candidate_id) || {}).challenge_id === newest.id); return i ? `Invited. ${link(`challenge.html?inv=${i.candidate_id}&k=trial`, 'Answer as that solver', true)} and send a bid.` : 'Invited.'; }
@@ -190,7 +193,7 @@
       if (c.status === 'selecting') return `Now bargain or pick a bid in the ${link(room, 'Bid Room')}.`;
       if (c.status === 'negotiating') return `The solver answers your counter-offer in the ${link(room, 'Bid Room')}. Then accept a bid.`;
       if (c.status === 'engaged' && !(t.engagements || []).some(g => g.challenge_id === c.id && (g.milestones || []).length)) return 'Picked. The Project Planner is writing the milestones.';
-      if (c.status === 'engaged') return `Picked. The milestones are in ${link(at('challenges'), 'My challenges')}. Now post a problem of your own: the agents answer it live.`;
+      if (c.status === 'engaged') return `Picked. The milestones are in ${link(at('challenges'), 'My challenges')}. Next: the ${link(at('jira'), 'Jira bridge')}, or post a problem of your own and the agents answer it live.`;
       return `${link(at('challenges'), 'My challenges')} shows the sample problem.`;
     }
     if (kind === 'organiser') {

@@ -40,7 +40,7 @@ export function bidText(name: unknown, p: Record<string, any>): string {
     team && `Team: ${team}`,
     p.support_months != null && `Support: ${p.support_months} months`,
     p.ip_terms && `IP: ${plain(p.ip_terms, 200)}`,
-    p.payment_terms && `Payment: ${plain(p.payment_terms, 200)}`,
+    p.payment_terms && `Payment: ${plain(p.payment_terms, 200).replace(/_/g, " ")}`,
   ].filter(Boolean).join("\n");
 }
 

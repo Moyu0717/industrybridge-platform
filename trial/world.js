@@ -7,9 +7,11 @@
  *  - The database is the demo seed, kept in this browser (rest.js). Nothing is written to the server, no email is sent,
  *    and only the fictional demo solvers (DX…, DP…) can be invited or make a bid.
  *  - The step rules below are the ones in supabase/migrations (bridge_api, bridge_agents, jury_panel, program_designer).
+ *  - The company also gets the Jira bridge, with a stand-in for the Jira site (jira.js).
  */
 import { createRest, RestError, uuid } from './rest.js';
 import * as agents from './agents.js';
+import { createJira, sampleJira, JIRA_SCHEMA } from './jira.js';
 
 const now = () => new Date().toISOString();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -42,11 +44,15 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
 
   /* ---------------- tables: the sample plus this browser's changes ---------------- */
   const DB = 'ib-trial-db', REV = 'ib-trial-rev', version = recorded.at || '';
+  const schema = kind !== 'company' ? data.schema : { fks: [...data.schema.fks, ['jira_links', 'challenge_id', 'challenges', 'id'], ['jira_events', 'challenge_id', 'challenges', 'id']],
+    tables: { ...data.schema.tables, ...JIRA_SCHEMA, bridge_candidates: { cols: { ...data.schema.tables.candidates.cols, solver_id: 'uuid', solver_name: 'text', org: 'text', invite_selected: 'boolean', sent_at: 'timestamp with time zone', response: 'text', responded_at: 'timestamp with time zone', email_to: 'text' },
+      defaults: {}, uniques: [['id']], pk: ['id'], cascade: [] } } };
   let tables, rev = null, dirty = new Set(), saving = false;
   function fresh() {
     tables = {};
     const story = (recorded.story && recorded.story[kind]) || {};   // what the agents already did in the sample story
-    for (const t of Object.keys(data.schema.tables)) tables[t] = structuredClone(story[t] || [...(data.common[t] || []), ...(person.tables[t] || [])]);
+    for (const t of Object.keys(schema.tables)) tables[t] = structuredClone(story[t] || [...(data.common[t] || []), ...(person.tables[t] || [])]);
+    if (kind === 'company' && !story.jira_links) sampleJira(tables, me, now());
   }
   function sync() {
     const r = kv.get(REV);
@@ -54,7 +60,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     fresh();
     // the jury page opens on the newest program: here the one with entries to judge
     if (kind === 'organiser') for (const g of tables.programs) if (!tables.submissions.some(s => s.program_id === g.id)) g.created_at = '2026-11-01T00:00:00+00:00';
-    tables.app_settings = [{ key: 'site_url', value: site }];
+    tables.app_settings = [{ key: 'site_url', value: site }, { key: 'jira_site_url', value: site }];
     rev = r;
     const mine = JSON.parse(kv.get(DB) || '{}');
     if (mine.kind === kind && mine.version === version) Object.assign(tables, mine.tables);
@@ -73,11 +79,12 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     });
   }
   const store = {
-    get(t) { if (!saving) sync(); return tables[t]; },
+    get(t) { if (!saving) sync(); return t === 'bridge_candidates' ? tables.candidates.map(k => cand(k.id)) : tables[t]; },   // that one is a view
     touch(t) { dirty.add(t); save(); },
   };
 
   /* ---------------- the database's triggers ---------------- */
+  let jira = null;
   const STEP_JOB = { briefing: 'challenge.brief', scouting: 'challenge.scout', inviting: 'challenge.invite', comparing: 'challenge.compare' };
   const addJob = (job, payload) => { const [j] = rest.insert('jobs', { kind: job, payload, status: 'queued', run_after: now() }); wake(); return j.id; };
   function onWrite(table, op, row, before) {
@@ -88,6 +95,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       const card = store.get('profile_cards').find(c => c.id === row.id);
       if (card) { for (const k of Object.keys(card)) if (k in row) card[k] = structuredClone(row[k]); store.touch('profile_cards'); }
     }
+    if (jira) jira.onWrite(table, op, row, before);
     if (table === 'submissions' && op === 'INSERT' && !row.receipt_code) row.receipt_code = 'IB-' + uuid().slice(0, 6).toUpperCase();
   }
 
@@ -228,7 +236,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     },
   };
 
-  const rest = createRest({ schema: data.schema, store, rpc, hooks: { onWrite } });
+  const rest = createRest({ schema, store, rpc, hooks: { onWrite } });
 
   /* ---------------- the Bid Room (the `bridge` function) ---------------- */
   const bridge = {
@@ -381,7 +389,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       const r = await net.fetch(`${net.url}/functions/v1/ib-match`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', apikey: net.key },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }), signal: AbortSignal.timeout(20000) });
       const j = await r.json(), out = j.result && !j.result.isError && j.result.structuredContent ? j.result.structuredContent.result : null;
-      if (out && onLive) onLive('search', key, out);
+      if (onLive) onLive('search', key, out || []);   // no answer is replayed as no answer: the keywords decide
       return out;
     } catch (e) { return null; }
   }
@@ -419,8 +427,12 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     };
   }
 
+  /* ---------------- the company's Jira ---------------- */
+  jira = kind === 'company' ? createJira({ rest, store, one, set, cand, me, agents, addJob, say, now, sleep, pace, site, isDemo }) : null;
+  if (jira) Object.assign(rpc, jira.rpc);
+
   /* ---------------- the worker: runs the agents ---------------- */
-  const AGENTS = { ...agents.BRIDGE_AGENTS, 'jury.panel': agents.juryPanel, 'program.design': agents.programDesigner };
+  const AGENTS = { ...agents.BRIDGE_AGENTS, ...agents.JIRA_AGENTS, 'jury.panel': agents.juryPanel, 'program.design': agents.programDesigner };
   agents.bridgeEnv.linkSecret = () => 'trial';
   const db = {
     async select(t, q) { return rest.handle('GET', `${t}?${q}`, {}, null).body; },
@@ -507,6 +519,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
         if (!bridge[action]) stop('This part is not in the trial.');
         return { status: 200, body: await bridge[action](p) };
       }
+      if (jira && path.startsWith('/functions/v1/jira-bridge')) return await jira.page(body || {});
       return { status: 404, body: { ok: false, error: 'This part is not in the trial.', message: 'This part is not in the trial.' } };
     } catch (e) {
       if (!(e instanceof RestError)) console.error('trial', e);
@@ -515,5 +528,5 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   }
 
   sync();
-  return { answer, session, person, me, rest, bridge, store, activity, history, wake, cand, isDemo, addJob, tables: () => { sync(); return tables; }, idle: async () => { while (busy || saving || store.get('jobs').some(j => ['queued', 'running'].includes(j.status))) await sleep(20); } };
+  return { answer, session, person, me, rest, bridge, jira, store, activity, history, wake, cand, isDemo, addJob, tables: () => { sync(); return tables; }, idle: async () => { while (busy || saving || store.get('jobs').some(j => ['queued', 'running'].includes(j.status))) await sleep(20); } };
 }

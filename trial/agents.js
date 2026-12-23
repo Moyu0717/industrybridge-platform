@@ -13,8 +13,19 @@ function sign(secret, kind, id) {
   if (!secret) throw new Error("link secret missing");
   return hmac(secret, `${kind}:${id}`);
 }
+async function verify(secret, kind, id, sig) {
+  if (!secret || !id || !sig) return false;
+  const want = await sign(secret, kind, id);
+  if (want.length !== sig.length) return false;
+  let diff = 0;
+  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
+  return diff === 0;
+}
 async function solverUrl(secret, site2, candidateId) {
   return `${site2}challenge.html?inv=${encodeURIComponent(candidateId)}&k=${await sign(secret, "solver", candidateId)}`;
+}
+async function clientUrl(secret, site2, challengeId) {
+  return `${site2}challenge.html?ch=${encodeURIComponent(challengeId)}&ck=${await sign(secret, "client", challengeId)}`;
 }
 function linkSecret() {
   const env2 = globalThis.Deno?.env;
@@ -1456,11 +1467,228 @@ var MemoryStore = class {
     this.cache.set(hash, { v, exp: ttlMs === null ? null : this.now() + ttlMs });
   }
 };
+
+// supabase/functions/_shared/agents/jira_notify.ts
+var io = { fetch: ((...a) => fetch(...a)), linkSecret };
+var LABEL = { briefed: "ib-scoped", shortlisted: "ib-matched", selecting: "ib-comparing", engaged: "ib-selected" };
+var TRACK = { research: "university experts", partner: "solution companies", open: "a student hackathon" };
+var MAX = 3e3;
+var plain = (v, n = 400) => {
+  const s = String(v ?? "").replace(/https?:\/\/\S+/gi, "(link removed)").replace(/[{}\[\]|]/g, "").replace(/!(?=\S)/g, "").replace(/\s+/g, " ").trim();
+  return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
+};
+var rm = (v) => `RM ${Math.round(Number(v)).toLocaleString("en-US")}`;
+var day = (d) => new Date(String(d)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kuala_Lumpur" });
+async function post(url, token, body) {
+  const res = await io.fetch(url, {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(1e4),
+    headers: { "Content-Type": "application/json", ...token ? { "X-Automation-Webhook-Token": token } : {} },
+    body: JSON.stringify(body)
+  });
+  await res.body?.cancel();
+  return res;
+}
+function bidText(name, p) {
+  const team = [plain(p.team, 160), ...Array.isArray(p.students) ? [`${p.students.length} student${p.students.length === 1 ? "" : "s"}`] : []].filter(Boolean).join(", ");
+  return [
+    `Proposal: ${plain(name, 100)}`,
+    p.cost_rm != null && `Price: ${rm(p.cost_rm)}`,
+    p.weeks != null && `Timeline: ${p.weeks} weeks`,
+    p.approach && `Approach: ${plain(p.approach, 1200)}`,
+    team && `Team: ${team}`,
+    p.support_months != null && `Support: ${p.support_months} months`,
+    p.ip_terms && `IP: ${plain(p.ip_terms, 200)}`,
+    p.payment_terms && `Payment: ${plain(p.payment_terms, 200).replace(/_/g, " ")}`
+  ].filter(Boolean).join("\n");
+}
+async function compose(event, input, ctx, ch, link) {
+  const db = ctx.db, one = async (t, q) => (await db.select(t, q))[0];
+  const name = async (cand) => (await one("bridge_candidates", `id=eq.${cand}&select=solver_name`))?.solver_name ?? "A solver";
+  switch (event) {
+    case "briefed": {
+      const b = await one("challenge_briefs", `challenge_id=eq.${ch}&select=*`);
+      const c = await one("challenges", `id=eq.${ch}&select=market_low,market_high`);
+      if (!b) return null;
+      return { link, text: [
+        "IndustryBridge brief",
+        plain(b.brief_summary, 900),
+        "",
+        b.recommended_track && `Best route: ${TRACK[b.recommended_track] ?? b.recommended_track}`,
+        Array.isArray(b.skills) && b.skills.length && `Skills: ${b.skills.slice(0, 6).map((s) => plain(s, 40)).join(", ")}`,
+        b.success_kpi && `Success looks like: ${plain(b.success_kpi, 240)}`,
+        c?.market_low && c?.market_high && `Usual price: ${rm(c.market_low)} to ${rm(c.market_high)}`,
+        "",
+        "Next: finding experts and companies. The shortlist comes here in a few minutes."
+      ].filter((x) => x === "" || x).join("\n") };
+    }
+    case "shortlisted": {
+      const k = await db.select("bridge_candidates", `challenge_id=eq.${ch}&select=solver_type,solver_name,org,score,evidence,rank&order=rank.asc`);
+      const list2 = (type, title) => {
+        const rows = k.filter((x) => x.solver_type === type).slice(0, 3);
+        return rows.length ? ["", title, ...rows.map((x, i) => `${i + 1}. ${plain(x.solver_name, 100)}, ${plain(x.org, 120)}${x.score != null ? ` (fit ${x.score}/100)` : ""}. ${plain(x.evidence, 260)}`)] : [];
+      };
+      if (!k.length) return { link, text: `IndustryBridge expert shortlist
+Nobody on IndustryBridge fits this problem yet. Add detail to the work item and send it again, or look at the other routes here: ${link}` };
+      return { link, text: ["IndustryBridge expert shortlist", ...list2("expert", "University experts"), ...list2("partner", "Solution companies"), "", `Nobody has been contacted. Tick who to invite here: ${link}`].join("\n") };
+    }
+    case "invited": {
+      const k = await db.select("bridge_candidates", `challenge_id=eq.${ch}&invite_selected=is.true&select=solver_name,sent_at`);
+      const c = await one("challenges", `id=eq.${ch}&select=bid_deadline`);
+      const sent = k.filter((x) => x.sent_at), held = k.length - sent.length;
+      return { link, text: [
+        "IndustryBridge invitations",
+        sent.length ? `Sent to ${sent.map((x) => plain(x.solver_name, 80)).join(", ")}.` : "No invitation was sent.",
+        held > 0 && `${held} not sent: they opted out, were invited in the last week, or have no contact address.`,
+        sent.length && c?.bid_deadline && `Bids are due ${day(c.bid_deadline)}. Each bid is added here as a comment.`
+      ].filter(Boolean).join("\n") };
+    }
+    case "bid":
+    case "withdrawn": {
+      const p = await one("proposals", `id=eq.${input.proposal_id}&challenge_id=eq.${ch}&select=*`);
+      if (!p) return null;
+      if (event === "withdrawn") return { link, text: `IndustryBridge update
+${plain(await name(p.candidate_id), 100)} withdrew its bid.` };
+      return { link, text: bidText(await name(p.candidate_id), p) };
+    }
+    case "question": {
+      const q = await one("qna", `id=eq.${input.qna_id}&challenge_id=eq.${ch}&select=question`);
+      return q ? { link, text: `IndustryBridge question
+An invited solver asks: ${plain(q.question, 800)}
+Your answer goes to everyone who was invited: ${link}` } : null;
+    }
+    case "selecting": {
+      const c = await one("challenges", `id=eq.${ch}&select=compare_summary`);
+      return { link, text: ["IndustryBridge comparison", plain(c?.compare_summary, 1500), "", `The choice is yours. Counter or select here: ${link}`].join("\n") };
+    }
+    case "engaged":
+    case "planned": {
+      const e = event === "planned" ? await one("engagements", `id=eq.${input.engagement_id}&challenge_id=eq.${ch}&select=*`) : await one("engagements", `challenge_id=eq.${ch}&select=*&order=created_at.desc&limit=1`);
+      if (event === "engaged") return { link, text: `IndustryBridge decision
+${e ? `${plain(e.solver_name, 100)} was selected.` : "A solver was selected."} The project plan comes next.` };
+      if (!e) return null;
+      const ms = (Array.isArray(e.milestones) ? e.milestones : []).slice(0, 12).map((m) => ({ title: plain(m.title ?? m.name, 120), week: m.week ?? null, due: m.due ?? null }));
+      return { link, milestones: ms, text: ["IndustryBridge project plan", `With ${plain(e.solver_name, 100)}`, ...ms.map((m, i) => `${i + 1}. ${m.week != null ? `Week ${m.week}: ` : ""}${m.title}`)].join("\n") };
+    }
+  }
+  return null;
+}
+var jiraNotify = {
+  name: "jira_bridge",
+  async run(input, ctx) {
+    const event = String(input.event ?? ""), ch = input.challenge_id ? String(input.challenge_id) : null, ref = input.ref ? String(input.ref) : null;
+    const target = await ctx.db.rpc("jira_target", { p_ch: ch, p_connection: input.connection_id ?? null });
+    if (!target) return { skipped: "not connected" };
+    if (event === "briefed" && !input.keep_status) await ctx.db.update("challenges", `id=eq.${ch}&status=eq.briefed`, { status: "scouting" });
+    if (!target.hook_url) return { skipped: "no webhook saved" };
+    if (ref && (await ctx.db.select("jira_events", `ref=eq.${encodeURIComponent(ref)}&sent_at=not.is.null&select=ref`)).length) return { skipped: "already sent" };
+    let up;
+    if (event === "test") up = { text: "IndustryBridge test\nThe connection works. Updates about this work item will appear here." };
+    else {
+      if (!ch) return { skipped: "no challenge" };
+      const [s] = await ctx.db.select("app_settings", "key=eq.jira_site_url&select=value");
+      const site2 = String(s?.value ?? "https://moyu0717.github.io/industrybridge-platform/").replace(/\/?$/, "/");
+      up = await compose(event, input, ctx, ch, await clientUrl(io.linkSecret(), site2, ch));
+    }
+    if (!up) return { skipped: "nothing to say" };
+    const key = String(event === "test" ? input.issue_key : target.issue_key);
+    const text = up.text.slice(0, MAX);
+    const res = await post(target.hook_url, target.hook_token, { issues: [key], event, text, label: LABEL[event] ?? "", link: up.link ?? "", milestones: up.milestones ?? [] });
+    const error = res.ok ? null : `Jira answered ${res.status}`;
+    if (ref) await ctx.db.insert("jira_events", { ref, challenge_id: ch, event, text, sent_at: res.ok ? (/* @__PURE__ */ new Date()).toISOString() : null, error }, { upsertOn: "ref" });
+    if (error && (res.status === 429 || res.status >= 500)) throw new Error(error);
+    return error ? { failed: error } : { sent: event, issue: key };
+  }
+};
+var jiraCreate = {
+  name: "jira_bridge",
+  async run(input, ctx) {
+    const ch = String(input.challenge_id);
+    const target = await ctx.db.rpc("jira_target", { p_ch: ch, p_connection: input.connection_id });
+    if (!target?.create_url) return { skipped: "not connected" };
+    if (target.issue_key) return { skipped: "already linked" };
+    const [c] = await ctx.db.select("challenges", `id=eq.${ch}&select=title,problem_text`);
+    if (!c) return { skipped: "challenge not found" };
+    const own = (v, n) => String(v ?? "").replace(/\{\{|\}\}/g, "").trim().slice(0, n);
+    const res = await post(target.create_url, target.create_token, { event: "create", challenge: ch, title: own(c.title, 200).replace(/\s+/g, " "), description: own(c.problem_text, 6e3) });
+    if (res.ok) return { sent: "create" };
+    if (res.status === 429 || res.status >= 500) throw new Error(`Jira answered ${res.status}`);
+    await ctx.db.update("jira_events", `challenge_id=eq.${ch}&event=eq.create&sent_at=is.null`, { error: `Jira answered ${res.status}` });
+    return { failed: `Jira answered ${res.status}` };
+  }
+};
+var JIRA_AGENTS = { "jira.notify": jiraNotify, "jira.create": jiraCreate };
+
+// supabase/functions/_shared/jira_bridge.ts
+var ALLOWED_ORIGINS = [
+  /^https:\/\/neohxy\.github\.io$/,
+  /^https:\/\/moyu0717\.github\.io$/,
+  /^https:\/\/[a-z0-9-]+\.netlify\.app$/,
+  /^http:\/\/localhost(:\d+)?$/,
+  /^http:\/\/127\.0\.0\.1(:\d+)?$/
+];
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+var MAX_BODY = 6e4;
+var sha2562 = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+async function handleJiraBridge(req, deps) {
+  const o = req.headers.get("origin") ?? "";
+  const h = {
+    ...ALLOWED_ORIGINS.some((r) => r.test(o)) ? { "access-control-allow-origin": o, vary: "origin" } : {},
+    "access-control-allow-methods": "POST, OPTIONS",
+    "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
+    "content-type": "application/json"
+  };
+  const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: h });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+  if (req.method !== "POST") return reply(405, { ok: false, message: "Send a POST request." });
+  const raw = await req.text();
+  if (raw.length > MAX_BODY) return reply(413, { ok: false, message: "That is too long. Send up to 60,000 characters." });
+  let p = null;
+  try {
+    p = JSON.parse(raw);
+  } catch {
+  }
+  if (!p || typeof p !== "object" || Array.isArray(p)) p = null;
+  const token = req.headers.get("x-ib-jira-token");
+  try {
+    if (token !== null) {
+      if (!/^ibj_[0-9a-f]{64}$/.test(token.trim())) return reply(401, { ok: false, message: "This Jira connection is not valid. Make a new one on IndustryBridge." });
+      if (!p) return reply(200, { ok: false, message: "IndustryBridge could not read the web request. Copy its body again from the IndustryBridge setup page." });
+      const p_token_hash = await sha2562(token.trim());
+      if (p.challenge !== void 0 && !UUID.test(String(p.challenge))) return reply(200, { ok: false, message: "IndustryBridge: this rule did not send a challenge id." });
+      const { data, error } = p.challenge === void 0 ? await deps.rpc("jira_intake", { p_token_hash, p_item: p }) : await deps.rpc("jira_link", { p_token_hash, p_ch: String(p.challenge), p_item: p });
+      if (error?.code === "P0002") return reply(401, { ok: false, message: error.message });
+      if (error?.code === "P0001") return reply(200, { ok: false, message: `IndustryBridge: ${error.message}` });
+      if (error) throw new Error(error.message);
+      const link = await clientUrl(deps.secret, await deps.siteUrl(), data.challenge_id);
+      const message = data.linked ? `This work item came from IndustryBridge. Updates will appear here. Open it there: ${link}` : data.created ? `Sent to IndustryBridge. The brief comes here in a few minutes. Follow it: ${link}` : data.updated ? `IndustryBridge has the new text and is writing the brief again. Follow it: ${link}` : `IndustryBridge already has this work item (${String(data.status).replace(/_/g, " ")}). Follow it: ${link}`;
+      return reply(200, { ok: true, message, status: data.status, created: data.created, client_link: link });
+    }
+    const ch = String(p?.ch ?? "");
+    if (!UUID.test(ch) || !await verify(deps.secret, "client", ch, String(p?.ck ?? ""))) return reply(403, { ok: false, error: "This client link is not valid." });
+    const call = p.action === "shortlist" ? await deps.rpc("jira_shortlist", { p_ch: ch }) : p.action === "invite" ? await deps.rpc("jira_invite", {
+      p_ch: ch,
+      p_track: String(p.track ?? ""),
+      p_candidates: (Array.isArray(p.candidates) ? p.candidates : []).map(String).filter((x) => UUID.test(x))
+    }) : null;
+    if (!call) return reply(400, { ok: false, error: "Unknown action." });
+    if (call.error?.code === "P0001" || call.error?.code === "P0002") return reply(call.error.code === "P0002" ? 404 : 400, { ok: false, error: call.error.message });
+    if (call.error) throw new Error(call.error.message);
+    return reply(200, call.data);
+  } catch (e) {
+    console.error("jira-bridge", e.message);
+    return reply(500, { ok: false, message: "Something went wrong at IndustryBridge. Please try again.", error: "Something went wrong. Please try again." });
+  }
+}
 export {
   BRIDGE_AGENTS,
+  JIRA_AGENTS,
   MemoryStore,
   env as bridgeEnv,
   createLlm,
+  handleJiraBridge,
+  io as jiraIo,
   juryPanel,
   programDesigner
 };

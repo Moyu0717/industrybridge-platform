@@ -61,6 +61,19 @@
     return norm(j);
   }
 
+  /* A challenge that came from Jira, opened from the signed link in a comment: "shortlist" reads the brief and the names,
+     "invite" { track, candidates } sends the invitations. Gives null when the challenge did not come from Jira. */
+  async function jira(action, params) {
+    if (!API) return null;
+    let r;
+    try { r = await fetch(API.replace(/bridge$/, 'jira-bridge'), { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.key }, body: JSON.stringify({ ...params, action, ch: await challengeId(params.ch) }) }); }
+    catch (e) { throw new Error('Could not reach IndustryBridge. Check your connection and try again.'); }
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (r.status === 404 && action === 'shortlist') return null;
+    if (!j.ok) throw new Error(j.error || j.message || 'Something went wrong.');
+    return j;
+  }
+
   /* The API sends database values (expert, by_milestone, not_selected …); the pages were written for the
      words people read (Expert, By milestone, Not selected …). Translate once here. */
   const WORDS = {
@@ -309,5 +322,5 @@
   }
 
   // keep IB.api (api.js) when it loaded first
-  window.IB = Object.assign(window.IB || {}, { API, live: !!API, call, param: k => qs.get(k), $, esc, num, rm, split, reduced, Demo, demoBar, ls, me });
+  window.IB = Object.assign(window.IB || {}, { API, live: !!API, call, param: k => qs.get(k), $, esc, num, rm, split, reduced, Demo, demoBar, ls, me, jira });
 })();
