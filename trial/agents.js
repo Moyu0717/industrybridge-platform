@@ -1524,7 +1524,10 @@ async function compose(event, input, ctx, ch, link) {
       ].filter((x) => x === "" || x).join("\n") };
     }
     case "shortlisted": {
-      const k = await db.select("bridge_candidates", `challenge_id=eq.${ch}&select=solver_type,solver_name,org,score,evidence,rank&order=rank.asc`);
+      const k = await db.select("bridge_candidates", `challenge_id=eq.${ch}&select=solver_type,solver_name,org,score,evidence,rank,invite_selected,sent_at&order=rank.asc`);
+      const held = k.filter((x) => x.invite_selected && !x.sent_at);
+      if (held.length && !k.some((x) => x.sent_at)) return { link, text: `IndustryBridge invitations
+No invitation went out. ${held.map((x) => plain(x.solver_name, 80)).join(", ")}: opted out, invited in the last week, or no contact address. Tick other names here: ${link}` };
       const list2 = (type, title) => {
         const rows = k.filter((x) => x.solver_type === type).slice(0, 3);
         return rows.length ? ["", title, ...rows.map((x, i) => `${i + 1}. ${plain(x.solver_name, 100)}, ${plain(x.org, 120)}${x.score != null ? ` (fit ${x.score}/100)` : ""}. ${plain(x.evidence, 260)}`)] : [];
