@@ -49,7 +49,8 @@ const CSS = `
   border-radius:10px;padding:8px 10px;min-width:0;cursor:pointer;transition:border-color .2s,box-shadow .2s,background .2s}
 .am-node:hover{border-color:var(--dim,#a6a69f)}
 .am-node:focus-visible{outline:2px solid var(--fg,#121210);outline-offset:2px}
-.am-node b{display:block;font-weight:600;font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+.am-node b{display:block;font-weight:600;font-size:13px;line-height:1.25;overflow-wrap:break-word}
+@container (max-width:460px){.am-row .am-node{padding:8px}.am-row .am-node b{font-size:12px;letter-spacing:-.01em}}
 .am-node span{display:block;font-size:11.5px;line-height:1.35;color:var(--muted,#7f7f78);margin-top:1px}
 .am-node i{position:absolute;right:8px;top:8px;width:8px;height:8px;border-radius:50%;background:transparent;transition:background .2s}
 .am-node.on{border-color:var(--am-on);box-shadow:0 0 0 3px var(--am-on-soft)}
@@ -127,7 +128,9 @@ export function mountAgentMap(el, { network, links = {}, labels = {}, siteLabel 
   el.innerHTML = `<div class="am-net"><svg aria-hidden="true"></svg><div data-am="site"></div><div class="am-out" data-am="out"></div></div><div data-am="info"></div>`;
   const net = el.firstElementChild, svg = net.querySelector("svg"), site = net.querySelector('[data-am="site"]'), out = net.querySelector('[data-am="out"]'), info = el.querySelector('[data-am="info"]');
 
-  const node = (id, key, name, about) => `<button type="button" class="am-node" data-id="${esc(id)}"><b>${esc(nameOf(key, name))}</b>${aboutOf(key, about) ? `<span>${esc(aboutOf(key, about))}</span>` : ""}<i></i></button>`;
+  // long one-word names may break only where it reads well (a narrow map broke "Matchmake|r")
+  const wrapName = (t) => t.replace(/\bMatchmaker\b/g, "Match<wbr>maker");
+  const node = (id, key, name, about) => `<button type="button" class="am-node" data-id="${esc(id)}"><b>${wrapName(esc(nameOf(key, name)))}</b>${aboutOf(key, about) ? `<span>${esc(aboutOf(key, about))}</span>` : ""}<i></i></button>`;
   const depths = [...new Set(g.agents.map((a) => a.depth))].sort();
   site.className = "am-site home";
   site.innerHTML = `<p class="am-cap"><b>${esc(siteLabel)}</b> agents run in this browser</p><div class="am-rows">${depths.map((d) => {
