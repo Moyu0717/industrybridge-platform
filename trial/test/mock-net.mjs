@@ -10,8 +10,9 @@ function make(s, name, prompt) {
     case 'array': {
       if (name === 'keywords') return ['PCB', 'solder joint', 'AOI', 'defect detection', 'machine vision', 'inspection', 'edge AI'];
       const ids = name === 'solvers' ? prompt.match(/^S\d+(?= \[)/gm) : name === 'bids' ? prompt.match(/^B\d+(?= by )/gm) : name === 'emails' ? prompt.match(/^M\d+(?=: )/gm) : null;
+      const hard = name === 'solvers' && /safety notices/i.test(prompt);   // the sample problem that nobody fits
       const demo = id => name === 'solvers' && /\(demo/.test(prompt.split('\n').find(l => l.startsWith(id + ' ')) || '');
-      if (ids) return ids.map(id => ({ ...make(s.items, '', prompt), id, ...(demo(id) ? { fit_topic: 95, fit_industry: 95, fit_recent: 95, fit_impact: 95, fit_capacity: 95 } : {}) }));
+      if (ids) return ids.map(id => ({ ...make(s.items, '', prompt), id, ...(demo(id) ? { fit_topic: 95, fit_industry: 95, fit_recent: 95, fit_impact: 95, fit_capacity: 95 } : {}), ...(hard ? { fit_topic: 20, fit_industry: 30, fit_recent: 20, fit_impact: 20, fit_capacity: 30 } : {}) }));
       return Array.from({ length: Math.max(3, s.minItems || 0) }, () => make(s.items || { type: 'string' }, name, prompt));
     }
     case 'integer': case 'number':
@@ -22,7 +23,7 @@ function make(s, name, prompt) {
       if (/team_size/.test(name)) return name.startsWith('min') ? 3 : 5;
       return 60 + (n++ % 35);
     case 'boolean': return n++ % 2 === 0;
-    default: return name === 'format' ? 'hybrid' : text();
+    default: return name === 'format' ? 'hybrid' : name === 'brief_summary' && /safety notices/.test(prompt) ? 'New line workers cannot read the safety notices.' : text();
   }
 }
 

@@ -24,7 +24,7 @@
   const HERE = new URL('.', location.href).href;
   /** Text of a comment: plain, with its own links clickable. The sample story was recorded for the public address of the site. */
   const linked = t => esc(t).replace(/https?:\/\/[^\s<]+/g, u => { const h = trial() ? u.replace('https://moyu0717.github.io/industrybridge-platform/', HERE) : u; return `<a href="${h}" target="_blank" rel="noopener">${/challenge\.html/.test(u) ? 'Open on IndustryBridge' : u}</a>`; });
-  const EVENT = { briefed: 'Brief', shortlisted: 'Shortlist', invited: 'Invitations', bid: 'Bid', withdrawn: 'Bid withdrawn', question: 'Question', selecting: 'Comparison', engaged: 'Decision', planned: 'Project plan', create: 'New work item', test: 'Test' };
+  const EVENT = { briefed: 'Brief', shortlisted: 'Shortlist', invited: 'Invitations', bid: 'Bid', withdrawn: 'Bid withdrawn', question: 'Question', selecting: 'Comparison', engaged: 'Decision', planned: 'Project plan', hackathon: 'Student hackathon', judged: 'AI jury', final: 'Your decision', create: 'New work item', test: 'Test' };
 
   // ---------- the view and its place in the menu ----------
   const css = document.createElement('style');
@@ -136,6 +136,7 @@
       <li><b>A work item gets the label industrybridge</b><span>Its key, title, description, link and due date come here. Nothing else does: no attachments, no comments, no names.</span></li>
       <li><b>The agents write the brief and the shortlist</b><span>Both come back as comments. Nobody is contacted yet.</span></li>
       <li><b>You tick whom to invite</b><span>From the link in the comment, without another login.</span></li>
+      <li><b>Nobody fits? Students get it</b><span>You open the problem as a hackathon. Teams hand in, five AI judges read, and the verdicts are comments too.</span></li>
       <li><b>Bids, the comparison and the plan arrive in Jira</b><span>You choose the solver. The agents never choose for you.</span></li></ol></section>`;
   function conHtml() {
     const c = S.con;
@@ -195,7 +196,7 @@
   /* ---- trial only: a card that stands in for the Jira site ---- */
   function standInHtml(list) {
     list = list.slice().sort((x, y) => Number(y.key.split('-')[1]) - Number(x.key.split('-')[1]));   // the newest first, as on a board
-    const cur = list.find(i => i.key === S.item) || list[0]; S.item = cur.key;
+    const cur = list.find(i => i.key === S.item) || [...list].reverse().find(i => !i.labels.includes('industrybridge')) || list[0]; S.item = cur.key;
     const marked = cur.labels.includes('industrybridge') || cur.comments.length;
     return `<section class="card panel og-sec" id="jb-standin"><h3>Sample Jira ${pill('stand-in', 'warn')}</h3>
       <p class="og-note">No Jira site is connected in the trial. This card plays the company's Jira and its three rules; the code between the two sides is the one that runs on our server.</p>

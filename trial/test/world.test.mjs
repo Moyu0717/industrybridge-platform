@@ -7,6 +7,7 @@ import { createWorld } from '../world.js';
 import { parseSelect } from '../rest.js';
 import { recordAll, memory, PROGRAM_LINE } from '../tools/record.mjs';
 import { mockNet } from './mock-net.mjs';
+import { HARD, SAMPLE_ENTRY } from '../hackathon.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const data = JSON.parse(fs.readFileSync(path.join(dir, 'data.json'), 'utf8'));
@@ -72,6 +73,14 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   await w.answer('POST', '/rest/v1/rpc/challenge_brief', {}, { p_ch: c.id }); await w.idle();
   check('models busy: the step goes back and says so', w.store.get('challenges').find(x => x.id === c.id).status === 'draft' && w.activity.some(a => a.how === 'busy'));
 }
+{   // a search that breaks off must not start itself again: it would use up the free models
+  const asked = [], w = createWorld({ data, recorded: { ...story, llm: {} }, kind: 'company', kv: memory(), pace: 0,
+    net: mockNet({ fail: (url, body) => /the Matchmaker/.test(JSON.stringify(body)) && !!asked.push(1) }) });
+  await w.jira.addLabel(HARD.key);
+  await Promise.race([w.idle(), new Promise(r => setTimeout(r, 5000))]);
+  const c = w.store.get('challenges').find(x => x.title === HARD.title), n = asked.length, text = w.jira.items().find(i => i.key === HARD.key).comments.map(x => x.text).join('\n');
+  check('models busy during the search: it stops, and the work item says so', c.status === 'briefed' && n > 0 && n <= 4 && /models are busy, so there is no shortlist yet/.test(text), `${c.status}, asked ${n} times`);
+}
 {
   const { w } = world('student'), me = w.me;
   const progs = (await get(w, 'programs?select=*&status=eq.open')).body, p = c => progs.find(x => x.code === c);
@@ -120,11 +129,50 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   const [mine] = (await w.answer('POST', '/rest/v1/challenges', { prefer: 'return=representation' }, { owner_id: w.me, title: 'Count returned lunch trays', problem_text: 'Staff count returned trays by hand and miss about one in ten, so we order too much food.', status: 'draft' })).body;
   await call('jira_send', { p_id: (await con()).id, p_ch: mine.id }); await w.idle();
   const it = (await con()).items.find(i => i.challenge_id === mine.id);
-  check('jira: a challenge from the website becomes a work item', !!it && it.issue_key === 'FAC-16' && it.from === 'website' && /came from IndustryBridge/.test(text('FAC-16')), JSON.stringify(it));
+  check('jira: a challenge from the website becomes a work item', !!it && it.issue_key === 'FAC-17' && it.from === 'website' && /came from IndustryBridge/.test(text('FAC-17')), JSON.stringify(it));
   check('jira: it is sent once', (await call('jira_send', { p_id: (await con()).id, p_ch: mine.id })).status >= 400);
   await call('challenge_brief', { p_ch: mine.id }); await w.idle();
-  check('jira: and then follows the same path', w.store.get('challenges').find(x => x.id === mine.id).status === 'shortlisted' && /IndustryBridge brief/.test(text('FAC-16')));
+  check('jira: and then follows the same path', w.store.get('challenges').find(x => x.id === mine.id).status === 'shortlisted' && /IndustryBridge brief/.test(text('FAC-17')));
   check('jira: nothing is sent to an Atlassian address', !seen.some(u => /atlassian/.test(u)));
+}
+{   // the Open route: nobody fits, students get it, both sides of the trial see the same hackathon
+  const seen = [], kv = memory(), { w } = world('company', { kv, seen }), side = kind => createWorld({ data, recorded: story, kind, kv, net: mockNet({ seen }), pace: 0 });
+  const rpc = (x, fn, args = {}) => x.answer('POST', '/rest/v1/rpc/' + fn, {}, args), text = () => w.jira.items().find(i => i.key === HARD.key).comments.map(c => c.text).join('\n===\n');
+  await w.jira.addLabel(HARD.key); await w.idle();
+  const c = () => w.store.get('challenges').find(x => x.title === HARD.title), id = c().id;
+  check('open: the comment says once that nobody fits and offers the hackathon', text().match(/Nobody on IndustryBridge fits this problem yet\. Open it to students/g)?.length === 1 && c().status === 'shortlisted', text().slice(-600));
+  const shown = (await rpc(w, 'open_text', { p_ch: id })).body;
+  check('open: students would read the brief, not the company', shown.length >= 40 && shown.length <= 500 && !/Kenanga/i.test(shown), shown);
+  check('open: a text of two words is refused', /40 to 500/.test((await rpc(w, 'open_to_students', { p_ch: id, p_text: 'Fix it' })).body.message));
+  const plan = (await rpc(w, 'open_to_students', { p_ch: id, p_text: shown })).body; await w.idle();
+  const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), go = over => rpc(w, 'open_hackathon', { p_plan: plan, p_register: day(21), p_submit: day(50), p_prize: 5000, ...over });
+  check('open: dates in the wrong order and words in brackets are refused', /after sign-ups/.test((await go({ p_submit: day(3) })).body.message) && /square brackets/.test((await go({ p_description: 'Win [prize]' })).body.message));
+  const st = side('student');
+  check('open: before publishing, students see nothing', !st.store.get('programs').some(g => g.challenge_id));
+  const prog = (await go()).body; await w.idle();
+  const g = w.store.get('programs').find(x => x.id === prog);
+  check('open: one press publishes it without the company name', g.status === 'open' && g.host_org === 'A company in Malaysia' && c().program_id === prog && c().selected_track === 'open' && /IndustryBridge student hackathon/.test(text()), JSON.stringify(g));
+  const subs = () => w.store.get('submissions').filter(x => x.program_id === prog);
+  check('open: two demo teams enter', subs().length === 2 && w.activity.filter(a => a.how === 'rule').length === 2);
+  const there = st.store.get('programs').find(x => x.id === prog);
+  check('open: the student side has the same hackathon, and not the problem or the entries of others', !!there && st.store.get('modules').some(m => m.program_id === prog) && st.store.get('challenges').length === 0 && st.store.get('submissions').length === 0 && !JSON.stringify(st.tables()).includes('38,000'));
+  const team = (await rpc(st, 'register_solo', { p_program: prog })).body;
+  const mine = (await st.answer('POST', '/rest/v1/submissions', { prefer: 'return=representation' }, { team_id: team, program_id: prog, submitted_by: st.me, title: SAMPLE_ENTRY.title, description: SAMPLE_ENTRY.description, app_url: null, video_url: null, round: 'Round 1' })).body[0];
+  await st.idle();
+  check('open: the entry of the student is on the company side', subs().length === 3 && subs().some(x => x.title === SAMPLE_ENTRY.title && x.status === 'submitted'), subs().map(x => x.title).join());
+  for (const x of subs()) { await rpc(w, 'request_jury', { p_submission: x.id }); await w.idle(); }
+  check('open: the whole sample is replayed, no model call', seen.length === 0, seen.join());
+  check('open: each verdict is a comment in Jira, with the order so far', (text().match(/IndustryBridge jury result/g) || []).length === 3 && /So far:\n1\. .+\n2\. .+\n3\. /.test(text()), text().slice(-900));
+  await w.answer('POST', '/rest/v1/scores', {}, { submission_id: mine.id, judge_id: w.me, source: 'human', innovation: 9, creativity: 8, functionality: 8, recommendation: 'advance', comments: 'Come and see the room.' });
+  await w.answer('PATCH', '/rest/v1/submissions?id=eq.' + mine.id, {}, { status: 'advanced' }); await w.idle();
+  check("open: the company's own decision goes to Jira too", /IndustryBridge final decision\nBuddy Card by .* goes ahead \(25\/30\)\.\nCome and see the room\./.test(text()) && w.jira.items().find(i => i.key === HARD.key).labels.includes('ib-selected'), text().slice(-300));
+  const back = side('student');
+  check('open: and the student sees the scores and the new status, of the own entry only', back.store.get('submissions')[0].status === 'advanced' && back.store.get('scores').length === 2 && back.store.get('submissions').length === 1, JSON.stringify(back.store.get('scores')).slice(0, 300));
+  const again = side('company');
+  check('open: coming back to the company, everything is still there', again.store.get('submissions').find(x => x.id === mine.id).status === 'advanced' && again.store.get('ai_jury_reviews').length === 3);
+  check('open: the organiser finds it on Discover, without the entries', side('organiser').store.get('programs').some(x => x.id === prog) && !side('organiser').store.get('submissions').some(x => x.program_id === prog));
+  const page = await w.jira.page({ action: 'shortlist', ...Object.fromEntries(new URL(text().match(/https?:\S+challenge\.html\S+/)[0]).searchParams) });
+  check('open: the page behind the comment lists the entries', page.body.hackathon.entries.length === 3 && page.body.hackathon.entries.every(e => e.ai != null) && page.body.hackathon.teams === 3);
 }
 console.log(`\n${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);
