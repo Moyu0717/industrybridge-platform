@@ -1,11 +1,168 @@
-# IndustryBridge prototype
+# IndustryBridge
 
-Clickable single-page prototype of IndustryBridge, an AI-powered challenge-management LMS for students and organizers.
+**A factory adds one label to a work item in Jira. A team of AI agents writes the brief, finds university experts and
+solution companies who can solve it, invites the ones a person picked, compares their bids, and brings every step back
+as a comment on the same work item.**
 
-The app is `index.html` with the scripts and pages next to it. It is a static site: serve the folder with any web server (for example `npx serve .`) and open `index.html`.
+![Front page of IndustryBridge](docs/pictures/front.webp)
 
-## AI (Program plan and poster)
+- Try it, no account needed: **https://moyu0717.github.io/industrybridge-platform/** and press **Try it without an account**
+- Straight to the Jira bridge: [index.html?trial=company#jira](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company#jira)
 
-Pages never call Gemini or the old Cloudflare relay. AI work (program plans, poster style and artwork, Bridge Match agents) runs on the server through the LLM router and the agents (PLAN.md, M22). Until those are live, the organiser studio uses its built-in templates and Bridge Match uses its prepared answers.
+## The problem
 
-Never put an API key in a page or in this repo.
+Small and mid-size factories in Malaysia have problems that a nearby university lab or a small automation company could
+solve. They rarely meet. The factory writes the problem in its own issue tracker and it stays there. Researchers look
+for real cases, and students look for something worth building, but neither can see that tracker.
+
+IndustryBridge is the bridge between them:
+
+- **Companies** describe a problem once, where they already work, and get a shortlist with reasons.
+- **Experts and solution companies** get one clear invitation and can bid without creating an account.
+- **Students** find hackathons built on real problems, form teams and get feedback.
+- **Organisers** turn one sentence into a full hackathon, and get a first reading of every entry.
+
+## Try it in two minutes
+
+The trial needs no sign-up. It uses made-up people and sample data, stays in your browser, and sends no email.
+
+| Side | Do this | You will see |
+| --- | --- | --- |
+| [Company, Jira bridge](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company#jira) | Open `FAC-15`, press **Add the label industrybridge**. Then follow the link in the shortlist comment and invite Dr. Lim. | Brief, shortlist and invitation arrive as comments on the work item |
+| [Company, bids](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company) | Open `CH001` under **My challenges**, press **Compare the bids**, then accept one or send a counter-offer. | Three sealed bids scored against the brief, then a plan with milestones |
+| Company, your own problem | **My challenges**, **Post a new problem**, write anything. | A live brief from the public AI router, usually within seconds |
+| [Organiser](https://moyu0717.github.io/industrybridge-platform/index.html?trial=organiser) | Open **Program plan**, then **Jury panel** and ask the AI jury about an entry. | A hackathon from one line; five judges who debate, with the dissent kept |
+| [Student](https://moyu0717.github.io/industrybridge-platform/index.html?trial=student) | Open an event, register a team, walk into the **Meetup Hall**. | The student side |
+
+**What happened** in the bottom bar lists every agent step, and says which answers were recorded and which are live.
+
+![A work item in the sample Jira with the agents' comments](docs/pictures/jira.webp)
+
+## How it works
+
+![Architecture](docs/pictures/architecture.webp)
+
+1. A label on a work item starts an ordinary Jira Automation rule. It sends the key, title, description, link and due
+   date. No attachments, comments or names cross, and there is no app to install.
+2. `jira-bridge` opens an invite-only challenge. Every change of stage queues a job for the next agent.
+3. Agents ask the AI router for JSON with a fixed shape.
+4. Code checks the answer. What breaks a rule is dropped or held back.
+5. The result goes back to Jira as a comment with a signed link.
+6. A person decides: whom to invite, whether to counter-offer, who wins.
+
+### The agents
+
+| Agent | Job |
+| --- | --- |
+| Scoper, Router | Turn a rough description into a brief with a measurable goal, list what is missing, suggest research, solution company or open hackathon |
+| Matchmaker | Searches experts by meaning, companies by keywords, scores each on five parts and says why, from their own record |
+| Guardian, Messenger | The Guardian is plain code: opt-outs, one invitation a week, contact address. The Messenger writes the email |
+| Proposal Analyst | Scores bids against the brief without knowing who sent them |
+| Project Planner | Milestones for the bid that was accepted |
+| Program Designer | One line to a hackathon: plan, milestones, rubric, poster text and outreach in English and Malay |
+| Jury | Five judges score alone, debate one round, and a chair writes the consensus and keeps the dissent |
+| Team Builder, Negotiators, Poster Designer, Red-team Auditor | Balanced student teams, price talks within limits, posters, attacks on our own agents |
+
+### The models
+
+Agents name a kind of job, never a provider. The router tries the next model when one is busy, slow or returns broken
+JSON. Company problems and bids go only to providers that do not train on them: Groq (gpt-oss, Qwen), Cloudflare Workers
+AI, and ILMU, a Malaysian model. Gemini and OpenRouter see public text only.
+
+### Rules the AI cannot talk its way around
+
+- The model scores people taken from the database. It cannot add a name.
+- Nobody is contacted until a person ticks them. Opted-out people and anyone invited in the last seven days are held back.
+- Price floors and budget ceilings are applied by code and are never in a prompt.
+- Row-level security: a solver sees only its own bid; a visitor sees only the public library.
+- The chat agents only propose changes; the visitor confirms each one, and the server checks the role again.
+- Agents from other websites are switched off in this version.
+
+## What is real, recorded or a sample
+
+We would rather say this here than have you wonder.
+
+| Part | Status |
+| --- | --- |
+| Agents in the trial | The server's own code (`supabase/functions/_shared/agents`), bundled for the browser. Not a mock-up of it |
+| Answers in the sample story | Real answers of the models named above, recorded once and replayed for exactly the same question |
+| Anything you write yourself | Answered live by the public router, 150 model calls per visitor a day |
+| The Jira site in the trial | A stand-in on the page, marked as such. The code between the two sides is the server's |
+| The Jira bridge on the server | Deployed and covered by tests |
+| People in the trial | Bidders are fictional and marked "demo". The library also lists real researchers and companies from public sources; the trial never invites them or writes in their name |
+
+## Built for ForgeHacks, and what existed before
+
+The building period of ForgeHacks started on 21 December 2026, 1:00 AM Malaysia time. The last commit before that is
+[`4e1c8bc`](https://github.com/Moyu0717/industrybridge-platform/commit/4e1c8bc306308ff564b0176778a75c1f4a8a88ef).
+
+**Built during the hackathon**
+
+- The **Jira bridge**: the web endpoint, two database migrations, the comments and signed pages, and the page that sets it up
+- **IndustryBridge for Jira**, a Forge app with an issue panel, a project page and Rovo agents ([`jira-app/`](jira-app/)). We also entered this app in Codegeist 2026
+- The **trial without an account**: the server's agents running in the browser, the recorder and the replay
+- The agents page with a live map of who is working, and permission questions in plain words
+- Search by meaning for confidential problems, quotas for Jira sites, and repairs to the student, mentor and organiser pages and the phone layout
+
+**Existed before**
+
+- The website for students, organisers and mentors, the Meetup Hall, and the poster tool
+- The Supabase database, the job queue, the AI router and the first version of the agents
+- The MCP servers and the negotiation, jury and red-team jobs
+
+AI coding assistants helped us write code. The ideas, choices and testing are ours.
+
+## Tests
+
+Every push runs all of this ([workflow](.github/workflows/tests.yml)):
+
+- 99 tests of the agents, the router and the bridge
+- more than 400 checks of the migrations and access rules on an in-memory Postgres
+- 75 tests of the Jira app
+- 40 checks of the trial, plus a browser test that plays the company, Jira, organiser and student sides, and a phone width
+- browser tests of the agents page, including a hostile partner that must get nothing
+
+## Limits we know about
+
+- The AI runs on free model quotas. At a busy moment a live answer can take longer or fail; the page says so and you can try again.
+- Expert data is a small sample: 11 experts, 9 companies, 26 papers.
+- The AI's scores are a first reading. The page always says that a person decides.
+- A signed link in Jira works for anyone who can read that work item, so use a space only the right people can see.
+- Jira Free includes 150 automation steps a month. We estimate 25 to 40 per problem.
+
+## Run it yourself
+
+The site is static. No build step, no key:
+
+```
+git clone https://github.com/Moyu0717/industrybridge-platform
+cd industrybridge-platform
+python3 -m http.server 8000      # then open http://localhost:8000
+```
+
+```
+deno test --allow-all --no-check supabase/functions/tests/    # agents, router, bridge
+node trial/test/world.test.mjs                                # the trial without a browser
+```
+
+Never put an API key in a page or in this repository. The server keeps its keys as Supabase secrets.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `index.html`, `student.js`, `organiser.js`, `staff.js` | the website |
+| `jira-bridge.js`, `challenge.html` | the Jira bridge page, and the page behind the signed links |
+| `trial.js`, `trial/` | the trial: stand-in database, stand-in Jira, bundled agents, recorded answers |
+| `agents/` | the chat agents and their map. `agents/runtime/` comes from nsDeploy (Apache-2.0) |
+| `supabase/functions/` | agents, AI router, MCP servers, `jira-bridge` |
+| `supabase/migrations/`, `supabase/tests/` | database, access rules and their tests |
+| `jira-app/` | the Forge app for Jira |
+| `docs/` | the agent network, the database and the pictures on this page |
+
+The backend is shared with our first repository and is deployed from there, so nothing in this one deploys.
+
+## Team
+
+[Moyu0717](https://github.com/Moyu0717) (agents, AI router, Jira), [Chong Kai Li](https://github.com/kailichong148-crypto) (database and MCP servers) and
+[NEOHXY](https://github.com/NEOHXY) (website and content).
