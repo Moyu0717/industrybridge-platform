@@ -65,7 +65,8 @@ async function play(name, viewport) {
     ok('the result is a comment on the work item', await page.waitForSelector('#jb-standin >> text=IndustryBridge web search for a company').then(() => true, () => false));
     ok('so is the letter, and the comment says that it was not sent', /Letter written for/.test(await page.textContent('#jb-standin')) && /nothing was sent to it/.test(await page.textContent('#jb-standin'))); await shot();
     /* ---- the problem that nobody fits anywhere: students stay the way out ---- */
-    await page.click(`[data-item="${HARD.key}"]`); await page.click('#jb-label'); await bar(/open it to students/); await page.locator('.tr-next a').click(); await page.waitForSelector('#hu-go');
+    await page.click(`[data-item="${HARD.key}"]`); await page.click('#jb-label'); await bar(/open it to students/); await page.locator('.tr-next a').click();
+    await page.waitForSelector(`#og-ch-main h3:has-text("${HARD.title}")`); await page.waitForSelector('#hu-go');   // the first problem and its button still stand there for a moment
     ok('students first, the web second', await page.evaluate(() => [...document.querySelectorAll('#og-ch-main section')].slice(1, 3).map(s => s.id).join()) === 'og-open,hu-card');
     await page.click('#hu-go'); ok('the crew looks for that one too', await done()); await fits('the second result'); await shot('#hu-card');
   } catch (e) { ok('the whole way', false, e.message.slice(0, 400)); await shot(); }
