@@ -15,7 +15,7 @@ permissions:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,9 +34,10 @@ jobs:
             node trial/test/trial.e2e.mjs http://127.0.0.1:8099/ live
           else
             curl -fsS "$SITE" >/dev/null
-            for f in trial/recorded.json trial/agents.js jira-bridge.js challenge.html docs/pictures/architecture.webp; do
+            for f in trial/recorded.json trial/agents.js trial/sides.js requests.js jira-bridge.js challenge.html docs/pictures/architecture.webp; do
               curl -fsS "$SITE$f" | cmp - "$f" && echo "same as this branch: $f"
             done
             node trial/test/trial.e2e.mjs "$SITE"
+            node trial/test/open.e2e.mjs "$SITE"
             node trial/test/trial.e2e.mjs "$SITE" live
           fi
