@@ -7,7 +7,7 @@ import { createWorld } from '../world.js';
 import { parseSelect } from '../rest.js';
 import { recordAll, memory, PROGRAM_LINE } from '../tools/record.mjs';
 import { mockNet } from './mock-net.mjs';
-import { HARD, SAMPLE_ENTRY } from '../hackathon.js';
+import { HARD, HUNTED, SAMPLE_ENTRY } from '../hackathon.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const data = JSON.parse(fs.readFileSync(path.join(dir, 'data.json'), 'utf8'));
@@ -129,10 +129,10 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   const [mine] = (await w.answer('POST', '/rest/v1/challenges', { prefer: 'return=representation' }, { owner_id: w.me, title: 'Count returned lunch trays', problem_text: 'Staff count returned trays by hand and miss about one in ten, so we order too much food.', status: 'draft' })).body;
   await call('jira_send', { p_id: (await con()).id, p_ch: mine.id }); await w.idle();
   const it = (await con()).items.find(i => i.challenge_id === mine.id);
-  check('jira: a challenge from the website becomes a work item', !!it && it.issue_key === 'FAC-17' && it.from === 'website' && /came from IndustryBridge/.test(text('FAC-17')), JSON.stringify(it));
+  check('jira: a challenge from the website becomes a work item', !!it && it.issue_key === 'FAC-18' && it.from === 'website' && /came from IndustryBridge/.test(text('FAC-18')), JSON.stringify(it));
   check('jira: it is sent once', (await call('jira_send', { p_id: (await con()).id, p_ch: mine.id })).status >= 400);
   await call('challenge_brief', { p_ch: mine.id }); await w.idle();
-  check('jira: and then follows the same path', w.store.get('challenges').find(x => x.id === mine.id).status === 'shortlisted' && /IndustryBridge brief/.test(text('FAC-17')));
+  check('jira: and then follows the same path', w.store.get('challenges').find(x => x.id === mine.id).status === 'shortlisted' && /IndustryBridge brief/.test(text('FAC-18')));
   check('jira: nothing is sent to an Atlassian address', !seen.some(u => /atlassian/.test(u)));
 }
 {   // the funding step: rules in code, a draft on request, a comment in Jira
@@ -197,6 +197,38 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   check('open: the organiser finds it on Discover, without the entries', side('organiser').store.get('programs').some(x => x.id === prog) && !side('organiser').store.get('submissions').some(x => x.program_id === prog));
   const page = await w.jira.page({ action: 'shortlist', ...Object.fromEntries(new URL(text().match(/https?:\S+challenge\.html\S+/)[0]).searchParams) });
   check('open: the page behind the comment lists the entries', page.body.hackathon.entries.length === 3 && page.body.hackathon.entries.every(e => e.ai != null) && page.body.hackathon.teams === 3);
+}
+{   // the partner hunt: nobody on the list fits, a crew looks on the web (the server's code, stand-in web and models)
+  const seen = [], { w } = world('company', { seen }), call = (fn, args = {}) => w.answer('POST', '/rest/v1/rpc/' + fn, {}, args), all = t => w.store.get(t);
+  const text = () => w.jira.items().find(i => i.key === HUNTED.key).comments.map(c => c.text).join('\n===\n');
+  await w.jira.addLabel(HUNTED.key); await w.idle();
+  const ch = all('challenges').find(c => c.title === HUNTED.title), before = JSON.stringify([all('invitations'), all('email_log') || [], all('partners')]);
+  check('hunt: not before there is a shortlist', /not possible/.test((await call('hunt_partners', { p_ch: (await w.answer('POST', '/rest/v1/challenges', { prefer: 'return=representation' }, { owner_id: w.me, title: 'Draft', problem_text: 'x', status: 'draft' })).body[0].id })).body.message));
+  const id = (await call('hunt_partners', { p_ch: ch.id })).body, twice = (await call('hunt_partners', { p_ch: ch.id })).body; await w.idle();
+  const h = all('partner_hunts').find(x => x.id === id), finds = all('hunt_finds').filter(f => f.hunt_id === id), by = n => finds.find(f => f.company.startsWith(n));
+  check('hunt: pressed twice, one hunt, and it ends', id === twice && all('partner_hunts').length === 1 && h.status === 'done' && h.board.phase === 'done', JSON.stringify([h.status, h.note]));
+  check('hunt: fits, fits after an answer, does not prove it', by('Lantai').verdict === 'fits' && by('Lapis').answer && by('Lapis').verdict === 'fits' && by('Kedai').verdict === 'rejected' && /does not prove this/.test(by('Kedai').reason), JSON.stringify(finds.map(f => [f.company, f.verdict, f.score, f.answer, f.reason])));
+  check('hunt: an unanswered objection caps the score, an invented quote is gone', by('Salut').score <= 70 && !by('Salut').answer && finds.every(f => !JSON.stringify(f.facts).includes('NASA')), String(by('Salut').score));
+  check('hunt: no address is kept, nobody is invited, the directory stays as it is', !/@/.test(JSON.stringify([h, finds])) && JSON.stringify([all('invitations'), all('email_log') || [], all('partners')]) === before);
+  check('hunt: the result is a comment in Jira', /IndustryBridge web search for a company[\s\S]*nobody has been contacted/.test(text()), text().slice(-500));
+  check('hunt: the sample is replayed, nothing left the browser', seen.length === 0, seen.join());
+  await call('hunt_review', { p_find: by('Salut').id, p_action: 'aside' });
+  check('hunt: a find can be put aside; the directory is for the admin', by('Salut').review === 'aside' && (await call('hunt_review', { p_find: by('Lantai').id, p_action: 'added' })).status === 400);
+  await call('hunt_partners', { p_ch: ch.id }); await w.idle(); await call('hunt_partners', { p_ch: ch.id }); await w.idle();
+  check('hunt: three a day for one problem', /three times today/.test((await call('hunt_partners', { p_ch: ch.id })).body.message));
+}
+{   // busy models half way: what was checked is kept, and the next press goes on from there
+  let down = true;
+  const seen = [], w = createWorld({ data, recorded: { ...story, search: {} }, kind: 'company', kv: memory(), net: mockNet({ seen, fail: (u, b) => down && /You are the Skeptic/.test(JSON.stringify(b)) }), pace: 0 }), call = (fn, args = {}) => w.answer('POST', '/rest/v1/rpc/' + fn, {}, args);
+  const [c] = (await w.answer('POST', '/rest/v1/challenges', { prefer: 'return=representation' }, { owner_id: w.me, title: 'A new wall', problem_text: 'Our wall is old and we need a new one that does not hold dust.', status: 'draft' })).body;
+  await call('challenge_brief', { p_ch: c.id }); await w.idle(); await call('challenge_scout', { p_ch: c.id }); await w.idle();
+  const id = (await call('hunt_partners', { p_ch: c.id })).body; await w.idle();
+  const h = () => w.store.get('partner_hunts').find(x => x.id === id);
+  check('hunt: the Skeptic got no answer: it stops there and says so', h().status === 'failed' && h().board.phase === 'doubt' && /busy/.test(h().note), JSON.stringify([h().status, h().board.phase, h().note]));
+  check('hunt: a problem of the visitor uses the web search', seen.some(u => u.endsWith('/ib-research')) && seen.every(u => /\/functions\/v1\/(agent-llm\/chat\/completions|ib-match|ib-research)$/.test(u)));
+  down = false; const n = seen.filter(u => u.endsWith('/ib-research')).length;
+  const same = (await call('hunt_partners', { p_ch: c.id })).body; await w.idle();
+  check('hunt: the next press goes on from the board, without a new search', same === id && h().status === 'done' && seen.filter(u => u.endsWith('/ib-research')).length === n, JSON.stringify([h().status, h().note]));
 }
 /* ---------------- the other four sides, and what they share with the first three ---------------- */
 {

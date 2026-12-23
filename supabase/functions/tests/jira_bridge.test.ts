@@ -112,12 +112,26 @@ Deno.test("shortlist, invitations, plan and test comment", async () => {
 Deno.test("nobody fits well: the comment says so and offers the student hackathon", async () => {
   const k = { solver_type: "expert", solver_name: "EX004", org: "UTeM", score: 48, evidence: "Close topic" };
   const said = async (rows: unknown[]) => { const w = worker({ bridge_candidates: rows }, TARGET); await w.run({ event: "shortlisted", challenge_id: CH }); return w.posts[0].body.text; };
-  assertMatch(await said([k]), /the best match is 48 out of 100\. You can open the problem to students as a hackathon instead\.\nNobody has been contacted\. Choose here: https:/);
+  assertMatch(await said([k]), /the best match is 48 out of 100\. You can open the problem to students as a hackathon instead, or let the agents look for a company on the web\.\nNobody has been contacted\. Choose here: https:/);
   assert(!/hackathon/.test(await said([{ ...k, score: 60 }])));
-  assertMatch(await said([]), /Open it to students as a hackathon, or add detail/);
+  assertMatch(await said([]), /Open it to students as a hackathon, let the agents look for a company on the web, or add detail/);
+  const floor = worker({ bridge_candidates: [], challenge_briefs: [{ track_open: 10 }] }, TARGET);
+  await floor.run({ event: "shortlisted", challenge_id: CH });
+  assertMatch(floor.posts[0].body.text, /yet\. Let the agents look for a company on the web, or add detail/, "no hackathon for a problem that students cannot solve");
   const none = worker({}, TARGET);
   await none.run({ event: "shortlisted", challenge_id: CH });
   assertEquals(none.posts[0].body.label, "", "nobody matched: no ib-matched label");
+});
+
+Deno.test("the partner hunt: names with their own site, no link that works, nobody contacted", async () => {
+  const w = worker({ partner_hunts: [{ summary: "6 companies looked at in 1 round: 1 fits, 5 rejected with a reason." }],
+    hunt_finds: [{ company: "Film Works Sdn Bhd", site: "filmworks.com.my", state: "Melaka", what: "Makes film, see https://e.vil", score: 79, ask_first: "What is the smallest order?" }] }, TARGET);
+  await w.run({ event: "hunt", challenge_id: CH, hunt_id: K1, ref: "hunt:1" });
+  assertMatch(w.posts[0].body.text, /^IndustryBridge web search for a company\n6 companies looked at in 1 round: 1 fits, 5 rejected with a reason\.\n1\. Film Works Sdn Bhd, filmworks\.com\.my, Melaka \(fit 79\/100\)\. Makes film, see \(link removed\) Ask first: What is the smallest order\?\n\nThey have not joined IndustryBridge and nobody has been contacted\./);
+  assertEquals(w.posts[0].body.label, "");
+  const none = worker({ partner_hunts: [{ summary: "Nobody found: two rounds are the limit." }] }, TARGET);
+  await none.run({ event: "hunt", challenge_id: CH, hunt_id: K1 });
+  assertMatch(none.posts[0].body.text, /You can also open the problem to students there\./);
 });
 
 Deno.test("the hackathon: published, read by the AI jury, decided by the client", async () => {

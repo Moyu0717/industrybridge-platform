@@ -207,7 +207,17 @@
     if (!subs.length) return `Students can see it now. ${enter} and hand in an entry yourself.`;
     if (has('ai') < subs.length) return `${subs.length} ${subs.length === 1 ? 'entry is' : 'entries are'} in. ${open} and ask the AI jury, or ${enter.replace('Switch', 'switch')} and hand in your own.`;
     if (!has('human')) return `${open}, read what the judges said and decide. ${enter} to hand in your own entry.`;
-    return `Decided, and the ${link(at('jira'), 'work item in Jira')} says so too.`;
+    return `Decided, and the ${link(at('jira'), 'work item in Jira')} says so too.${t.jira_links.some(l => l.issue_key === 'FAC-17') ? '' : ' Next there: FAC-17, which needs a company that is not on the list.'}`;
+  }
+  /** The partner hunt: no company on the list fits, so six agents look on the web. null when there is nothing to say about it. */
+  function huntHint(t, ch, open, weak) {
+    const h = (t.partner_hunts || []).filter(x => x.challenge_id === ch.id).pop(), brief = t.challenge_briefs.find(b => b.challenge_id === ch.id) || {};
+    if (!h) return weak && brief.track_open < 50 ? `No company on the list fits this problem: ${open.replace('Open', 'open')} and press Let the agents look on the web.` : null;
+    if (['queued', 'running'].includes(h.status)) return `Six agents are looking for a company on the web. ${open} to watch them.`;
+    if (h.status === 'failed') return `The crew stopped half way: the free AI models are busy. ${open} and press Go on in a minute.`;
+    const fits = t.hunt_finds.filter(f => f.hunt_id === h.id && f.verdict === 'fits').length;
+    return fits ? `The crew found ${fits} real ${fits === 1 ? 'company that fits' : 'companies that fit'}, and nobody was contacted. ${open}: every fact has a quote, and every company an argument against it.`
+      : weak ? `Nobody on the web fits either, and the crew says why. ${open} and press Open it to students.` : null;
   }
   /** One line: the next thing worth trying, from the state of the sample. */
   function hint(w) {
@@ -224,9 +234,12 @@
         const jira = t.jira_links.find(l => l.challenge_id === newest.id);
         if (/ing$/.test(s) && s !== 'receiving' && s !== 'negotiating' && s !== 'selecting') return jira ? `The agents are working on ${esc(jira.issue_key)}. Their answers come back as comments.` : 'The agents are working on your own problem, live. It takes up to a minute.';
         const fit = s === 'shortlisted' ? Math.max(0, ...t.candidates.filter(k => k.challenge_id === newest.id).map(k => k.score || 0)) : 100;
+        const crew = huntHint(t, newest, open, fit < 60);
+        if (crew) return crew;
         if (fit < 60) return `${jira ? 'The answer is a comment in Jira. ' : ''}Nobody fits this problem well: ${open.replace('Open', 'open')} and press Open it to students.`;
         if (jira && s === 'shortlisted') return `The shortlist is a comment on ${esc(jira.issue_key)} now. Its link opens the page where you tick whom to invite.`;
         if (onIndex() && document.body.dataset.view === 'jira' && !t.jira_links.some(l => l.issue_key === 'FAC-16')) return 'Next: FAC-16, a very different problem. Open it and add the label too.';
+        if (onIndex() && document.body.dataset.view === 'jira' && !t.jira_links.some(l => l.issue_key === 'FAC-17')) return 'Next: FAC-17. It needs a kind of company that is not on the list.';
         if (s === 'briefed') return `${open} and press Find solvers.`;
         if (s === 'shortlisted') return `${open}. Real experts are only shown here: just the ones marked “demo” can be invited.`;
         if (s === 'invited') { const i = t.invitations.find(x => x.sent_at && (t.candidates.find(k => k.id === x.candidate_id) || {}).challenge_id === newest.id); return i ? `Invited. ${link(`challenge.html?inv=${i.candidate_id}&k=trial`, 'Answer as that solver', true)} and send a bid.` : 'Invited.'; }

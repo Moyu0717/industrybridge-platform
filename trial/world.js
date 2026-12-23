@@ -41,7 +41,7 @@ export function keyOf(...parts) {
  * recorded: { at, llm: {key: {json, provider, model, ms, at}}, search: {key: rows}, story: {company|organiser|solver: {table: rows}},
  *             log: {company|organiser|solver: [activity]} }
  * kv:       { get(k), set(k, v), del(k) } text storage shared by the tabs of this browser
- * net:      { url, key, fetch } the public addresses a trial may call: agent-llm and ib-match, nothing else
+ * net:      { url, key, fetch } the public addresses a trial may call: agent-llm, ib-match and ib-research, nothing else
  */
 export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = () => {}, onLive = null, onReplay = null, pace = 1, locks = null, site = 'https://moyu0717.github.io/industrybridge-platform/' }) {
   const person = data.people[kind];
@@ -225,6 +225,40 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       return store.get('candidates').filter(k => k.challenge_id === p_ch).length;
     },
     bridge_log: ({ p_ch, p_agent, p_note }) => log(p_ch, p_agent, p_note),
+    /* the partner hunt (20261224500000_partner_hunt.sql) */
+    hunt_partners({ p_ch }) {
+      const c = step(p_ch, ['shortlisted', 'invited', 'receiving']), all = store.get('partner_hunts').filter(h => h.challenge_id === c.id);
+      if (!store.get('challenge_briefs').some(b => b.challenge_id === c.id)) stop('Write the brief first.');
+      const on = all.find(h => ['queued', 'running', 'waiting'].includes(h.status));
+      if (on) return on.id;
+      const last = all[all.length - 1];   // stopped half way: it goes on from its board
+      if (last && last.status === 'failed' && last.board && last.board.phase !== 'done') {
+        set('partner_hunts', last.id, { status: 'queued', note: null, finished_at: null });
+        addJob('partner.hunt', { hunt_id: last.id, challenge_id: c.id, is_demo: true });
+        return last.id;
+      }
+      if (all.length >= 3) stop('The agents looked three times today for this problem. Rewrite the brief, or try again tomorrow.');
+      const [h] = rest.insert('partner_hunts', { challenge_id: c.id, asked_by: who, is_demo: true });
+      addJob('partner.hunt', { hunt_id: h.id, challenge_id: c.id, is_demo: true });
+      return h.id;
+    },
+    hunt_review({ p_find, p_action }) {
+      const f = one('hunt_finds', p_find);
+      if (!f) stop('not found', 404);
+      if (p_action === 'added') {
+        if (kind !== 'admin') stop('Only an admin can add a company to the directory.');
+        if (f.verdict === 'rejected') stop('The crew rejected this company.');
+        const claims = (...of) => (f.facts || []).filter(x => of.includes(x.kind)).map(x => x.claim).join(' ') || null;
+        const p = store.get('partners').find(x => x.company.toLowerCase() === f.company.toLowerCase())
+          || rest.insert('partners', { company: f.company, website: f.website, state: f.state, services: [f.what, claims('service', 'project')].filter(Boolean).join(' '), clients: claims('client'), source: 'public web', verified: true })[0];
+        for (const x of store.get('hunt_finds').filter(x => x.site === f.site && x.verdict !== 'rejected')) set('hunt_finds', x.id, { review: 'added', partner_id: p.id });
+        return p.id;
+      }
+      if (!['aside', 'found'].includes(p_action)) stop('Unknown action.');
+      set('hunt_finds', f.id, { review: p_action });
+      return null;
+    },
+    hunt_recall: () => [],   // the crew's memory is on the server
     async mcp_search_experts({ p_query, p_limit = 10 }) {
       const local = store.get('experts').filter(e => !e.hidden).map(e => {
         const pubs = store.get('publications').filter(p => p.expert_id === e.id);
@@ -489,19 +523,44 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     active++;
     try { return await fn(); } finally { active--; const n = line.shift(); if (n) n(); }
   }
+  async function tool(server, name, args, ms) {
+    const r = await net.fetch(`${net.url}/functions/v1/${server}`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', apikey: net.key },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }), signal: AbortSignal.timeout(ms) });
+    const j = await r.json(), res = j.result || {};
+    return res.isError ? { error: String((res.content && res.content[0] && res.content[0].text) || 'no answer') } : { out: res.structuredContent ? res.structuredContent.result : null };
+  }
   async function search(name, args) {
     const key = keyOf(name, args), hit = recorded.search && recorded.search[key];
     if (hit) { if (onReplay) onReplay('search', key); return hit; }
     try {
-      const r = await net.fetch(`${net.url}/functions/v1/ib-match`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', apikey: net.key },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }), signal: AbortSignal.timeout(20000) });
-      const j = await r.json(), out = j.result && !j.result.isError && j.result.structuredContent ? j.result.structuredContent.result : null;
+      const out = (await tool('ib-match', name, args, 20000)).out || null;
       if (onLive) onLive('search', key, out || []);   // no answer is replayed as no answer: the keywords decide
       return out;
     } catch (e) { return null; }
   }
-  function llmFor(agent) {
+  /** The web for the partner hunt: the same search and the same page reader as on the server, through the public ib-research tools. */
+  const web = {
+    async search({ query, limit }) {
+      const key = keyOf('search_companies_web', query), hit = recorded.search && recorded.search[key];
+      if (hit) { if (onReplay) onReplay('search', key); await sleep(1500 * pace); return structuredClone(hit); }
+      const { out, error } = await tool('ib-research', 'search_companies_web', { query, limit }, 150000);
+      if (error || !out) throw new agents.WebError(error || 'Web search is busy. Try again later.');
+      const r = { provider: out.provider, model: out.model, companies: out.companies.map(c => ({ name: c.name, website: c.website, state: c.state, what: c.what_they_do })), results: out.results };
+      if (onLive) onLive('search', key, structuredClone(r));
+      return r;
+    },
+    async read({ url, ticket }) {
+      const key = keyOf('read_company_page', url), hit = recorded.search && recorded.search[key];
+      if (hit) { if (onReplay) onReplay('search', key); await sleep(500 * pace); if (hit.error) throw new agents.WebError(hit.error); return structuredClone(hit); }
+      const { out, error } = await tool('ib-research', 'read_company_page', { url, ticket }, 30000);
+      if (onLive) onLive('search', key, error ? { error } : out);
+      if (error || !out) throw new agents.WebError(error || 'The page could not be opened.');
+      return out;
+    },
+  };
+  function llmFor(worker) {
     return async req => {
+      const agent = req.as || worker;   // a crew names the member that asks
       const key = keyOf(req.system, req.prompt, (req.models || [])[0] || null), hit = recorded.llm && recorded.llm[key];
       if (hit) {
         if (onReplay) onReplay('llm', key);
@@ -543,7 +602,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
 
   /* ---------------- the worker: runs the agents ---------------- */
   const AGENTS = { ...agents.BRIDGE_AGENTS, ...agents.JIRA_AGENTS, 'jury.panel': agents.juryPanel, 'program.design': agents.programDesigner,
-    ...agents.NEGOTIATION_AGENTS, 'hall.teams': agents.teamBuilder, 'poster.design': agents.posterDesigner, 'funding.draft': agents.fundingWriter };
+    ...agents.NEGOTIATION_AGENTS, 'partner.hunt': agents.partnerHunt, 'hall.teams': agents.teamBuilder, 'poster.design': agents.posterDesigner, 'funding.draft': agents.fundingWriter };
   agents.bridgeEnv.linkSecret = () => 'trial';
   const db = {
     async select(t, q) { return rest.handle('GET', `${t}?${q}`, {}, null).body; },
@@ -562,7 +621,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     if (!def) throw new Error(`no agent for ${job.kind}`);
     const [run] = rest.insert('agent_runs', { job_id: job.id, agent: def.name, status: 'running', input: p, challenge_id: p.challenge_id || null, program_id: p.program_id || null });
     const nothing = () => { throw new Error('not part of the trial'); };
-    const ctx = { job: { ...job, attempts: 3 }, runId: run.id, llm: llmFor(def.name), embed: nothing, db, image: nothing, storage: { upload: nothing, read: nothing },
+    const ctx = { job: { ...job, attempts: 3 }, runId: run.id, llm: llmFor(def.name), embed: nothing, db, web, image: nothing, storage: { upload: nothing, read: nothing },
       mail: async e => { say('messenger', `wrote an invitation to ${e.toName}. In the trial it stays here: no email is sent.`, { how: 'note', mail: { to: e.toName, subject: e.subject, text: e.text } }); return { sent: true }; } };
     try {
       await def.run(p, ctx);

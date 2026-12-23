@@ -1,5 +1,7 @@
 // Entry point of trial/agents.js: the server's own agents, bundled for the browser (node trial/tools/build-agents.mjs).
 export { BRIDGE_AGENTS, env as bridgeEnv } from "../supabase/functions/_shared/agents/bridge.ts";
+export { HUNT, partnerHunt } from "../supabase/functions/_shared/agents/partner_hunt.ts";
+export { WebError } from "../supabase/functions/_shared/web/page.ts";
 export { juryPanel } from "../supabase/functions/_shared/agents/jury.ts";
 export { programDesigner } from "../supabase/functions/_shared/agents/program_designer.ts";
 export { counterPrice, limitsFor, NEGOTIATION_AGENTS } from "../supabase/functions/_shared/agents/negotiation.ts";
