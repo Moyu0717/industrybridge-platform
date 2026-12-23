@@ -8,10 +8,13 @@
  *    and only the fictional demo solvers (DX…, DP…) can be invited or make a bid.
  *  - The step rules below are the ones in supabase/migrations (bridge_api, bridge_agents, jury_panel, program_designer).
  *  - The company also gets the Jira bridge, with a stand-in for the Jira site (jira.js).
+ *  - Each side keeps its own tables. A problem the company opens to students is the exception: that hackathon and the entries in
+ *    it are the same on both sides (see "one hackathon, seen from both sides").
  */
 import { createRest, RestError, uuid } from './rest.js';
 import * as agents from './agents.js';
 import { createJira, sampleJira, JIRA_SCHEMA } from './jira.js';
+import { ENTRIES, HARD, SAMPLE_ENTRY } from './hackathon.js';
 
 const now = () => new Date().toISOString();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -43,27 +46,63 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   const me = person.user.id;
 
   /* ---------------- tables: the sample plus this browser's changes ---------------- */
-  const DB = 'ib-trial-db', REV = 'ib-trial-rev', version = recorded.at || '';
+  const DB = 'ib-trial-db-' + kind, REV = 'ib-trial-rev-' + kind, version = recorded.at || '';
   const schema = kind !== 'company' ? data.schema : { fks: [...data.schema.fks, ['jira_links', 'challenge_id', 'challenges', 'id'], ['jira_events', 'challenge_id', 'challenges', 'id']],
     tables: { ...data.schema.tables, ...JIRA_SCHEMA, bridge_candidates: { cols: { ...data.schema.tables.candidates.cols, solver_id: 'uuid', solver_name: 'text', org: 'text', invite_selected: 'boolean', sent_at: 'timestamp with time zone', response: 'text', responded_at: 'timestamp with time zone', email_to: 'text' },
       defaults: {}, uniques: [['id']], pk: ['id'], cascade: [] } } };
-  let tables, rev = null, dirty = new Set(), saving = false;
+  let tables, revs = [], dirty = new Set(), saving = false;
   function fresh() {
     tables = {};
     const story = (recorded.story && recorded.story[kind]) || {};   // what the agents already did in the sample story
     for (const t of Object.keys(schema.tables)) tables[t] = structuredClone(story[t] || [...(data.common[t] || []), ...(person.tables[t] || [])]);
     if (kind === 'company' && !story.jira_links) sampleJira(tables, me, now());
   }
+
+  /* ---- one hackathon, seen from both sides ----
+   * Each side writes its own part and reads the other one's: what that person could read on the server, no more. A student gets the
+   * published program, the teams, and the scores of the own entry. The company gets the student's team and entry. */
+  const SHARE = 'ib-trial-share-', SHARE_REV = 'ib-trial-share-rev-', from = kind === 'company' ? 'student' : 'company', visitor = data.people.student.user.id;
+  function ours() {
+    const open = new Set(tables.programs.filter(g => g.challenge_id && g.status !== 'draft').map(g => g.id)), inside = r => open.has(r.program_id);
+    if (kind === 'student') return { teams: tables.teams.filter(t => inside(t) && t.leader_id === me), team_members: tables.team_members.filter(m => inside(m) && m.user_id === me),
+      submissions: tables.submissions.filter(x => inside(x) && x.submitted_by === me).map(({ status, ...x }) => x) };   // the status is the company's to change
+    if (kind !== 'company') return null;
+    const theirs = tables.submissions.filter(x => inside(x) && x.submitted_by === visitor), ids = new Set(theirs.map(x => x.id));
+    return { programs: tables.programs.filter(g => open.has(g.id)), modules: tables.modules.filter(inside), teams: tables.teams.filter(t => inside(t) && t.leader_id !== visitor),
+      team_members: tables.team_members.filter(m => inside(m) && m.user_id !== visitor), submissions: theirs.map(x => ({ id: x.id, status: x.status })), scores: tables.scores.filter(x => ids.has(x.submission_id)) };
+  }
+  function theirs() {
+    const got = JSON.parse(kv.get(SHARE + from) || '{}');
+    if (got.version !== version) return;
+    for (const [t, rows] of Object.entries(got.tables)) {
+      const pk = schema.tables[t].pk;
+      for (const r of rows) {
+        const have = tables[t].find(x => pk.every(c => x[c] === r[c]));
+        if (have) Object.assign(have, r);
+        else if (t === 'programs' || t === 'scores' || r.program_id && tables.programs.some(g => g.id === r.program_id)) tables[t].push(t === 'submissions' ? { status: 'submitted', ...r } : r);
+      }
+    }
+  }
+  let shared = '';
+  function share() {
+    const part = ours(), text = part && Object.values(part).some(r => r.length) ? JSON.stringify({ version, tables: part }) : '';
+    if (text === shared || !text) return;
+    shared = text;
+    kv.set(SHARE + kind, text); kv.set(SHARE_REV + kind, stamp());
+  }
+  const stamp = () => String(Date.now()) + Math.random().toString(36).slice(2, 6);
+
   function sync() {
-    const r = kv.get(REV);
-    if (tables && r === rev) return;
+    const r = [kv.get(REV), kv.get(SHARE_REV + from)];
+    if (tables && r[0] === revs[0] && r[1] === revs[1]) return;
     fresh();
     // the jury page opens on the newest program: here the one with entries to judge
     if (kind === 'organiser') for (const g of tables.programs) if (!tables.submissions.some(s => s.program_id === g.id)) g.created_at = '2026-11-01T00:00:00+00:00';
     tables.app_settings = [{ key: 'site_url', value: site }, { key: 'jira_site_url', value: site }];
-    rev = r;
+    revs = r;
     const mine = JSON.parse(kv.get(DB) || '{}');
     if (mine.kind === kind && mine.version === version) Object.assign(tables, mine.tables);
+    theirs();
   }
   function save() {
     if (saving) return;
@@ -73,9 +112,10 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       const was = JSON.parse(kv.get(DB) || '{}'), old = was.kind === kind && was.version === version ? was.tables : {};
       for (const t of dirty) old[t] = tables[t];
       dirty = new Set();
-      rev = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+      revs[0] = stamp();
       kv.set(DB, JSON.stringify({ kind, version, tables: old }));
-      kv.set(REV, rev);
+      kv.set(REV, revs[0]);
+      share();
     });
   }
   const store = {
@@ -95,6 +135,8 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       const card = store.get('profile_cards').find(c => c.id === row.id);
       if (card) { for (const k of Object.keys(card)) if (k in row) card[k] = structuredClone(row[k]); store.touch('profile_cards'); }
     }
+    // the Open route (20261224100100_open_to_students.sql)
+    if (table === 'programs' && row.status === 'open' && (op === 'INSERT' || before.status !== 'open') && hosted(row.id)) set('challenges', row.challenge_id, { program_id: row.id, selected_track: 'open' });
     if (jira) jira.onWrite(table, op, row, before);
     if (table === 'submissions' && op === 'INSERT' && !row.receipt_code) row.receipt_code = 'IB-' + uuid().slice(0, 6).toUpperCase();
   }
@@ -140,7 +182,10 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     if (!from.includes(c.status)) stop(`This step is not possible while the challenge is ${c.status}.`);
     return c;
   }
+  /** The challenge a program belongs to, if its host also owns that challenge. */
+  function hosted(id) { const g = one('programs', id), c = g && g.challenge_id && one('challenges', g.challenge_id); return c && c.owner_id === g.host_id ? c : null; }
   const set = (t, id, patch) => rest.update(t, r => r.id === id, patch);
+  const isOpen = ch => store.get('programs').some(g => g.challenge_id === ch && ['open', 'closed'].includes(g.status));
   const order = (rows, k) => [...rows].sort((a, b) => a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0);
 
   /* ---------------- database functions ---------------- */
@@ -198,6 +243,40 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       addJob('program.design', { plan_id: p.id });
       return p.id;
     },
+    /** What students may read: the brief in at most 500 characters, without the company's name. The company edits it first. */
+    open_text({ p_ch }) {
+      const c = mine(p_ch), b = store.get('challenge_briefs').find(x => x.challenge_id === c.id) || {}, org = one('organisations', c.org_id);
+      const end = t => String(t || '').trim().replace(/[. ]+$/, '');
+      let v = `${end(c.title)}. ${b.brief_summary || ''}${end(b.success_kpi) ? ` Goal: ${end(b.success_kpi)}.` : ''}`.replace(/\s+/g, ' ').trim();
+      if (org) for (const n of [org.name, org.name.replace(/\s*(\(.*|sdn\.?\s*bhd.*|berhad.*|bhd.*)$/i, '').trim()]) if (n.length > 2) v = v.split(n).join('the company');
+      return v.length <= 500 ? v : v.slice(0, 500).replace(/[^.!?]*$/, '').trim();
+    },
+    open_to_students({ p_ch, p_text }) {
+      const c = step(p_ch, ['briefed', 'shortlisted', 'invited', 'receiving']), text = String(p_text || '').replace(/\s+/g, ' ').trim();
+      if (store.get('proposals').some(p => p.challenge_id === c.id && p.status === 'submitted')) stop('A bid is in for this problem. Decide on it first.');
+      if (isOpen(c.id)) stop('This problem is already open to students.');
+      if (text.length < 40 || text.length > 500) stop('Tell students about the problem in 40 to 500 characters.');
+      const busy = store.get('ai_plans').find(p => p.challenge_id === c.id && p.status === 'generating');
+      if (busy) return busy.id;
+      const [p] = rest.insert('ai_plans', { created_by: me, brief: text, status: 'generating', challenge_id: c.id });
+      addJob('program.design', { plan_id: p.id, challenge_id: c.id });
+      return p.id;
+    },
+    open_hackathon({ p_plan, p_register, p_submit, p_prize = null, p_name = null, p_description = null, p_show_company = false }) {
+      const v = one('ai_plans', p_plan);
+      if (!v || !v.challenge_id) stop('plan not found', 404);
+      const c = step(v.challenge_id, ['briefed', 'shortlisted', 'invited', 'receiving']), org = one('organisations', c.org_id), name = clip(p_name, 120), text = clip(p_description, 4000);
+      if (isOpen(c.id)) stop('This problem is already open to students.');
+      if (!p_register || !p_submit) stop('Add the day sign-ups close and the day entries close.');
+      if (p_register < today()) stop('The day sign-ups close is in the past.');
+      if (p_submit < p_register) stop('Entries must close after sign-ups close.');
+      if (/\[[^\]]+\]/.test(name + ' ' + text)) stop('Replace the words in square brackets first.');
+      const id = rpc.create_program_from_plan({ p_plan });
+      set('programs', id, { ...(name ? { name } : {}), ...(text ? { description: text } : {}), deadline_registration: p_register, deadline_submission: p_submit, prize_pool_rm: p_prize,
+        host_org: p_show_company && org ? org.name : 'A company in ' + (c.location_state || 'Malaysia'), challenge_id: c.id, status: 'open' });
+      if (c.title === HARD.title) addJob('trial.demo_entries', { program_id: id });
+      return id;
+    },
     create_program_from_plan({ p_plan }) {
       const v = one('ai_plans', p_plan);
       if (!v) stop('plan not found', 404);
@@ -205,7 +284,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       if (v.program_id) return v.program_id;
       const p = v.draft.plan, min = Math.max(1, p.min_team_size || 1);
       const [g] = rest.insert('programs', { name: p.program_name || 'New program', host_id: me, theme: p.theme, description: p.description, tracks: p.tracks || [], skills: p.skills || [],
-        format: ['online', 'physical', 'hybrid'].includes(p.format) ? p.format : null, status: 'draft', min_team_size: min, max_team_size: Math.max(min, p.max_team_size || 5) });
+        format: ['online', 'physical', 'hybrid'].includes(p.format) ? p.format : null, status: 'draft', min_team_size: min, max_team_size: Math.max(min, p.max_team_size || 5), challenge_id: v.challenge_id || null });
       (v.draft.milestones || []).forEach((m, i) => rest.insert('modules', { program_id: g.id, title: m.title || 'Milestone', description: m.description, order_num: i, category: 'milestone' }));
       set('ai_plans', v.id, { program_id: g.id });
       return g.id;
@@ -366,7 +445,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   }
 
   /* ---------------- the outside: the public model router and the expert search ---------------- */
-  const LOG = 'ib-trial-log';
+  const LOG = 'ib-trial-log-' + kind;
   const activity = [];   // what this tab saw; history() is what every tab of this trial saw
   function say(agent, text, extra = {}) {
     const a = { at: now(), agent, text, ...extra };
@@ -429,7 +508,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   }
 
   /* ---------------- the company's Jira ---------------- */
-  jira = kind === 'company' ? createJira({ rest, store, one, set, cand, me, agents, addJob, say, now, sleep, pace, site, isDemo }) : null;
+  jira = kind === 'company' ? createJira({ rest, store, one, set, cand, me, agents, addJob, say, now, sleep, pace, site, isDemo, hosted }) : null;
   if (jira) Object.assign(rpc, jira.rpc);
 
   /* ---------------- the worker: runs the agents ---------------- */
@@ -446,6 +525,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   async function work(job) {
     const p = job.payload || {};
     if (job.kind === 'trial.answer_counter') return answerCounter(p);
+    if (job.kind === 'trial.demo_entries') return demoEntries(p);
     const def = AGENTS[job.kind];
     if (!def) throw new Error(`no agent for ${job.kind}`);
     const [run] = rest.insert('agent_runs', { job_id: job.id, agent: def.name, status: 'running', input: p, challenge_id: p.challenge_id || null, program_id: p.program_id || null });
@@ -483,6 +563,17 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       const mid = Math.max(floor, Math.round((Number(p.cost_rm) + price) / 2000) * 1000);
       submit(k, { ...p, cost_rm: mid });
       say(k.solver_name, 'cannot go that low and sent a revised bid', { how: 'rule' });
+    }
+  }
+  /** Two demo teams enter the hackathon of the sample problem at once, so that the jury has something to read (hackathon.js). */
+  async function demoEntries({ program_id }) {
+    for (const e of ENTRIES) {
+      await sleep(3500 * pace);
+      const ids = e.members.map(n => store.get('profile_cards').find(c => c.full_name === n).id);
+      const [t] = rest.insert('teams', { program_id, team_name: e.team, status: 'registered', leader_id: ids[0], registered_at: now(), is_demo: true });
+      rest.insert('team_members', ids.map((user_id, i) => ({ team_id: t.id, program_id, user_id, role: i ? 'member' : 'leader' })));
+      rest.insert('submissions', { team_id: t.id, program_id, submitted_by: ids[0], title: e.title, description: e.description, is_demo: true });
+      say(e.team, `signed up and handed in “${e.title}”`, { how: 'rule' });
     }
   }
   let busy = false;
@@ -529,5 +620,5 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   }
 
   sync();
-  return { answer, session, person, me, rest, bridge, jira, store, activity, history, wake, cand, isDemo, addJob, tables: () => { sync(); return tables; }, idle: async () => { while (busy || saving || store.get('jobs').some(j => ['queued', 'running'].includes(j.status))) await sleep(20); } };
+  return { answer, session, person, me, sampleEntry: SAMPLE_ENTRY, rest, bridge, jira, store, activity, history, wake, cand, isDemo, addJob, tables: () => { sync(); return tables; }, idle: async () => { while (busy || saving || store.get('jobs').some(j => ['queued', 'running'].includes(j.status))) await sleep(20); } };
 }
