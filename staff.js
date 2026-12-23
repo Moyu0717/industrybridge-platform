@@ -213,13 +213,19 @@
     mgBox.innerHTML = `<header class="phead"><div class="phead-main"><span class="eyebrow"><span><a href="#studio-plan">Studio</a> / Manage programs</span></span>
         <h1 class="page-title">${esc(p.name)}</h1>
         <div class="title-tags">${badge(p.status, { open: 'ok', draft: 'warn', closed: '', archived: '' })}${p.review_status !== 'approved' ? badge('review ' + p.review_status, { 'review pending': 'warn', 'review rejected': 'bad' }) : ''}<span class="mtag">${esc(p.kind)}</span>${p.format ? `<span class="mtag">${esc(p.format)}</span>` : ''}</div></div>
-        <div class="phead-aside st-pick">${p.status === 'draft' ? '<button class="btn primary" type="button" id="mg-design">Add dates and publish</button>' : ''}<label class="muted" for="mg-prog" style="font-size:12.5px">Program</label><select class="field-select" id="mg-prog" style="height:38px;max-width:320px">${opts}</select></div></header>
+        <div class="phead-aside st-pick">${p.status === 'draft' ? '<button class="btn primary" type="button" id="mg-design">Add dates and publish</button>' : p.status === 'open' && IB.poster ? '<button class="btn ghost" type="button" id="mg-poster">Poster</button>' : ''}<label class="muted" for="mg-prog" style="font-size:12.5px">Program</label><select class="field-select" id="mg-prog" style="height:38px;max-width:320px">${opts}</select></div></header>
       <div class="statrow"><div class="stat-c"><b>${teams.length}</b><span>Teams</span></div><div class="stat-c"><b>${subs.length}</b><span>Submissions</span></div>
         <div class="stat-c"><b>${waiting}</b><span>Awaiting review</span></div><div class="stat-c"><b>${p.deadline_submission ? d(p.deadline_submission).replace(/ \d{4}$/, '') : '–'}</b><span>Submission due</span></div></div>
       <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-mg-tab="${k}" class="${k === mgTab ? 'on' : ''}" aria-selected="${k === mgTab}">${l}</button>`).join('')}</div>
       <div style="margin-top:16px">${body}</div>`;
     if (mgTab === 'mentors') mentorPicker(p, invites);
     if (p.status === 'draft') $('#mg-design').onclick = () => { IB.organiser.design.id = p.id; go('studio-design'); };
+    const po = $('#mg-poster');
+    if (po) po.onclick = () => {
+      openModal(`<h2 id="modal-title">Poster for ${esc(p.name)}</h2><div id="mg-poster-box"></div><div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button></div>`, true);
+      const box = $('#mg-poster-box');
+      IB.poster.card(box, p.id, () => box.isConnected && !$('#modal').hidden);
+    };
   }
   async function mentorPicker(p, invites) {
     const box = $('#mg-mentor-pick'); if (!box) return;

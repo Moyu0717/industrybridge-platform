@@ -91,6 +91,8 @@ check('a topic is needed', says(await book('s01', A, T1.id, 'hi'), /few words/))
 const b1 = await book('s01', A);
 check('a member books an open slot and gets the link', b1.ok === true && b1.meeting_link.startsWith('https://') && (await one(`select status, team_id, booked_by from mentor_slots where id = $1`, [A])).team_id === T1.id);
 check('the booked slot is marked as the team\'s own, with the link', (l => l.mine && l.topic.startsWith('Which') && l.meeting_link.startsWith('https://'))((await list('s01')).find(s => s.id === A)));
+const reads = async who => (await as(who, `select id, topic, meeting_link from mentor_slots where id = any ($1)`, [[A, B]])).rows;
+check('only the mentor and the team that booked can read a slot, its question and its link', (await reads('s01')).length === 1 && (await reads('m01')).length === 2 && (await reads('s02')).length === 0 && (await reads('c01')).length === 0);
 check('a taken slot cannot be booked again', says(await book('s01', A), /just taken/));
 check('a slot in the past cannot be booked', says(await book('s01', past), /already started/));
 await book('s01', B);

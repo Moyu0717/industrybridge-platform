@@ -2,6 +2,9 @@
 export { BRIDGE_AGENTS, env as bridgeEnv } from "../supabase/functions/_shared/agents/bridge.ts";
 export { juryPanel } from "../supabase/functions/_shared/agents/jury.ts";
 export { programDesigner } from "../supabase/functions/_shared/agents/program_designer.ts";
+export { counterPrice, limitsFor, NEGOTIATION_AGENTS } from "../supabase/functions/_shared/agents/negotiation.ts";
+export { teamBuilder } from "../supabase/functions/_shared/agents/team_builder.ts";
+export { posterDesigner, TEMPLATE_IDS as POSTER_TEMPLATES } from "../supabase/functions/_shared/agents/poster.ts";
 export { createLlm } from "../supabase/functions/_shared/llm/router.ts";
 export { MemoryStore } from "../supabase/functions/_shared/llm/store.ts";
 export { io as jiraIo, JIRA_AGENTS } from "../supabase/functions/_shared/agents/jira_notify.ts";

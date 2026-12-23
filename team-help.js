@@ -62,6 +62,8 @@
     if (last && last.status === 'formed') {   // the others said yes while this page was open: no reload by itself, a form may be half filled in
       box.innerHTML = `${top}<p>Everybody said yes. <b>${esc(last.name)}</b> is your team now.</p><div class="bm-actions"><button class="btn primary" type="button">See my team</button></div>`;
       box.querySelector('button').onclick = () => reload(p);
+      const old = box.nextElementSibling, note = old && old.cloneNode();   // a booking for the team this person just left would be refused
+      if (note) { note.innerHTML = `<h2>Time with a mentor</h2>${empty('Open your new team first. One booking counts for all of you.')}`; old.replaceWith(note); }
       return;
     }
     const joined = here && here.joined, n = here ? here.waiting : 0, working = asked && Date.now() - asked < 90000 && (last ? last.id : null) === before;

@@ -1,6 +1,7 @@
 /* IndustryBridge · two more tools for the company and organiser pages.
- *   Design & publish   the AI poster: five agents write the words and choose the backgrounds (posters, request_poster). Dates and
- *                      prize come from the program, never from a model. The organiser chooses and approves in poster/preview.html.
+ *   Design & publish   the AI poster: agents write the words and choose the backgrounds (posters, request_poster). Dates and prize
+ *   Manage programs    come from the program, never from a model. The organiser chooses and approves in poster/preview.html.
+ *                      The card is under the form of a draft, and in a window of Manage programs once the program is open.
  *   My challenges      let the agents talk price (start_negotiation). The company's target and ceiling stay in procurement_limits,
  *                      which only the owner can read; the rounds show on the Price talks page.
  */
@@ -21,9 +22,8 @@
     const image = !d ? null : d.kind === 'code' ? background(d.style, b.palette, d.seed) : p.image_url || d.url;
     el.innerHTML = render({ ...b, image, drawn: !!d && d.kind === 'code', facts: (p.layers || {}).facts || {} }, { template: p.template || b.template || 'editorial', format });
   }
-  IB.poster = { draw };
 
-  // ---------- Design & publish: the poster card ----------
+  // ---------- the poster card: under Design & publish for a draft, in a window of Manage programs for an open program ----------
   const css = document.createElement('style');
   css.textContent = `
 #ai-poster{margin-top:16px}.ap-grid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px;align-items:start}
@@ -33,45 +33,53 @@
   document.head.appendChild(css);
   const card = document.createElement('div'); card.className = 'card panel'; card.id = 'ai-poster'; card.hidden = true;
   $('#view-studio-design .design-grid').after(card);
-  let timer = null, seen = 0;
-  const rest = () => { clearTimeout(timer); timer = null; };
+  const jobs = new WeakMap();   // box -> { id, timer }: what a box shows, and when it looks again
+  const rest = box => { const j = jobs.get(box); if (j) clearTimeout(j.timer); jobs.delete(box); };
+  IB.poster = { draw, card: posterCard };
 
-  async function posterCard() {
-    rest();
-    const id = D.id, n = ++seen;
-    if (!id) { card.hidden = true; return; }
+  /** The poster of one program in a box: ask for it, wait for it, open it. shown() says if the box can still be seen. */
+  async function posterCard(box, id, shown) {
+    rest(box);
+    const job = { id, timer: null }; jobs.set(box, job);
+    const find = s => box.querySelector(s), tell = (t, k) => { const m = find('#ap-msg'); if (m) { m.textContent = t; m.className = 'st-msg ' + (k || ''); } };
     const rows = await soft(db().from('posters').select('*').eq('program_id', id).order('created_at', { ascending: false }).limit(1), null);
-    if (n !== seen || D.id !== id) return;
+    if (jobs.get(box) !== job) return;
     const p = rows && rows[0];
-    card.hidden = false;
+    box.hidden = false;
     const ask = label => `<form class="st-form" id="ap-form" novalidate><div class="field"><label for="ap-wish">What should it look like? <small class="muted">(optional)</small></label>
         <input class="text-input" id="ap-wish" maxlength="300" placeholder="e.g. batik colours, calm, for first-year students"></div>
         <p class="st-msg" id="ap-msg" role="status"></p><div class="bm-actions"><button class="btn ${p && p.status !== 'failed' ? 'ghost' : 'primary'}" type="submit">${label}</button></div></form>`;
     const top = (t, b) => `<div class="panel-title" style="justify-content:space-between;margin-bottom:10px"><span>Poster by the agents</span>${t ? badge(t, b) : ''}</div>`;
     if (!p || p.status === 'failed') {
-      card.innerHTML = top() + `<p class="muted" style="margin:0 0 12px;font-size:13.5px">${p ? 'The last poster could not be made. Try again.' : 'The agents write the headline and draw backgrounds. The dates and the prize come from your details on this page. You choose the design and approve it.'}</p>${ask('Make a poster')}`;
+      box.innerHTML = top() + `<p class="muted" style="margin:0 0 12px;font-size:13.5px">${p ? 'The last poster could not be made. Try again.' : 'The agents write the headline and draw backgrounds. The dates and the prize come from the program. You choose the design and approve it.'}</p>${ask('Make a poster')}`;
     } else if (p.status === 'generating') {
-      card.innerHTML = top('Working', 'warn') + `<p class="og-msg"><span class="og-spin"></span> ${p.step === 'brief' ? 'The art director is writing the headline.' : p.step === 'final' ? 'Drawing your background in full quality.' : 'Drawing backgrounds and checking them for stray text.'} This card updates by itself.</p>`;
-      timer = setTimeout(() => { if (document.body.dataset.view === 'studio-design') posterCard(); }, 4000);
+      box.innerHTML = top('Working', 'warn') + `<p class="og-msg"><span class="og-spin"></span> ${p.step === 'brief' ? 'The art director is writing the headline.' : p.step === 'final' ? 'Drawing your background in full quality.' : 'Drawing backgrounds and checking them for stray text.'} This card updates by itself.</p>`;
+      job.timer = setTimeout(() => { if (shown()) posterCard(box, id, shown); }, 4000);
     } else {
-      const ok = p.status === 'approved', look = `poster/preview.html?poster=${p.id}`;
+      const ok = p.status === 'approved', look = `poster/preview.html?poster=${p.id}${shown === inDesign ? '' : '&from=manage'}`;
       const text = ok ? 'This poster is on your competition page. A new one takes its place after you approve it.' : p.chosen == null ? `${usable(p).length} backgrounds and 5 layouts are ready. Choose one, then approve it. Nobody else sees it before that.` : 'You chose this design. Approve it to put it on your competition page.';
-      card.innerHTML = top(ok ? 'Approved' : 'Ready to choose', ok ? 'ok' : 'accent') + `<div class="ap-grid"><div id="ap-show"></div><div class="ap-side"><p>${text}</p>
+      box.innerHTML = top(ok ? 'Approved' : 'Ready to choose', ok ? 'ok' : 'accent') + `<div class="ap-grid"><div id="ap-show"></div><div class="ap-side"><p>${text}</p>
         <div class="bm-actions"><a class="btn primary" href="${look}">${ok ? 'Open the poster' : 'Choose and approve'}</a></div>
         <p class="bm-note">Changed the dates or the prize since? Make a new poster, so it shows the new ones.</p>${ask('Make a new one')}</div></div>`;
-      draw($('#ap-show'), p).catch(e => { $('#ap-show').innerHTML = empty('The preview could not be drawn.'); console.warn(e); });
+      draw(find('#ap-show'), p).catch(e => { find('#ap-show').innerHTML = empty('The preview could not be drawn.'); console.warn(e); });
     }
-    const f = $('#ap-form'); if (!f) return;
+    const f = find('#ap-form'); if (!f) return;
     f.addEventListener('submit', async e => {
       e.preventDefault(); const b = e.submitter || $('[type=submit]', f); busy(b, true);
-      try { await q(db().rpc('request_poster', { p_program: id, p_wishes: $('#ap-wish').value.trim() || null })); posterCard(); }
-      catch (x) { say('#ap-msg', x.message, 'bad'); busy(b, false); }
+      try { await q(db().rpc('request_poster', { p_program: id, p_wishes: find('#ap-wish').value.trim() || null })); posterCard(box, id, shown); }
+      catch (x) { tell(x.message, 'bad'); busy(b, false); }
     });
   }
+  const inDesign = () => document.body.dataset.view === 'studio-design';
   const design0 = renderDesign;
   let shown = null;
-  renderDesign = function () { design0(); if (document.body.dataset.view === 'studio-design' && ME && (D.id !== shown || card.hidden)) { shown = D.id; posterCard(); } };
-  IB.desk.draw['studio-design'] = () => { shown = null; leave['studio-design'] = () => { rest(); shown = null; }; };
+  renderDesign = function () {
+    design0();
+    if (!inDesign() || !ME || (D.id === shown && !card.hidden)) return;
+    shown = D.id;
+    if (shown) posterCard(card, shown, inDesign); else { rest(card); card.hidden = true; }
+  };
+  IB.desk.draw['studio-design'] = () => { shown = null; leave['studio-design'] = () => { rest(card); shown = null; }; };
 
   // ---------- My challenges: let the agents talk price ----------
   const OPEN = ['invited', 'receiving', 'comparing', 'selecting', 'negotiating'];

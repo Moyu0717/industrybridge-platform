@@ -46,12 +46,12 @@
     const [ex, pa] = await Promise.all([
       soft(db().from('experts').select('id,name,title,university,fields,open_to_industry,hidden').eq('claimed_by', me)),
       soft(db().from('partners').select('id,company,state,services,hidden').eq('claimed_by', me))]);
-    return [...ex.map(e => ({ kind: 'expert', id: e.id, name: e.name, sub: [e.title, e.university].filter(Boolean).join(' · '), tags: e.fields || [], hidden: e.hidden, closed: !e.open_to_industry })),
-      ...pa.map(p => ({ kind: 'partner', id: p.id, name: p.company, sub: p.state || '', tags: String(p.services || '').split(/[,;]/).map(t => t.trim()).filter(Boolean), hidden: p.hidden }))];
+    return [...ex.map(e => ({ kind: 'expert', id: e.id, name: e.name, sub: [e.title, e.university].filter(Boolean).join(' · '), text: (e.fields || []).join(', '), tags: e.fields || [], hidden: e.hidden, closed: !e.open_to_industry })),
+      ...pa.map(p => ({ kind: 'partner', id: p.id, name: p.company, sub: p.state || '', text: p.services, tags: String(p.services || '').split(/[,;]/).map(t => t.trim()).filter(Boolean), hidden: p.hidden }))];
   }
   V.profiles = myProfiles;
   const profileCard = p => `<div class="card panel"><h3 class="panel-title">${esc(p.name)}</h3><p class="muted" style="font-size:13px;margin:2px 0 10px">${esc(p.sub)}</p>
-      <div class="inv-tags">${p.tags.slice(0, 6).map(t => `<span class="mtag">${esc(t)}</span>`).join('')}</div>
+      ${p.tags.some(t => t.length > 45) ? `<p style="font-size:13.5px;margin:0">${esc(p.text)}</p>` : `<div class="inv-tags">${p.tags.slice(0, 6).map(t => `<span class="mtag">${esc(t)}</span>`).join('')}</div>`}
       <p class="bm-note" style="margin:12px 0">${p.hidden ? 'Your profile is hidden, so no company can find you.' : p.closed ? 'You have not marked yourself open to industry work.' : 'Companies are matched with you from this public profile.'}</p>
       <a class="btn ghost sm" href="profile.html?${p.kind === 'expert' ? 'e' : 'p'}=${encodeURIComponent(p.id)}">See or edit my profile</a></div>`;
 
@@ -61,7 +61,7 @@
     let profiles;
     try { [V.list, profiles] = await Promise.all([q(db().rpc('my_invitations')), myProfiles()]); }
     catch (e) { box.innerHTML = empty(esc(e.message)); return; }
-    const list = (V.list || []).map(x => ({ x, turn: state(x)[2] })).sort((a, b) => TURN[a.turn] - TURN[b.turn]);
+    const list = (V.list || []).map(x => ({ x, turn: state(x)[2] })).sort((a, b) => TURN[a.turn] - TURN[b.turn] || !!b.x.counterOpen - !!a.x.counterOpen);
     const n = t => list.filter(i => i.turn === t).length;
     const side = profiles.length ? profiles.map(profileCard).join('')
       : `<div class="card panel"><h3 class="panel-title">Link your profile</h3><p class="muted" style="font-size:13px;margin:4px 0 12px">Invitations go to a public profile. Your account is not linked to one yet, so none can reach you here.</p>

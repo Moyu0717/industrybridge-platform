@@ -55,6 +55,7 @@ import { background, BACKGROUNDS } from "./backgrounds.js";
 
 document.head.insertAdjacentHTML("beforeend", `<link rel="stylesheet" href="${POSTER_FONTS_URL}"><style>${POSTER_CSS}</style>`);
 const q = new URLSearchParams(location.search);
+if (q.get("from") === "manage") Object.assign(document.getElementById("back"), { href: "../index.html#studio-manage", textContent: "← Manage programs" });
 const $ = (s) => document.querySelector(s);
 const msg = (t) => { $("#msg").textContent = t; };
 
@@ -106,7 +107,7 @@ function draw() {
     }
   }));
   $("#choose").disabled = !poster.id || !c.length || poster.status === "approved";
-  $("#ai").hidden = !poster.id || poster.status !== "ready" || (poster.drafts ?? []).some((d) => d.kind !== "code");
+  $("#ai").hidden = !poster.id || poster.status !== "ready" || (poster.drafts ?? []).some((d) => d.kind !== "code") || !!window.IB?.trial?.on;   // the trial has no picture model
   $("#approve").disabled = !poster.id || poster.status !== "ready" || poster.chosen == null;
   if (poster.qa?.length) { $("#qa").hidden = false; $("#qa").innerHTML = "<strong>Checks</strong><br>" + poster.qa.map((x) => `${x.ok ? "✓" : "✗"} ${x.agent}: ${x.detail ?? x.check ?? ""}`).join("<br>"); }
 }

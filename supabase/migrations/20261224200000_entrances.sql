@@ -178,6 +178,12 @@ language sql stable security definer set search_path = public as $$
   where t.id = p_team and public.in_team(p_team)
 $$;
 
+-- Until now every signed-in person could read every slot, with the question a team wrote and the link of its meeting. Now only the
+-- mentor, the team that booked it and an admin can; free times come from team_mentor_slots, which leaves the link out.
+drop policy if exists mentor_slots_read on public.mentor_slots;
+create policy mentor_slots_read on public.mentor_slots for select to authenticated
+  using (mentor_id = auth.uid() or public.in_team(team_id) or public.is_admin());
+
 -- how many people wait for the agents to put them in a team (a number only), and whether the caller is one of them
 create or replace function public.hall_pool(p_program uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
