@@ -486,7 +486,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const open = await openData(c, brief, cands, props, plans[0], progs[0], jira[0]);
     if (S.ch.id !== id) return;   // another challenge, or the form, was opened while this one loaded
     const flow = open.prog ? OPEN_FLOW : FLOW, work = WORKING[c.status];
-    const first = open.prog || open.plan || open.weak || S.ch.opening === c.id;   // what to do next stands on top
+    const first = open.prog || open.plan || open.weak && open.suits || S.ch.opening === c.id;   // what to do next stands on top
     const now = !open.prog ? stepOf(c.status) : open.subs.some(s => s.final) ? 7 : open.subs.some(s => s.ai) ? 6 : open.subs.length ? 5 : 4;
     const nameOf = k => k.solver_type === 'expert' ? ((k.experts && k.experts.name) || 'Expert') : ((k.partners && k.partners.company) || 'Company');
     const inv = k => [].concat(k.invitations || [])[0] || null;
@@ -499,9 +499,9 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
         <details><summary class="og-note" style="cursor:pointer">Your problem as you wrote it</summary><p style="white-space:pre-wrap;margin-top:8px">${esc(c.problem_text)}</p></details>
         <p class="og-msg" id="og-c-msg"></p>
       </section>
-      ${first ? openHtml(c, open) : ''}
+      ${first ? openHtml(c, open, brief) : ''}
       ${open.prog ? foldHtml(c, brief, cands, nameOf) : briefHtml(c, brief) + shortHtml(c, cands, nameOf, inv)}
-      ${first ? '' : openHtml(c, open)}
+      ${first ? '' : openHtml(c, open, brief)}
       ${askedHtml(c, cands, asked, nameOf, ref)}
       ${bidsHtml(c, cands, props, nameOf, ref)}
       ${eng.length ? engHtml(eng[0]) : ''}`;
@@ -544,7 +544,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       ${cands.length ? `<p class="og-note">${cands.map(k => `${esc(nameOf(k))} ${k.score ?? '–'}/100`).join(' · ')}</p>` : ''}</div></details></section>`;
   }
   function shortHtml(c, cands, nameOf, inv) {
-    if (!cands.length) return c.status === 'shortlisted' ? `<section class="card panel og-sec" style="margin-top:12px"><h3>Shortlist</h3><p class="og-note">The Matchmaker found nobody who fits yet. Rewrite the brief or try again.</p></section>` : '';
+    if (!cands.length) return c.status === 'shortlisted' ? `<section class="card panel og-sec" id="og-short" style="margin-top:12px"><h3>Shortlist</h3><p class="og-note">The Matchmaker found nobody who fits yet. Rewrite the brief or try again.</p></section>` : '';
     const pickable = ['shortlisted', 'invited', 'receiving'].includes(c.status);
     const track = S.ch.ticks.track || (c.selected_track !== 'open' && c.selected_track) || 'research';
     const group = t => cands.filter(k => k.solver_type === (t === 'research' ? 'expert' : 'partner'));
@@ -558,7 +558,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
         <div style="flex:1"><b>${esc(nameOf(k))} <span class="og-note">· ${k.score ?? '–'}/100</span></b><small>${esc(org)}</small>
           <small>Topic ${k.fit_topic ?? '–'} · industry ${k.fit_industry ?? '–'} · recent ${k.fit_recent ?? '–'} · impact ${k.fit_impact ?? '–'} · capacity ${k.fit_capacity ?? '–'}</small>
           ${k.evidence ? `<small style="color:inherit">${esc(k.evidence)}</small>` : ''}${k.risks ? `<small>Risk: ${esc(k.risks)}</small>` : ''}</div>${out ? pill('public record · not joined') : invState(i)}</label>`; };
-    return `<section class="card panel og-sec" style="margin-top:12px">
+    return `<section class="card panel og-sec" id="og-short" style="margin-top:12px">
       <h3>Shortlist ${pill('by the Matchmaker')}</h3>
       ${pickable ? `<div class="og-acts" role="radiogroup" aria-label="Route"><label><input type="radio" name="og-track" value="research" ${track === 'research' ? 'checked' : ''}> Research: ${group('research').length} experts</label>
         <label><input type="radio" name="og-track" value="partner" ${track === 'partner' ? 'checked' : ''}> Partner: ${group('partner').length} companies</label></div>` : ''}
@@ -596,7 +596,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   const plus = n => { const x = new Date(Date.now() + n * 864e5); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   async function openData(c, brief, cands, props, plan, prog, jira) {
     const best = Math.max(0, ...cands.map(k => k.score || 0));
-    const o = { plan, prog, jira: jira && jira.issue_key, best, weak: c.status === 'shortlisted' && best < WEAK, subs: [], teams: 0, busy: !prog && !!plan && plan.status === 'generating',
+    const o = { plan, prog, jira: jira && jira.issue_key, best, suits: !brief || (brief.track_open ?? 50) >= 50, weak: c.status === 'shortlisted' && best < WEAK, subs: [], teams: 0, busy: !prog && !!plan && plan.status === 'generating',
       can: !!brief && ['briefed', 'shortlisted', 'invited', 'receiving'].includes(c.status) && !props.some(p => p.status === 'submitted') };
     if (!prog) return o;
     const [subs, teams] = await Promise.all([
@@ -610,7 +610,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     o.busy = o.subs.some(s => S.jury.waiting[s.id]);
     return o;
   }
-  function openHtml(c, o) {
+  function openHtml(c, o, brief) {
     const sec = (title, tag, body) => `<section class="card panel og-sec" id="og-open" style="margin-top:12px"><h3>${title} ${tag}</h3>${body}<p class="og-msg" id="og-o-msg"></p></section>`;
     const back = o.jira ? ` Their results come back here and to ${esc(o.jira)}.` : ' Their results come back here.';
     if (o.prog) {
@@ -649,10 +649,10 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
         <form class="og-form" id="og-o-text"><label class="field" style="margin:0">What students may read<textarea class="text-input" id="og-o-pub" rows="6" minlength="40" maxlength="500" required style="height:auto">${esc(S.ch.text || '')}</textarea></label>
         <p class="og-note">Everyone can read this, so check it: no names, no secrets. The rest of your problem stays private. The Program Designer gets only this text.</p>
         <div class="og-acts"><button class="btn primary" type="submit">Write the hackathon</button><button class="btn ghost" type="button" id="og-o-no">Cancel</button></div></form>`);
-    return sec('Open it to students', o.weak ? pill('suggested', 'ok') : '', `
-        <p>${o.weak ? (o.best ? `Nobody on the shortlist fits well: the best match is ${o.best} out of 100. ` : 'Nobody on IndustryBridge fits this problem. ') + 'Students can take the problem instead.' : 'Students can take the problem as a hackathon, instead of the experts and companies above.'} The agents write the plan and the judging rubric, teams hand in what they built, and an AI jury reads the entries.${back}</p>
+    return sec('Open it to students', o.weak && o.suits ? pill('suggested', 'ok') : '', `
+        <p>${o.weak && !o.suits ? `The Router gives the student route only ${brief.track_open} out of 100 for this problem, so try the other ways first. If you open it anyway:` : o.weak ? (o.best ? `Nobody on the shortlist fits well: the best match is ${o.best} out of 100. ` : 'Nobody on IndustryBridge fits this problem. ') + 'Students can take the problem instead.' : 'Students can take the problem as a hackathon, instead of the experts and companies above.'} The agents write the plan and the judging rubric, teams hand in what they built, and an AI jury reads the entries.${back}</p>
         ${p && p.status === 'failed' ? `<p class="og-msg bad">The last plan failed: ${esc(p.error || 'unknown error')}</p>` : ''}
-        <div class="og-acts"><button class="btn ${o.weak ? 'primary' : 'ghost'}" type="button" id="og-o-open">Open it to students</button><span class="og-note">You check the text before anyone sees it.</span></div>`);
+        <div class="og-acts"><button class="btn ${o.weak && o.suits ? 'primary' : 'ghost'}" type="button" id="og-o-open">Open it to students</button><span class="og-note">You check the text before anyone sees it.</span></div>`);
   }
   function wireOpen(c, o) {
     const on = (id, fn) => { const b = $('#' + id); if (b) b.onclick = fn; }, fail = e => { const m = $('#og-o-msg'); if (m) { m.className = 'og-msg bad'; m.textContent = e.message; } };
@@ -692,7 +692,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   }
   function wireDetail(c, cands) {
     const main = $('#og-ch-main'), msg = () => $('#og-c-msg');
-    if (S.onChallenge) S.onChallenge(c, main);   // the price-talk card (host-tools.js)
+    if (S.onChallenge) S.onChallenge(c, main, cands);   // the price talks (host-tools.js), the partner hunt (hunt.js)
     const fail = e => { const m = msg(); if (m) { m.className = 'og-msg bad'; m.textContent = e.message; } };
     main.querySelectorAll('input[name="og-track"]').forEach(r => r.onchange = () => { S.ch.ticks = { track: r.value }; challengeDetail(); });
     main.querySelectorAll('[data-tick]').forEach(t => t.onchange = () => { S.ch.ticks[t.dataset.tick] = t.checked; });

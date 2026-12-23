@@ -78,6 +78,10 @@ jobs:
         env:
           NODE_PATH: /tmp/pw/node_modules
         run: node trial/test/open.e2e.mjs http://127.0.0.1:8099/
+      - name: Nobody on the list fits, and the crew looks on the web (recorded answers)
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: node trial/test/hunt.e2e.mjs http://127.0.0.1:8099/
       - name: Signing in and registering, on a desktop and a phone (stand-in server)
         env:
           NODE_PATH: /tmp/pw/node_modules

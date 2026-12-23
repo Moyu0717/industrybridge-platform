@@ -12,6 +12,15 @@ export const HARD = {
     + 'We want everybody to understand a new notice before the next shift, and we want to see who did not, without buying a big system.',
 };
 
+/* The sample problem for the partner hunt (hunt.js): it needs a kind of company that is not on the list, so a crew of agents looks
+ * for one on the web. The companies it finds are real and only shown. */
+export const HUNTED = {
+  key: 'FAC-17', title: 'Static from our old floor is killing chips',
+  description: 'About 1 in 300 chips now fails after packing, and the lab says that static electricity killed them. The epoxy floor in our packing hall is twelve years old and worn through on the walkways. '
+    + 'Our meter shows that it no longer leads the charge away, and people get small shocks from the trolleys. Wrist straps and new mats helped a little. '
+    + 'We need a floor of about 900 square metres that leads static away for years, laid in parts so that packing never stops for longer than a weekend, and somebody who measures it afterwards and then once a year.',
+};
+
 export const ENTRIES = [
   { team: 'Team Faham (demo)', members: ['Tan Jia Hui', 'Arjun Nair', 'Farah Hanim Zulkifli'], title: 'Hear It First',
     description: 'The supervisor photographs a notice and the app splits it into short steps. One volunteer per language records the steps by voice, so no machine translation decides about safety. '

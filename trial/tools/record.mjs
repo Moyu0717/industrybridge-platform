@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createWorld } from '../world.js';
-import { HARD, SAMPLE_ENTRY } from '../hackathon.js';
+import { HARD, HUNTED, SAMPLE_ENTRY } from '../hackathon.js';
 
 export const PROGRAM_LINE = 'A 6-week hybrid hackathon at UTeM in Melaka where students cut food waste in campus canteens, teams of 3 to 5.';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -98,6 +98,12 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   const hard = () => w3.store.get('challenges').find(c => c.title === HARD.title), best = Math.max(0, ...w3.store.get('candidates').filter(k => k.challenge_id === hard().id).map(k => k.score));
   must(hard().status === 'shortlisted', HARD.key + ': ' + hard().status); say(`  best match ${best} of 100`);
   must(best < 60, `somebody fits ${HARD.key} (${best} of 100), so it cannot show what happens when nobody does: choose another problem in hackathon.js`);
+  const hunt = async (x, key, title) => {   // the crew looks on the web; the search, the pages and every answer are replayed later
+    const c = x.store.get('challenges').find(y => y.title === title); await call(x, 'hunt_partners', { p_ch: c.id });
+    const h = x.store.get('partner_hunts').at(-1), f = x.store.get('hunt_finds').filter(y => y.hunt_id === h.id); must(h.status === 'done', `${key}: the hunt ${h.status}: ${h.note}`);
+    say(`  ${key}: ${h.summary} ${f.map(y => `${y.company} ${y.score ?? '-'}`).join(', ')}`); return f.filter(y => y.verdict === 'fits').length;
+  };
+  await hunt(w3, HARD.key, HARD.title);   // whatever it finds: the visitor may press the button here too
   const text = await call(w3, 'open_text', { p_ch: hard().id }); say('  students read: ' + text);
   const pid = await call(w3, 'open_to_students', { p_ch: hard().id, p_text: text }), design = w3.store.get('ai_plans').find(p => p.id === pid);
   must(design.status === 'ready' && ['plan', 'milestones', 'rubric'].every(k => design.sections[k] === 'ready'), 'hackathon: ' + JSON.stringify(design.sections));
@@ -109,6 +115,11 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   const sent = await st.answer('POST', '/rest/v1/submissions', { prefer: 'return=representation' }, { team_id: team, program_id: gid, submitted_by: st.me, title: SAMPLE_ENTRY.title, description: SAMPLE_ENTRY.description, app_url: null, video_url: null, round: 'Round 1' });
   must(sent.status === 201, 'the student could not submit'); await st.idle();
   await read(sent.body[0].id);
+  say('a problem that needs a company from outside the list');
+  const w7 = open('company', memory(), out.story); await w7.jira.addLabel(HUNTED.key); await w7.idle();
+  const far = w7.store.get('challenges').find(c => c.title === HUNTED.title), near = Math.max(0, ...w7.store.get('candidates').filter(k => k.challenge_id === far.id && k.solver_type === 'partner').map(k => k.score));
+  must(far.status === 'shortlisted', HUNTED.key + ': ' + far.status); must(near < 60, `a company on the list fits ${HUNTED.key} (${near} of 100): choose another problem in hackathon.js`);
+  must(await hunt(w7, HUNTED.key, HUNTED.title) > 0, `nobody on the web fits ${HUNTED.key}: record again, or choose another problem`);
   say('price talks for the sample problem');
   const w4 = open('company', memory(), out.story); await call(w4, 'start_negotiation', { p_ch: ch.id });
   must(new Set(w4.store.get('offers').map(o => o.candidate_id)).size === 3, 'three agents should talk price'); say('  ' + w4.store.get('offers').filter(o => ['open', 'accepted'].includes(o.status)).map(o => `${o.side} ${o.price_rm} ${o.status}`).join(', '));

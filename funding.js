@@ -27,7 +27,7 @@
 
   const soft = async (p, d) => { try { return (await q(p)) ?? d; } catch (e) { console.warn(e.message); return d; } };
   const before = IB.organiser.onChallenge;
-  IB.organiser.onChallenge = async (c, main) => { await Promise.all([before && before(c, main), card(c, main).catch(e => console.warn('funding', e))]); };
+  IB.organiser.onChallenge = async (c, main, cands) => { await Promise.all([before && before(c, main, cands), card(c, main).catch(e => console.warn('funding', e))]); };
 
   async function card(c, main) {
     clearTimeout(st.timer);

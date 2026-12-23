@@ -3,11 +3,11 @@
  * What runs here is the server's own code: the jira-bridge function that takes a work item in, and the agents that write
  * the comments (supabase/functions/_shared/jira_bridge.ts and agents/jira_notify.ts, bundled in agents.js). The database
  * rules of 20261223100100_jira_bridge.sql and 20261223100200_jira_send.sql are repeated below for the sample.
- * The Jira site itself is a stand-in: three sample work items (table trial_jira) and the three Automation rules, played by
+ * The Jira site itself is a stand-in: four sample work items (table trial_jira) and the three Automation rules, played by
  * this file. The page always says so.
  */
 import { RestError } from './rest.js';
-import { HARD } from './hackathon.js';
+import { HARD, HUNTED } from './hackathon.js';
 
 export const JIRA_SCHEMA = {
   jira_connections: { cols: { id: 'uuid', owner_id: 'uuid', name: 'text', hook_url: 'text', create_url: 'text', active: 'boolean', last_used_at: 'timestamp with time zone', created_at: 'timestamp with time zone' },
@@ -20,7 +20,7 @@ const HOOK = 'https://api-private.atlassian.com/automation/webhooks/jira/trial/'
 const TOKEN = 'ibj_' + '0'.repeat(64), CONNECTION = '7a1b0000-0000-4000-8000-00000000fac1';
 export const LABEL = 'industrybridge';
 
-/** The company's sample Jira project: one work item whose story is already told, and two that wait for the visitor. */
+/** The company's sample Jira project: one work item whose story is already told, and three that wait for the visitor. */
 export function sampleJira(t, me, at) {
   const c = t.challenges.find(x => x.code === 'CH001');
   t.jira_connections = [{ id: CONNECTION, owner_id: me, name: 'Factory board (sample)', hook_url: HOOK + 'updates', create_url: HOOK + 'create', active: true, last_used_at: at, created_at: at }];
@@ -33,6 +33,7 @@ export function sampleJira(t, me, at) {
         + 'Typing mistakes sent two wrong lots to a customer this year. The marks are 1.2 mm high, the contrast changes with the package material, and the line gives us 80 milliseconds per part. '
         + 'We have 60,000 saved images with the typed code. We want a reader that runs next to the line and says when it is not sure, instead of guessing.' },
     { ...HARD, labels: [], comments: [], created_at: at },
+    { ...HUNTED, labels: [], comments: [], created_at: at },
   ];
 }
 
@@ -62,6 +63,7 @@ export function createJira({ rest, store, one, set, cand, me, agents, addJob, sa
       const c = hosted((one('submissions', row.submission_id) || {}).program_id);
       if (c) table === 'scores' ? queue(c.id, 'final', 'final:' + row.id, { score_id: row.id }) : queue(c.id, 'judged', 'judged:' + row.id, { review_id: row.id });
     }
+    if (table === 'partner_hunts' && op === 'UPDATE' && row.status === 'done' && before.status !== 'done') queue(row.challenge_id, 'hunt', 'hunt:' + row.id, { hunt_id: row.id });
     if (table === 'qna' && op === 'INSERT') queue(row.challenge_id, 'question', 'question:' + row.id, { qna_id: row.id });
     if (table === 'funding_drafts' && op === 'UPDATE' && row.status === 'ready' && before.status !== 'ready') queue(row.challenge_id, 'funding', 'funding:' + row.id, { draft_id: row.id });
     if (table === 'engagements' && op === 'UPDATE' && (row.milestones || []).length && !(before.milestones || []).length) queue(row.challenge_id, 'planned', 'planned:' + row.id, { engagement_id: row.id });

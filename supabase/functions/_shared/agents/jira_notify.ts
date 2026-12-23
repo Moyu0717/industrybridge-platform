@@ -75,11 +75,23 @@ async function compose(event: string, input: Record<string, unknown>, ctx: Agent
         const rows = k.filter((x) => x.solver_type === type).slice(0, 3);
         return rows.length ? ["", title, ...rows.map((x, i) => `${i + 1}. ${plain(x.solver_name, 100)}, ${plain(x.org, 120)}${x.score != null ? ` (fit ${x.score}/100)` : ""}. ${plain(x.evidence, 260)}`)] : [];
       };
-      if (!k.length) return { link, label: "", text: `IndustryBridge expert shortlist\nNobody on IndustryBridge fits this problem yet. Open it to students as a hackathon, or add detail to the work item and send it again: ${link}` };
+      // a problem that students cannot solve (a new factory floor) is not offered to them: the Router's own score decides
+      const students = ((await one("challenge_briefs", `challenge_id=eq.${ch}&select=track_open`))?.track_open ?? 50) >= 50;
+      if (!k.length) return { link, label: "", text: `IndustryBridge expert shortlist\nNobody on IndustryBridge fits this problem yet. ${students ? "Open it to students as a hackathon, let the agents look for a company on the web," : "Let the agents look for a company on the web,"} or add detail to the work item and send it again: ${link}` };
       const best = Math.max(...k.map((x) => x.score ?? 0));
       return { link, text: ["IndustryBridge expert shortlist", ...list("expert", "University experts"), ...list("partner", "Solution companies"), "",
-        best < WEAK && `Nobody fits well: the best match is ${best} out of 100. You can open the problem to students as a hackathon instead.`,
+        best < WEAK && `Nobody fits well: the best match is ${best} out of 100. ${students ? "You can open the problem to students as a hackathon instead, or let the agents look for a company on the web." : "The agents can look for a company on the web instead."}`,
         `Nobody has been contacted. ${best < WEAK ? "Choose here" : "Tick who to invite here"}: ${link}`].filter((x) => x !== false).join("\n") };
+    }
+    // the partner hunt (20261224500000_partner_hunt.sql): companies the agents found on the web. Shown, never written to.
+    case "hunt": {
+      const h = await one("partner_hunts", `id=eq.${input.hunt_id}&challenge_id=eq.${ch}&select=summary`);
+      if (!h) return null;
+      const f = await db.select("hunt_finds", `hunt_id=eq.${input.hunt_id}&verdict=neq.rejected&select=company,site,state,what,score,ask_first&order=score.desc&limit=3`);
+      return { link, label: "", text: ["IndustryBridge web search for a company", plain(h.summary, 300),
+        ...f.map((x, i) => `${i + 1}. ${plain(x.company, 100)}, ${plain([x.site, x.state].filter(Boolean).join(", "), 120)} (fit ${x.score}/100). ${plain(x.what, 200)}${x.ask_first ? ` Ask first: ${plain(x.ask_first, 180)}` : ""}`), "",
+        f.length ? "They have not joined IndustryBridge and nobody has been contacted. The proof from their own websites, and who was rejected and why, is under My challenges."
+          : "Nobody has been contacted. Who was looked at and why nobody fits is under My challenges. You can also open the problem to students there.", `The shortlist: ${link}`].join("\n") };
     }
     case "invited": {
       const k = await db.select("bridge_candidates", `challenge_id=eq.${ch}&invite_selected=is.true&select=solver_name,sent_at`);
