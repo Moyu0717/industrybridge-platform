@@ -1,0 +1,241 @@
+{
+ "id": "sponsors",
+ "title": "an organiser looks for sponsors",
+ "question": "Who could sponsor an AI hackathon in Johor Bahru for 150 students?",
+ "recorded_at": "2026-12-23T05:43:14.996Z",
+ "answer": "**Potential sponsors for an AI hackathon in Johor Bahru (≈150 students)**  \n\n| Rank | Sponsor | Score (0‑100) | Evidence (event + year) |\n|------|---------|---------------|--------------------------|\n| 1 | Google | 95 | Project 2030: MyAI Future Hackathon – Johor Bahru, 2026 |\n| 2 | TalentCorp | 90 | Project 2030: MyAI Future Hackathon – Johor Bahru, 2026 |\n| 3 | 1337 Ventures | 85 | Project 2030: MyAI Future Hackathon – Johor Bahru, 2026 |\n| 4 | Dell Technologies | 80 | UTMxHackathon’25 – Johor Bahru, 2025 |\n| 5 | AWS | 70 | Great Malaysia AI Hackathon 2025 – Kuala Lumpur (AI focus) |\n\nThese sponsors have a proven track record of supporting AI‑focused student events in Malaysia, especially in Johor Bahru.",
+ "events": [
+  {
+   "t": 189,
+   "phase": "start",
+   "kind": "run",
+   "id": "s3",
+   "origin": "127.0.0.1:8099",
+   "status": "running"
+  },
+  {
+   "t": 192,
+   "phase": "start",
+   "kind": "agent",
+   "id": "s4",
+   "parent": "s3",
+   "origin": "127.0.0.1:8099",
+   "agent": "concierge",
+   "status": "running",
+   "network": "industrybridge"
+  },
+  {
+   "t": 194,
+   "phase": "start",
+   "kind": "model_call",
+   "id": "s5",
+   "parent": "s4",
+   "origin": "127.0.0.1:8099",
+   "status": "running"
+  },
+  {
+   "t": 2097,
+   "phase": "end",
+   "kind": "model_call",
+   "id": "s5",
+   "parent": "s4",
+   "origin": "127.0.0.1:8099",
+   "status": "ok",
+   "durationMs": 1903,
+   "respModel": "openai/gpt-oss-120b"
+  },
+  {
+   "t": 2649,
+   "phase": "start",
+   "kind": "remote_fetch",
+   "id": "s9",
+   "parent": "s7",
+   "origin": "127.0.0.1:8099",
+   "peerOrigin": "neohxy.github.io",
+   "url": "https://neohxy.github.io/industrybridge-prototype/peers/sponsor-scout/sponsor_scout",
+   "status": "running"
+  },
+  {
+   "t": 2961,
+   "phase": "end",
+   "kind": "remote_fetch",
+   "id": "s9",
+   "parent": "s7",
+   "origin": "127.0.0.1:8099",
+   "peerOrigin": "neohxy.github.io",
+   "url": "https://neohxy.github.io/industrybridge-prototype/peers/sponsor-scout/sponsor_scout",
+   "status": "ok",
+   "durationMs": 312,
+   "brand": "Sponsor Scout",
+   "network": "sponsor_scout"
+  },
+  {
+   "t": 2962,
+   "phase": "start",
+   "kind": "remote_call",
+   "id": "s11",
+   "parent": "s7",
+   "origin": "127.0.0.1:8099",
+   "peerOrigin": "neohxy.github.io",
+   "method": "fetch-and-run-locally",
+   "status": "running",
+   "brand": "Sponsor Scout",
+   "network": "sponsor_scout"
+  },
+  {
+   "t": 2963,
+   "phase": "start",
+   "kind": "agent",
+   "id": "s12",
+   "parent": "s11",
+   "origin": "neohxy.github.io",
+   "agent": "sponsor_ranker",
+   "status": "running",
+   "network": "sponsor_scout"
+  },
+  {
+   "t": 3564,
+   "phase": "start",
+   "kind": "model_call",
+   "id": "s19",
+   "parent": "s12",
+   "origin": "neohxy.github.io",
+   "status": "running"
+  },
+  {
+   "t": 5369,
+   "phase": "end",
+   "kind": "model_call",
+   "id": "s19",
+   "parent": "s12",
+   "origin": "neohxy.github.io",
+   "status": "ok",
+   "durationMs": 1805,
+   "respModel": "openai/gpt-oss-120b"
+  },
+  {
+   "t": 5372,
+   "phase": "start",
+   "kind": "mcp_call",
+   "id": "s22",
+   "parent": "s21",
+   "peerOrigin": "iobdfmahakcpimtktvbv.supabase.co",
+   "method": "tools/call",
+   "url": "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/ib-data",
+   "status": "running",
+   "args": {
+    "name": "search_library",
+    "arguments": {
+     "limit": 10,
+     "query": "AI Johor Bahru"
+    }
+   }
+  },
+  {
+   "t": 5623,
+   "phase": "end",
+   "kind": "mcp_call",
+   "id": "s22",
+   "parent": "s21",
+   "peerOrigin": "iobdfmahakcpimtktvbv.supabase.co",
+   "method": "tools/call",
+   "url": "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/ib-data",
+   "status": "ok",
+   "durationMs": 252,
+   "args": {
+    "name": "search_library",
+    "arguments": {
+     "limit": 10,
+     "query": "AI Johor Bahru"
+    }
+   }
+  },
+  {
+   "t": 5627,
+   "phase": "start",
+   "kind": "model_call",
+   "id": "s26",
+   "parent": "s12",
+   "origin": "neohxy.github.io",
+   "status": "running"
+  },
+  {
+   "t": 7564,
+   "phase": "end",
+   "kind": "model_call",
+   "id": "s26",
+   "parent": "s12",
+   "origin": "neohxy.github.io",
+   "status": "ok",
+   "durationMs": 1936,
+   "respModel": "openai/gpt-oss-120b"
+  },
+  {
+   "t": 7564,
+   "phase": "end",
+   "kind": "agent",
+   "id": "s12",
+   "parent": "s11",
+   "origin": "neohxy.github.io",
+   "agent": "sponsor_ranker",
+   "status": "ok",
+   "durationMs": 4601,
+   "network": "sponsor_scout"
+  },
+  {
+   "t": 7568,
+   "phase": "end",
+   "kind": "remote_call",
+   "id": "s11",
+   "parent": "s7",
+   "origin": "127.0.0.1:8099",
+   "peerOrigin": "neohxy.github.io",
+   "method": "fetch-and-run-locally",
+   "status": "ok",
+   "durationMs": 4606,
+   "brand": "Sponsor Scout",
+   "network": "sponsor_scout"
+  },
+  {
+   "t": 7569,
+   "phase": "start",
+   "kind": "model_call",
+   "id": "s423",
+   "parent": "s4",
+   "origin": "127.0.0.1:8099",
+   "status": "running"
+  },
+  {
+   "t": 8864,
+   "phase": "end",
+   "kind": "model_call",
+   "id": "s423",
+   "parent": "s4",
+   "origin": "127.0.0.1:8099",
+   "status": "ok",
+   "durationMs": 1294,
+   "respModel": "openai/gpt-oss-120b"
+  },
+  {
+   "t": 8864,
+   "phase": "end",
+   "kind": "agent",
+   "id": "s4",
+   "parent": "s3",
+   "origin": "127.0.0.1:8099",
+   "agent": "concierge",
+   "status": "ok",
+   "durationMs": 8672,
+   "network": "industrybridge"
+  },
+  {
+   "t": 8866,
+   "phase": "end",
+   "kind": "run",
+   "id": "s3",
+   "origin": "127.0.0.1:8099",
+   "status": "ok",
+   "durationMs": 8678
+  }
+ ]
+}
