@@ -12,12 +12,13 @@
   const CFG = window.IB_SUPABASE || {};
   if (!CFG.url || (window.IB && IB.trial)) return;
   const HERE = new URL('.', document.currentScript.src).href;
-  const KEY = 'ib-trial', KEYS = ['ib-trial-db', 'ib-trial-rev', 'ib-trial-log'];
+  const KEY = 'ib-trial', SIDES = ['company', 'student', 'organiser'],
+    keys = (of, what = ['db', 'rev', 'log', 'share', 'share-rev']) => of.flatMap(k => what.map(w => `ib-trial-${w}-${k}`));
   const PEOPLE = {
     company: { label: 'Company', who: 'Nadia Ismail', home: 'challenges', role: 'client', icon: 'M4 21V9l6 4V9l6 4V5h4v16z',
-      line: 'Three bids are in for a factory problem. Compare them, bargain, pick one. Then post a problem of your own.' },
+      line: 'Three bids are in for a factory problem. Compare them, bargain, pick one. A problem nobody fits goes to students.' },
     student: { label: 'Student', who: 'Aina Sofea', home: 'discover', role: 'student', icon: 'M2 9l10-5 10 5-10 5zM6 11.5V16c3 3 9 3 12 0v-4.5M22 9v6',
-      line: 'Find a hackathon, sign up, plan the work and walk into the Meetup Hall.' },
+      line: 'Find a hackathon, sign up, plan the work, hand in an entry and walk into the Meetup Hall.' },
     organiser: { label: 'Organiser', who: 'Melaka Factory Futures Network', home: 'studio-plan', role: 'client', icon: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8',
       line: 'Turn one line into a full hackathon, and let five AI judges read the entries.' },
   };
@@ -30,15 +31,16 @@
   const onIndex = () => /\/(index\.html)?$/.test(location.pathname);
 
   /* ---------------- on, off ---------------- */
-  function start(kind, view) {
+  /** Each side stays as the visitor left it, until it is started over. The company's hackathon is also on the student side, so starting the company over clears both. */
+  function start(kind, view, over) {
     if (!PEOPLE[kind]) return;
-    if (!kv.get(KEY)) kv.set('ib-trial-role', kv.get('ib-role') || '');   // the real account's last role, put back when leaving
-    KEYS.forEach(kv.del);
+    if (!kv.get(KEY)) { kv.set('ib-trial-role', kv.get('ib-role') || ''); keys(SIDES).forEach(kv.del); }   // the real account's last role, put back when leaving
+    if (over) keys(kind === 'company' ? ['company', 'student'] : [kind]).forEach(kv.del);
     kv.set(KEY, kind); kv.set('ib-role', PEOPLE[kind].role);
-    open(/^[a-z-]+$/.test(view || '') ? view : PEOPLE[kind].home);
+    open(/^[a-z0-9-]+$/.test(view || '') ? view : PEOPLE[kind].home);
   }
   function stop() {
-    KEYS.forEach(kv.del); kv.del(KEY);
+    keys(SIDES).forEach(kv.del); kv.del(KEY);
     const was = kv.get('ib-trial-role'); was ? kv.set('ib-role', was) : kv.del('ib-role');
     kv.del('ib-trial-role');
     open('signin');
@@ -145,7 +147,7 @@
   }
   function choose() {
     const d = dialog(`<h2>${kind ? 'Switch to another side' : 'Who would you like to be?'}</h2>
-      <p>Made-up people and sample data, kept in this browser. No account, and no email is sent to anyone.${kind ? ' Switching starts that side from the beginning.' : ''}</p>
+      <p>Made-up people and sample data, kept in this browser. No account, and no email is sent to anyone.${kind ? ' Each side stays as you left it.' : ''}</p>
       <div class="tr-pick">${Object.entries(PEOPLE).map(([k, p]) => `<button type="button" data-kind="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p.icon}"/></svg><b>${p.label}</b><span>${p.line}</span></button>`).join('')}</div>`, 'Choose a side for the trial');
     d.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => start(b.dataset.kind));
   }
@@ -175,6 +177,19 @@
   };
   const link = (href, text, tab) => `<a href="${href}"${tab ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
   const at = v => (onIndex() ? '' : 'index.html') + '#' + v;
+  const act = (what, text) => `<a href="#" data-do="${what}">${text}</a>`;
+  /** A problem that is open to students: what the company can do next with it, or null when it never came that far. */
+  function openHint(t, ch) {
+    const plan = t.ai_plans.filter(p => p.challenge_id === ch.id).pop(), prog = t.programs.find(g => g.challenge_id === ch.id && g.status === 'open'), open = link(at('challenges'), 'Open your problem');
+    if (!prog) return !plan || plan.status === 'failed' ? null : plan.status === 'generating' ? 'The Program Designer is writing the hackathon from the text you approved.' : `The hackathon is written. ${open}, check the dates and publish it.`;
+    const subs = t.submissions.filter(s => s.program_id === prog.id), has = from => subs.filter(s => t.scores.some(x => x.submission_id === s.id && x.source === from)).length, enter = act('student', 'Switch to Student');
+    if (t.jobs.some(j => j.kind === 'trial.demo_entries' && ['queued', 'running'].includes(j.status))) return 'It is open. Two demo teams are signing up and handing in.';
+    if (t.jobs.some(j => j.kind === 'jury.panel' && ['queued', 'running'].includes(j.status))) return 'Five AI judges are scoring, then they debate one round. Each verdict also becomes a comment in Jira.';
+    if (!subs.length) return `Students can see it now. ${enter} and hand in an entry yourself.`;
+    if (has('ai') < subs.length) return `${subs.length} ${subs.length === 1 ? 'entry is' : 'entries are'} in. ${open} and ask the AI jury, or ${enter.replace('Switch', 'switch')} and hand in your own.`;
+    if (!has('human')) return `${open}, read what the judges said and decide. ${enter} to hand in your own entry.`;
+    return `Decided, and the ${link(at('jira'), 'work item in Jira')} says so too.`;
+  }
   /** One line: the next thing worth trying, from the state of the sample. */
   function hint(w) {
     const t = w.tables();
@@ -182,11 +197,16 @@
       const own = t.challenges.filter(c => c.owner_id === w.me && c.code !== 'CH001'), c = t.challenges.find(x => x.code === 'CH001');
       const newest = own[own.length - 1], room = 'challenge.html?ch=CH001';
       if (onIndex() && document.body.dataset.view === 'jira' && !t.jira_links.some(l => l.issue_key === 'FAC-15')) return 'This is the company’s side of Jira. Open FAC-15 and add the label industrybridge.';
+      const opened = newest && openHint(t, newest);
+      if (opened) return opened;
       if (newest && newest.status !== 'draft') {
         const s = newest.status, open = link(at('challenges'), 'Open your problem');
         const jira = t.jira_links.find(l => l.challenge_id === newest.id);
         if (/ing$/.test(s) && s !== 'receiving' && s !== 'negotiating' && s !== 'selecting') return jira ? `The agents are working on ${esc(jira.issue_key)}. Their answers come back as comments.` : 'The agents are working on your own problem, live. It takes up to a minute.';
         if (jira && s === 'shortlisted') return `The shortlist is a comment on ${esc(jira.issue_key)} now. Its link opens the page where you tick whom to invite.`;
+        const fit = s === 'shortlisted' ? Math.max(0, ...t.candidates.filter(k => k.challenge_id === newest.id).map(k => k.score || 0)) : 100;
+        if (fit < 60) return `Nobody fits this one well. ${open} and press Open it to students.`;
+        if (onIndex() && document.body.dataset.view === 'jira' && !t.jira_links.some(l => l.issue_key === 'FAC-16')) return 'Next: FAC-16, a problem that hardly anybody here fits. Open it and add the label too.';
         if (s === 'briefed') return `${open} and press Find solvers.`;
         if (s === 'shortlisted') return `${open}. Real experts are only shown here: just the ones marked “demo” can be invited.`;
         if (s === 'invited') { const i = t.invitations.find(x => x.sent_at && (t.candidates.find(k => k.id === x.candidate_id) || {}).challenge_id === newest.id); return i ? `Invited. ${link(`challenge.html?inv=${i.candidate_id}&k=trial`, 'Answer as that solver', true)} and send a bid.` : 'Invited.'; }
@@ -208,10 +228,32 @@
       if (t.ai_jury_reviews.length < 3) return `Next: the ${link(at('jury'), 'Jury panel')}. Ask the AI jury about an entry it has not read yet.`;
       return `Seen the verdicts? The final call is yours in the ${link(at('jury'), 'Jury panel')}.`;
     }
+    const fac = t.programs.filter(p => p.challenge_id && p.status === 'open').pop();   // the company side opened a problem
+    if (fac) {
+      const team = t.team_members.find(m => m.user_id === w.me && m.program_id === fac.id), sub = team && t.submissions.find(s => s.team_id === team.team_id), score = sub && t.scores.find(x => x.submission_id === sub.id);
+      if (!team) return `A factory opened a problem to students: “${esc(fac.name)}”. ${link(at('p-' + fac.id), 'Look at it')} and sign up.`;
+      if (!sub) return `You are in. Hand in an entry for “${esc(fac.name)}”: write your own, or ${act('fill', 'fill in a sample entry')} and press Submit.`;
+      if (!score) return `Handed in. ${act('company', 'Switch to Company')} and ask the AI jury about it.`;
+      return `The jury has read your entry. ${act('feedback', 'See your scores')}.`;
+    }
     const mine = t.team_members.filter(m => m.user_id === w.me && t.programs.some(p => p.id === m.program_id && p.status === 'open'));
     if (mine.length < 2) return `Open “Halal Supply Chain Hack” in ${link(at('discover'), 'Discover')} and sign up.`;
     if (!t.tasks.length) return `You are in. Add a first task in the ${link(at('planner'), 'Planner')}.`;
     return `Look for a team in the ${link(at('hall'), 'Meetup Hall')}.`;
+  }
+  /** The links in the bar that do more than open a page. */
+  async function run(what) {
+    const w = await trial.ready, t = w.tables(), fac = t.programs.filter(p => p.challenge_id && p.status === 'open').pop();
+    if (what === 'student') return start('student', fac && 'p-' + fac.id);
+    if (what === 'company') return start('company', 'challenges');
+    if (!onIndex()) { location.href = 'index.html#programs'; return; }
+    IB.openWorkspace(fac.id);
+    setTab('programs', what === 'fill' ? 'submissions' : 'feedback');
+    for (let i = 0; what === 'fill' && i < 40; i++) {
+      const f = document.getElementById('ws-sub-form');
+      if (f) { f.querySelector('#ws-sub-title').value = w.sampleEntry.title; f.querySelector('#ws-sub-desc').value = w.sampleEntry.description; f.scrollIntoView({ block: 'center' }); return; }
+      await new Promise(r => setTimeout(r, 100));
+    }
   }
   async function log() {
     const w = await trial.ready, list = w.history().slice().reverse();
@@ -220,7 +262,7 @@
       ${list.length ? `<ul class="tr-log">${list.map((a, i) => `<li><b>${esc(nameOf(a))}</b> ${esc(a.text)}${HOW[a.how] ? `<span class="tr-how ${a.how}">${HOW[a.how]}</span>` : ''}${a.mail ? `<br><button type="button" class="tr-how" data-mail="${i}" style="margin:6px 0 0;border:0;cursor:pointer;padding:5px 11px">Read the email</button>` : ''}</li>`).join('')}</ul>` : '<p>Nothing yet.</p>'}
       <div class="tr-act"><button type="button" data-a="again">Start this side over</button><button type="button" data-a="leave">Leave the trial</button></div>`, 'What happened in this trial');
     d.querySelectorAll('[data-mail]').forEach(b => b.onclick = () => { const m = list[b.dataset.mail].mail; const x = document.createElement('div'); x.className = 'tr-mail'; x.textContent = `To: ${m.to}\nSubject: ${m.subject}\n\n${m.text}`; b.replaceWith(x); });
-    d.querySelector('[data-a=again]').onclick = () => start(kind);
+    d.querySelector('[data-a=again]').onclick = () => start(kind, null, true);
     d.querySelector('[data-a=leave]').onclick = stop;
   }
 
@@ -239,6 +281,7 @@
     const el = bar.el = document.createElement('div');
     el.className = 'tr-bar'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Trial');
     el.innerHTML = `<span class="tr-tag">Trial<span> · ${PEOPLE[kind].label}</span></span><span class="tr-next" aria-live="polite">Loading the sample…</span><button type="button" data-t="log">What happened</button><button type="button" data-t="switch">Switch</button><button type="button" data-t="leave">Leave</button>`;
+    el.querySelector('.tr-next').addEventListener('click', e => { const a = e.target.closest('[data-do]'); if (a) { e.preventDefault(); run(a.dataset.do); } });
     el.querySelector('[data-t=log]').onclick = log;
     el.querySelector('[data-t=switch]').onclick = choose;
     el.querySelector('[data-t=leave]').onclick = stop;

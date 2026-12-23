@@ -6,6 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createWorld } from '../world.js';
+import { HARD, SAMPLE_ENTRY } from '../hackathon.js';
 
 export const PROGRAM_LINE = 'A 6-week hybrid hackathon at UTeM in Melaka where students cut food waste in campus canteens, teams of 3 to 5.';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -64,6 +65,23 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   must(lim, 'DX01 is not on the shortlist of FAC-15');
   await w1.answer('POST', '/rest/v1/rpc/challenge_invite', {}, { p_ch: fac.id, p_track: 'research', p_candidates: [lim.id] }); await w1.idle();
   must(w1.store.get('challenges').find(c => c.id === fac.id).status === 'invited', 'nobody was invited for FAC-15');
+  say('a problem nobody fits: opened to students');
+  const both = memory(), w3 = open('company', both, out.story), call = async (x, fn, args) => { const r = await x.answer('POST', `/rest/v1/rpc/${fn}`, {}, args); must(r.status < 300, `${fn}: ${r.body && r.body.message}`); await x.idle(); return r.body; };
+  await w3.jira.addLabel(HARD.key); await w3.idle();
+  const hard = () => w3.store.get('challenges').find(c => c.title === HARD.title), best = Math.max(0, ...w3.store.get('candidates').filter(k => k.challenge_id === hard().id).map(k => k.score));
+  must(hard().status === 'shortlisted', HARD.key + ': ' + hard().status); say(`  best match ${best} of 100`);
+  if (best >= 60) say('  WARNING: the best match is not weak, so the page does not suggest the hackathon by itself');
+  const text = await call(w3, 'open_text', { p_ch: hard().id }); say('  students read: ' + text);
+  const pid = await call(w3, 'open_to_students', { p_ch: hard().id, p_text: text }), design = w3.store.get('ai_plans').find(p => p.id === pid);
+  must(design.status === 'ready' && ['plan', 'milestones', 'rubric'].every(k => design.sections[k] === 'ready'), 'hackathon: ' + JSON.stringify(design.sections));
+  const inDays = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const gid = await call(w3, 'open_hackathon', { p_plan: pid, p_register: inDays(21), p_submit: inDays(50), p_prize: 5000 });
+  const read = async id => { await call(w3, 'request_jury', { p_submission: id }); const r = w3.store.get('ai_jury_reviews').find(x => x.submission_id === id); must(r && r.judges.length === 5, 'jury incomplete'); say(`  ${w3.store.get('submissions').find(x => x.id === id).title}: ${JSON.stringify(r.verdict.scores)} ${r.verdict.recommendation}`); };
+  for (const x of w3.store.get('submissions').filter(x => x.program_id === gid)) await read(x.id);
+  const st = open('student', both), team = await call(st, 'register_solo', { p_program: gid });   // the visitor's sample entry, from the student side
+  const sent = await st.answer('POST', '/rest/v1/submissions', { prefer: 'return=representation' }, { team_id: team, program_id: gid, submitted_by: st.me, title: SAMPLE_ENTRY.title, description: SAMPLE_ENTRY.description, app_url: null, video_url: null, round: 'Round 1' });
+  must(sent.status === 201, 'the student could not submit'); await st.idle();
+  await read(sent.body[0].id);
   say('compare'); await rpc('challenge_compare', { p_ch: ch.id }); must(status() === 'selecting', 'no comparison');
   for (const b of data.bids) {   // one plan per possible winner
     say('plan for ' + b.candidate_ref);

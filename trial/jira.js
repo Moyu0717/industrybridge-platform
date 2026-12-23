@@ -3,10 +3,11 @@
  * What runs here is the server's own code: the jira-bridge function that takes a work item in, and the agents that write
  * the comments (supabase/functions/_shared/jira_bridge.ts and agents/jira_notify.ts, bundled in agents.js). The database
  * rules of 20261223100100_jira_bridge.sql and 20261223100200_jira_send.sql are repeated below for the sample.
- * The Jira site itself is a stand-in: two sample work items (table trial_jira) and the three Automation rules, played by
+ * The Jira site itself is a stand-in: three sample work items (table trial_jira) and the three Automation rules, played by
  * this file. The page always says so.
  */
 import { RestError } from './rest.js';
+import { HARD } from './hackathon.js';
 
 export const JIRA_SCHEMA = {
   jira_connections: { cols: { id: 'uuid', owner_id: 'uuid', name: 'text', hook_url: 'text', create_url: 'text', active: 'boolean', last_used_at: 'timestamp with time zone', created_at: 'timestamp with time zone' },
@@ -19,7 +20,7 @@ const HOOK = 'https://api-private.atlassian.com/automation/webhooks/jira/trial/'
 const TOKEN = 'ibj_' + '0'.repeat(64), CONNECTION = '7a1b0000-0000-4000-8000-00000000fac1';
 export const LABEL = 'industrybridge';
 
-/** The company's sample Jira project: one work item whose story is already told, one that waits for the visitor. */
+/** The company's sample Jira project: one work item whose story is already told, and two that wait for the visitor. */
 export function sampleJira(t, me, at) {
   const c = t.challenges.find(x => x.code === 'CH001');
   t.jira_connections = [{ id: CONNECTION, owner_id: me, name: 'Factory board (sample)', hook_url: HOOK + 'updates', create_url: HOOK + 'create', active: true, last_used_at: at, created_at: at }];
@@ -31,10 +32,11 @@ export function sampleJira(t, me, at) {
       description: 'Every chip carries a laser-marked lot code. At final packing the camera cannot read about 4% of them, so two people type around 900 codes a day by hand. '
         + 'Typing mistakes sent two wrong lots to a customer this year. The marks are 1.2 mm high, the contrast changes with the package material, and the line gives us 80 milliseconds per part. '
         + 'We have 60,000 saved images with the typed code. We want a reader that runs next to the line and says when it is not sure, instead of guessing.' },
+    { ...HARD, labels: [], comments: [], created_at: at },
   ];
 }
 
-export function createJira({ rest, store, one, set, cand, me, agents, addJob, say, now, sleep, pace, site, isDemo }) {
+export function createJira({ rest, store, one, set, cand, me, agents, addJob, say, now, sleep, pace, site, isDemo, hosted }) {
   const fail = (m, code = 'P0001') => { throw new RestError(code === 'P0002' ? 404 : 400, m, code); };
   const link = ch => store.get('jira_links').find(l => l.challenge_id === ch);
   const con = id => store.get('jira_connections').find(c => c.id === id && c.active) || fail('Connection not found.', 'P0002');
@@ -51,6 +53,12 @@ export function createJira({ rest, store, one, set, cand, me, agents, addJob, sa
       const said = ['approach', 'cost_rm', 'weeks', 'support_months', 'ip_terms', 'payment_terms', 'team'];
       if (row.status === 'submitted' && (op === 'INSERT' || before.status === 'withdrawn' || said.some(k => before[k] !== row[k]))) queue(row.challenge_id, 'bid', `bid:${row.id}:${stamp()}`, { proposal_id: row.id });
       else if (op === 'UPDATE' && row.status === 'withdrawn' && before.status !== 'withdrawn') queue(row.challenge_id, 'withdrawn', `withdrawn:${row.id}:${row.bid_round}`, { proposal_id: row.id });
+    }
+    // the Open route: published, read by the AI jury, decided by the company
+    if (table === 'programs' && row.status === 'open' && (op === 'INSERT' || before.status !== 'open') && hosted(row.id)) queue(row.challenge_id, 'hackathon', 'hackathon:' + row.id, { program_id: row.id });
+    if (op === 'INSERT' && (table === 'ai_jury_reviews' || table === 'scores' && row.source === 'human')) {
+      const c = hosted((one('submissions', row.submission_id) || {}).program_id);
+      if (c) table === 'scores' ? queue(c.id, 'final', 'final:' + row.id, { score_id: row.id }) : queue(c.id, 'judged', 'judged:' + row.id, { review_id: row.id });
     }
     if (table === 'qna' && op === 'INSERT') queue(row.challenge_id, 'question', 'question:' + row.id, { qna_id: row.id });
     if (table === 'engagements' && op === 'UPDATE' && (row.milestones || []).length && !(before.milestones || []).length) queue(row.challenge_id, 'planned', 'planned:' + row.id, { engagement_id: row.id });
@@ -118,8 +126,13 @@ export function createJira({ rest, store, one, set, cand, me, agents, addJob, sa
     jira_shortlist({ p_ch }) {
       const l = link(p_ch), c = one('challenges', p_ch);
       if (!l || !c) fail('This challenge did not come from Jira.', 'P0002');
-      const b = store.get('challenge_briefs').find(x => x.challenge_id === c.id);
+      const b = store.get('challenge_briefs').find(x => x.challenge_id === c.id), g = c.program_id && one('programs', c.program_id);
+      const last = (id, source) => store.get('scores').filter(x => x.submission_id === id && x.source === source).sort((x, y) => x.judged_at < y.judged_at ? 1 : -1)[0]?.total ?? null;
       return { ok: true, status: c.status, title: c.title, selected_track: c.selected_track, issue: { key: l.issue_key, url: l.issue_url }, brief: b || null,
+        hackathon: g ? { id: g.id, name: g.name, status: g.status, shown_as: g.host_org, deadline_registration: g.deadline_registration, deadline_submission: g.deadline_submission, prize_pool_rm: g.prize_pool_rm,
+          teams: store.get('teams').filter(t => t.program_id === g.id && t.status !== 'withdrawn').length,
+          entries: store.get('submissions').filter(x => x.program_id === g.id).sort((x, y) => x.submitted_at < y.submitted_at ? -1 : 1).map(x => ({ title: x.title, team: (one('teams', x.team_id) || {}).team_name, status: x.status, submitted_at: x.submitted_at,
+            ai: last(x.id, 'ai'), final: last(x.id, 'human') })) } : null,
         candidates: store.get('candidates').filter(k => k.challenge_id === c.id).sort((x, y) => x.solver_type < y.solver_type ? -1 : x.solver_type > y.solver_type ? 1 : x.rank - y.rank).map(k => { const v = cand(k.id);
           return { id: k.id, type: k.solver_type, name: v.solver_name, org: v.org, score: k.score, evidence: k.evidence, invited: !!v.sent_at, response: v.response, only_shown: !isDemo(k) }; }) };
     },

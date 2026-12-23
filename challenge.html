@@ -239,7 +239,7 @@ function wireSolver(){
 }
 
 /* =====================================================================  CLIENT  */
-const cSig=d=>JSON.stringify((d.bids||[]).map(b=>[b.proposal_id,b.cost_rm,b.status,b.counter_status,b.counter_price,b.bid_round,b.ai_score]).concat([d.challenge.status,d.engagement&&d.engagement.milestones,(d.qna||[]).map(q=>[q.qna_id,q.answer]),d.jira&&[d.jira.status,!!d.jira.brief,d.jira.candidates.map(k=>[k.id,k.invited,k.response])]]));
+const cSig=d=>JSON.stringify((d.bids||[]).map(b=>[b.proposal_id,b.cost_rm,b.status,b.counter_status,b.counter_price,b.bid_round,b.ai_score]).concat([d.challenge.status,d.engagement&&d.engagement.milestones,(d.qna||[]).map(q=>[q.qna_id,q.answer]),d.jira&&[d.jira.status,!!d.jira.brief,d.jira.candidates.map(k=>[k.id,k.invited,k.response]),d.jira.hackathon]]));
 let CF=null; // open counter form: proposal_id
 /* A challenge that came from Jira: the person there has no login here, so the signed link also shows the brief and the shortlist. */
 let FROMJIRA=!!P.ck;const JT={track:null,ids:new Set(),asked:[]};
@@ -247,13 +247,21 @@ async function clientData(){const d=await call('clientBids',P);if(FROMJIRA)try{d
 async function loadClient(){D=await clientData();lastSig=cSig(D)}
 const JWORK={briefing:'The Scoper and the Router are writing the brief.',briefed:'The search for experts and companies starts now.',scouting:'The Matchmaker is searching experts and companies.',inviting:'The Guardian is checking opt-outs and the Messenger is writing each invitation.'};
 function jiraBrief(j){const b=j.brief;return b?`<section class="box"><h2>Brief</h2><p>${esc(b.brief_summary||'')}</p><dl class="kv" style="margin-top:12px">${b.success_kpi?`<dt>Success</dt><dd>${esc(b.success_kpi)}</dd>`:''}${b.recommended_track?`<dt>Best route</dt><dd>${{research:'University experts',partner:'Solution companies',open:'A student hackathon'}[b.recommended_track]||esc(b.recommended_track)}${b.recommend_reason?' · '+esc(b.recommend_reason):''}</dd>`:''}</dl></section>`:''}
+const WEAK=60; // below this fit out of 100 nobody fits well; same number as in the Jira comment
+function hackBox(h){return `<section class="box" id="jhack"><h2>Student hackathon <span class="note" style="font-weight:400">· ${h.entries.length} ${h.entries.length===1?'entry':'entries'}</span></h2><p><b>${esc(h.name)}</b></p>
+  ${h.entries.length?`<ul class="list" style="margin-top:10px">${h.entries.slice().sort((a,b)=>(b.ai||-1)-(a.ai||-1)).map(e=>`<li><b>${esc(e.title)}</b> <span class="note">· ${esc(e.team||'Team')}</span><br>${e.final!=null?`<span class="pill g">Your decision: ${esc(e.status)}, ${esc(e.final)}/30</span>`:e.ai!=null?`<span class="pill">AI jury ${esc(e.ai)}/30</span>`:'<span class="note">The AI jury has not read it yet.</span>'}</li>`).join('')}</ul>`:'<p class="note" style="margin-top:8px">No entry yet. Teams sign up and hand in on IndustryBridge; this page updates by itself.</p>'}
+  <div class="btns"><button class="lime" data-site="challenges">Read the entries and decide</button></div><p class="note">Asking the jury and deciding need your IndustryBridge sign-in.</p></section>`}
+function openBox(j){const best=Math.max(0,...j.candidates.map(k=>k.score||0));if(j.status!=='shortlisted'||best>=WEAK)return '';
+  return `<section class="box" id="jopen"><h2>${best?'Nobody fits well':'Nobody fits yet'}</h2><p>${best?`The best match is ${best} out of 100. `:''}Students can take the problem instead: the agents write a hackathon from the brief, teams hand in what they built, an AI jury reads the entries, and the results come back to ${esc(j.issue.key)}.</p>
+  <div class="btns"><button class="lime" data-site="challenges">Open it to students</button></div><p class="note">This needs your IndustryBridge sign-in, because everyone can read a hackathon. You check the text before it is public.</p></section>`}
 function jiraPick(j){
+  if(j.hackathon)return hackBox(j.hackathon);
   if(!['shortlisted','invited','receiving'].includes(j.status))return '';
   const of=t=>j.candidates.filter(k=>k.type===(t==='research'?'expert':'partner'));
-  if(!j.candidates.length)return `<section class="box"><h2>Shortlist</h2><p class="note">Nobody on IndustryBridge fits this problem yet. Add detail to ${esc(j.issue.key)} in Jira and add the label again.</p></section>`;
+  if(!j.candidates.length)return openBox(j)+`<section class="box"><h2>Shortlist</h2><p class="note">Nobody on IndustryBridge fits this problem yet. You can also add detail to ${esc(j.issue.key)} in Jira and add the label again.</p></section>`;
   const can=x=>of(x).some(k=>!k.only_shown),best=j.brief&&j.brief.recommended_track==='partner'?'partner':'research',other=best==='partner'?'research':'partner';
-  const t=JT.track=JT.track||j.selected_track||(can(best)||!can(other)?best:other),left=of(t).some(k=>!k.invited),held=j.candidates.filter(k=>JT.asked.includes(k.id)&&!k.invited);
-  return `<section class="box" id="jpick"><h2>Whom do you want to invite?</h2><p class="note">Nobody is contacted before you press the button. Each one gets a single email from IndustryBridge.</p>
+  const t=JT.track=JT.track||(j.selected_track!=='open'&&j.selected_track)||(can(best)||!can(other)?best:other),left=of(t).some(k=>!k.invited),held=j.candidates.filter(k=>JT.asked.includes(k.id)&&!k.invited);
+  return openBox(j)+`<section class="box" id="jpick"><h2>Whom do you want to invite?</h2><p class="note">Nobody is contacted before you press the button. Each one gets a single email from IndustryBridge.</p>
     <div class="seg" style="margin:12px 0">${[['research','University experts'],['partner','Solution companies']].map(x=>`<label><input type="radio" name="jt" value="${x[0]}" ${t===x[0]?'checked':''}> ${x[1]} (${of(x[0]).length})</label>`).join('')}</div>
     <ul class="list">${of(t).map(k=>`<li><label class="check" style="margin:0"><input type="checkbox" data-jk="${esc(k.id)}" ${k.invited?'checked disabled':k.only_shown?'disabled':JT.ids.has(k.id)?'checked':''}><span><b>${esc(k.name)}</b> <span class="note">· ${k.score==null?'–':esc(k.score)}/100${k.org?' · '+esc(k.org):''}</span>${k.invited?` <span class="pill g">${k.response?esc(k.response):'Invited'}</span>`:''}${k.evidence?`<br><span class="note">${esc(k.evidence)}</span>`:''}</span></label></li>`).join('')||'<li class="note">Nobody on this route.</li>'}</ul>
     ${of(t).some(k=>k.only_shown)?'<p class="note" style="margin-top:10px">In the trial, real people and companies are only shown. The ones marked “demo” can be invited, and no email leaves this browser.</p>':''}
@@ -261,6 +269,7 @@ function jiraPick(j){
     <div class="btns"><button class="lime" id="jinvite" ${left?'':'disabled'}>Invite the ticked ${t==='research'?'experts':'companies'}</button></div><p class="err" id="jerr"></p></section>`;
 }
 function wireJira(){
+  document.querySelectorAll('[data-site]').forEach(b=>b.onclick=()=>{try{sessionStorage.setItem('ib-open-ch',D.challenge.challenge_id)}catch(e){}location.href='index.html#'+b.dataset.site});   // My challenges opens on this one
   document.querySelectorAll('[name=jt]').forEach(i=>i.onchange=()=>{JT.track=i.value;JT.ids.clear();render()});
   document.querySelectorAll('[data-jk]').forEach(i=>i.onchange=()=>{i.checked?JT.ids.add(i.dataset.jk):JT.ids.delete(i.dataset.jk)});
   const b=$('jinvite');if(b)b.onclick=async()=>{
@@ -273,7 +282,7 @@ function cHero(){
   const now=sel?4:bids.some(b=>b.counterOpen||/accepted|revised/i.test(b.counter_status))?2:bids.length?1:0;
   return `<div class="eyebrow">Client · Bid Room${/^[0-9a-f-]{36}$/i.test(c.challenge_id)?'':' · '+esc(c.challenge_id)}</div><h1>${esc(c.title)}</h1>
   <div class="pills">${D.jira?`<span class="pill g">From Jira · ${esc(D.jira.issue.key)}</span>`:''}${c.owner_org?`<span class="pill">${esc(c.owner_org)}</span>`:''}${c.budget_band?`<span class="pill">Budget ${esc(c.budget_band)}</span>`:''}${c.bid_deadline?`<span class="pill o">Bids close ${date(c.bid_deadline)}</span>`:''}<span class="pill g">${esc(c.status)}</span></div>
-  ${D.jira?track(['Brief','Shortlist','Invited','Bids in','Counter-offer','Selected'],now||bids.length?now+2:{invited:2,inviting:2,shortlisted:1,scouting:1}[D.jira.status]||0):track(['Invited','Sealed bids in','Counter-offer','Selected'],now)}`;
+  ${D.jira&&D.jira.hackathon?track(['Brief','Shortlist','Open to students','Entries','AI jury','Your decision'],(h=>h.entries.some(e=>e.final!=null)?5:h.entries.some(e=>e.ai!=null)?4:h.entries.length?3:2)(D.jira.hackathon)):D.jira?track(['Brief','Shortlist','Invited','Bids in','Counter-offer','Selected'],now||bids.length?now+2:{invited:2,inviting:2,shortlisted:1,scouting:1}[D.jira.status]||0):track(['Invited','Sealed bids in','Counter-offer','Selected'],now)}`;
 }
 function cBid(b,decided){
   const P_=b.solver_type==='Partner',win=b.decision==='selected',cf=CF===b.proposal_id;
@@ -319,6 +328,9 @@ function clientPage(){
     ${c.compare_summary?`<p style="margin-top:14px"><b>Proposal Analyst:</b> ${esc(c.compare_summary)}</p>`:''}
     <div style="margin-top:10px">${bids.length?bids.map(b=>cBid(b,!!sel)).join(''):'<p class="note">No bids yet. Invited solvers bid from the link in their email; this page updates by itself.</p>'}</div><p class="err" id="err"></p></section>`}`;
   const lo=bids.length?Math.min(...bids.map(b=>num(b.cost_rm))):0;
+  if(j&&j.hackathon&&!sel){const h=j.hackathon;return page(cHero(),main,`<section class="box statusbox ok"><div class="panel-k">Student hackathon</div><div class="big">${h.entries.length} ${h.entries.length===1?'entry':'entries'}</div>
+    <dl class="mini"><dt>Teams</dt><dd>${esc(h.teams)}</dd><dt>Shown as</dt><dd>${esc(h.shown_as||'–')}</dd><dt>Sign-ups close</dt><dd>${date(h.deadline_registration)}</dd><dt>Entries close</dt><dd>${date(h.deadline_submission)}</dd>${h.prize_pool_rm!=null?`<dt>Prize</dt><dd>${rm(h.prize_pool_rm)}</dd>`:''}</dl></section>
+    <section class="box"><div class="panel-k">How it works</div><ol class="steps"><li><span><b>Teams</b> find the hackathon on Discover, sign up and hand in there.</span></li><li><span><b>Five AI judges</b> score an entry when you ask them, and keep the dissent.</span></li><li><span><b>You decide.</b> Each result is also a comment on ${esc(j.issue.key)} in Jira.</span></li></ol></section>`)}
   const side=`<section class="box statusbox ${sel?'ok':'wait'}"><div class="panel-k">Bid Room</div><div class="big">${bids.length} bid${bids.length===1?'':'s'}</div>
     <dl class="mini">${lo?`<dt>Lowest</dt><dd>${rm(lo)}</dd>`:''}${m?`<dt>Market</dt><dd>${rm(m[0])} – ${rm(m[1])}</dd>`:''}${c.bid_deadline?`<dt>Bids close</dt><dd>${date(c.bid_deadline)}</dd>`:''}<dt>Status</dt><dd>${esc(c.status)}</dd></dl></section>
     <section class="box"><div class="panel-k">How it works</div><ol class="steps"><li><span><b>Accept this bid</b> selects the solver and closes the Bid Room.</span></li><li><span><b>Counter-offer</b> sends one final price and terms; the solver accepts, revises or withdraws.</span></li><li><span>Everything here also shows ${j?'as comments on '+esc(j.issue.key)+' in Jira':'in the IndustryBridge app'}.</span></li></ol></section>`;
