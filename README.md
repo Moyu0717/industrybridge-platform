@@ -133,10 +133,10 @@ AI coding assistants helped us write code. The ideas, choices and testing are ou
 
 Every push runs all of this ([workflow](.github/workflows/tests.yml)):
 
-- 104 tests of the agents, the router and the bridge
+- 105 tests of the agents, the router and the bridge
 - more than 500 checks of the migrations and access rules on an in-memory Postgres
 - 75 tests of the Jira app
-- 78 checks of the trial, plus a browser test that plays all seven sides, the Jira comments, and a phone
+- 79 checks of the trial, plus a browser test that plays all seven sides, the Jira comments, and a phone
 - browser tests of the agents page, including a hostile partner that must get nothing
 
 ## Limits we know about
