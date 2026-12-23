@@ -124,6 +124,15 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
     must(w2.store.get('engagements')[0].milestones.length >= 3, 'no milestones');
   }
 
+  say('drafts for government funding');
+  {
+    const w7 = open('company', kv.copy());
+    for (const [scheme, ref] of [['pprn', 'DX01'], ['crest', 'DX01'], ['smart_tech_up', 'DP01'], ['smart_tech_up', 'DP02']]) {   // what a visitor is likely to ask for
+      const id = await call(w7, 'request_funding_draft', { p_ch: ch.id, p_scheme: scheme, p_proposal: w7.store.get('proposals').find(x => x.candidate_id === by(ref).id).id }), d = w7.store.get('funding_drafts').find(x => x.id === id);
+      must(d.status === 'ready' && d.draft.sections.length === 6, `funding ${scheme} ${ref}: ${d.error || d.status}`); say(`  ${ref} ${scheme}: ${d.draft.title}${d.draft.removed.length ? ', numbers taken out: ' + d.draft.removed.join(', ') : ''}`);
+    }
+  }
+
   /* ---- the organiser: one line to a program, and the AI jury ---- */
   w = open('organiser', memory());
   say('program'); await rpc('request_program_design', { p_brief: PROGRAM_LINE });

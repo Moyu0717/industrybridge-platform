@@ -135,6 +135,30 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   check('jira: and then follows the same path', w.store.get('challenges').find(x => x.id === mine.id).status === 'shortlisted' && /IndustryBridge brief/.test(text('FAC-17')));
   check('jira: nothing is sent to an Atlassian address', !seen.some(u => /atlassian/.test(u)));
 }
+{   // the funding step: rules in code, a draft on request, a comment in Jira
+  const seen = [], { w } = world('company', { seen }), c = w.store.get('challenges').find(x => x.code === 'CH001'), bid = n => w.store.get('proposals').find(p => (w.cand(p.candidate_id) || {}).solver_name.includes(n)).id;
+  const rpc = (fn, args) => w.answer('POST', '/rest/v1/rpc/' + fn, {}, args), draft = id => w.store.get('funding_drafts').find(d => d.id === id), text = () => w.jira.items().find(i => i.key === 'FAC-12').comments.map(x => x.text).join('\n===\n');
+  check('funding: the sample company has answered the questions', (await get(w, `funding_facts?select=facts&challenge_id=eq.${c.id}`)).body[0].facts.staff === 180);
+  const id = (await rpc('request_funding_draft', { p_ch: c.id, p_scheme: 'pprn', p_proposal: bid('Lim') })).body; await w.idle();
+  const d = draft(id);
+  check('funding: a draft with the money from the rules', d.status === 'ready' && d.draft.sections.length === 6 && d.draft.cost_rm === 48000 && d.draft.grant_rm === 24000 && d.draft.own_rm === 24000, JSON.stringify(d).slice(0, 300));
+  check('funding: the sample draft is replayed', seen.length === 0, seen.join());
+  check('funding: Jira gets one comment, and it says that nothing was sent', text().match(/^IndustryBridge funding$/gm)?.length === 1 && /could pay RM 24,000[\s\S]*Nothing was sent to an agency/.test(text()), text().slice(-500));
+  const no = (await rpc('request_funding_draft', { p_ch: c.id, p_scheme: 'pprn', p_proposal: bid('Lensa') })).body; await w.idle();
+  check('funding: a scheme that does not fit is refused without a model', draft(no).status === 'failed' && /does not fit this project/.test(draft(no).error) && seen.length === 0, draft(no).error);
+  check('funding: bad answers and unknown schemes are refused', (await rpc('save_funding_facts', { p_ch: c.id, p_facts: { sector: 'x' } })).status >= 400 && (await rpc('request_funding_draft', { p_ch: c.id, p_scheme: 'dtd', p_proposal: bid('Lim') })).status >= 400);
+  await rpc('save_funding_facts', { p_ch: c.id, p_facts: { sector: 'manufacturing', sales: 's4', stage: 'trial', staff: 40, years: 5, malaysian: true, product: true } });
+  const small = (await rpc('request_funding_draft', { p_ch: c.id, p_scheme: 'pprn', p_proposal: bid('Lim') })).body; await w.idle();
+  check('funding: other answers, other money', draft(small).draft.grant_rm === 33600, JSON.stringify(draft(small)).slice(0, 200));
+  const st = world('student').w; check('funding: a student sees none of it', (await get(st, 'funding_facts?select=facts')).body.length === 0);
+}
+{
+  const { w } = world('company', { fail: () => true }), c = w.store.get('challenges').find(x => x.code === 'CH001');
+  await w.answer('POST', '/rest/v1/rpc/save_funding_facts', {}, { p_ch: c.id, p_facts: { sector: 'manufacturing', sales: 's4', stage: 'lab', staff: 40, years: 5, malaysian: true, product: true } });
+  const id = (await w.answer('POST', '/rest/v1/rpc/request_funding_draft', {}, { p_ch: c.id, p_scheme: 'pemacu', p_proposal: w.store.get('proposals')[0].id })).body; await w.idle();
+  const d = w.store.get('funding_drafts').find(x => x.id === id);
+  check('funding: models busy, and the page can say so', d.status === 'failed' && /busy/.test(d.error), JSON.stringify(d));
+}
 {   // the Open route: nobody fits, students get it, both sides of the trial see the same hackathon
   const seen = [], kv = memory(), { w } = world('company', { kv, seen }), side = kind => createWorld({ data, recorded: story, kind, kv, net: mockNet({ seen }), pace: 0 });
   const rpc = (x, fn, args = {}) => x.answer('POST', '/rest/v1/rpc/' + fn, {}, args), text = () => w.jira.items().find(i => i.key === HARD.key).comments.map(c => c.text).join('\n===\n');

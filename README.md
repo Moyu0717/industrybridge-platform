@@ -36,6 +36,7 @@ The trial needs no sign-up. It uses made-up people and sample data, stays in you
 | [Company, Jira bridge](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company#jira) | Open `FAC-15`, press **Add the label industrybridge**. Then follow the link in the shortlist comment and invite Dr. Lim. | Brief, shortlist and invitation arrive as comments on the work item |
 | [Company, a problem nobody fits](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company#jira) | Open `FAC-16` and add the label. Follow the bar at the bottom: **Open it to students**, check the text, publish. Then ask the AI jury, or switch to Student and hand in an entry yourself. | Nobody scores high enough for the shortlist, and the comment says so. The problem becomes a student hackathon, and every verdict comes back to the same work item |
 | [Company, bids](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company) | Open `CH001` under **My challenges**, press **Compare the bids**, then accept one or send a counter-offer. | Three sealed bids scored against the brief, then a plan with milestones |
+| Company, government money | In the same problem, scroll to **Government funding**. Switch between the bids, open a scheme, press **Write a draft**. | Nine Malaysian schemes checked against the company, the problem and the solver: what fits, whether it is open today, what the company still pays, and a first draft of the application |
 | Company, your own problem | **My challenges**, **Post a new problem**, write anything. | A live brief from the public AI router, usually within seconds |
 | [Organiser](https://moyu0717.github.io/industrybridge-platform/index.html?trial=organiser) | Open the draft in **Program plan** and create the program, add the dates in **Design & publish**, publish it. | One line becomes a hackathon that students can find and join |
 | Organiser, judging | **Jury panel**, ask the AI jury about an entry. | Five judges who debate, with the dissent kept |
@@ -70,6 +71,7 @@ The trial needs no sign-up. It uses made-up people and sample data, stays in you
 | Guardian, Messenger | The Guardian is plain code: opt-outs, one invitation a week, contact address. The Messenger writes the email |
 | Proposal Analyst | Scores the sealed bids against the brief, lists strengths, gaps and questions to ask, and recommends one |
 | Project Planner | Milestones for the bid that was accepted |
+| Funding Writer | Drafts the application for a government scheme from the brief and one bid. Who qualifies, the dates and the money are plain code (`_shared/funding.js`), not AI |
 | Program Designer | One line to a hackathon: plan, milestones, rubric, poster text and outreach in English and Malay |
 | Jury | Five judges score alone, debate one round, and a chair writes the consensus and keeps the dissent |
 | Team Builder, Negotiators, Poster Designer, Red-team Auditor | Balanced student teams, price talks within limits, posters, attacks on our own agents |
@@ -85,6 +87,7 @@ AI, and ILMU, a Malaysian model. Gemini and OpenRouter see public text only.
 - The model scores people taken from the database. It cannot add a name.
 - Nobody is contacted until a person ticks them. Opted-out people and anyone invited in the last seven days are held back.
 - A solver's price floor and a company's private target and ceiling are applied by code and are never in a prompt.
+- Government funding: a scheme that does not fit gets no draft, and a number that nobody gave is taken out of the draft. Nothing is sent to an agency.
 - Row-level security: a solver sees only its own bid; a visitor sees only the public library.
 - The chat agents only propose changes; the visitor confirms each one, and the server checks the role again.
 - Agents from other websites are switched off in this version.
@@ -118,6 +121,7 @@ We enter the **Open Innovation** track: the project joins industry, research and
 - The agents page with a live map of who is working, and permission questions in plain words
 - Publishing: a program made from one line gets its dates and prize, goes live and shows up on Discover
 - Pages for the server's older jobs that had none: price talks between agents and what your own agent may do, teams suggested by the agents, posters, booking a mentor
+- **Government funding**: rules for nine Malaysian schemes with a link to each official page, a check for every bid, and an agent that drafts the application
 - **One sign-in and a registration form**: a new account says who it is and picks a role before the site opens. Nobody can pick admin, and the database enforces that
 - Invitations and an admin overview from real rows, asking an admin for a role, applying as a mentor, claiming a competition, and an email when a new competition opens
 - Search by meaning for confidential problems, quotas for Jira sites, notifications worked out from real rows, and repairs to the student, mentor and organiser pages and the phone layout
@@ -134,10 +138,10 @@ AI coding assistants helped us write code. The ideas, choices and testing are ou
 
 Every push runs all of this ([workflow](.github/workflows/tests.yml)):
 
-- 105 tests of the agents, the router and the bridge
-- more than 500 checks of the migrations and access rules on an in-memory Postgres
+- 120 tests of the agents, the router and the bridge
+- more than 600 checks of the migrations and access rules on an in-memory Postgres
 - 75 tests of the Jira app
-- 79 checks of the trial, plus a browser test that plays all seven sides, the Jira comments, and a phone
+- 88 checks of the trial, plus a browser test that plays all seven sides, the Jira comments, and a phone
 - a browser test of signing in and registering, against a stand-in server
 - browser tests of the agents page, including a hostile partner that must get nothing
 
@@ -146,6 +150,7 @@ Every push runs all of this ([workflow](.github/workflows/tests.yml)):
 - The AI runs on free model quotas. At a busy moment a live answer can take longer or fail; the page says so and you can try again.
 - Expert data is a sample: 94 Malaysian researchers (OpenAlex, 362 papers) and 22 solution companies from public records, plus 8 fictional experts and 2 fictional companies. The real ones have not joined: the shortlist says so, and the database refuses an email address for them until they claim their profile.
 - The AI's scores are a first reading. The page always says that a person decides.
+- The funding rules were read on the official pages on 23 December 2026 and change every few months. The page shows that day, links to every source, and says "check first" where a rule leaves room. SIRIM publishes no share for Smart Tech-Up, so that amount comes from the press.
 - The Proposal Analyst can see who sent a bid. It is told to judge only what the bid says, but the names are not hidden from it yet.
 - A signed link in Jira works for anyone who can read that work item, so use a space only the right people can see.
 - Jira Free includes 150 automation steps a month. We estimate 25 to 40 per problem.
@@ -178,7 +183,7 @@ Never put an API key in a page or in this repository. The server keeps its keys 
 | Path | What |
 | --- | --- |
 | `index.html`, `student.js`, `organiser.js`, `staff.js`, `notices.js` | the website; its pictures are in `art/` and `landing/` |
-| `solver.js`, `offers-room.js`, `team-help.js`, `host-tools.js`, `register.js`, `requests.js`, `bridge-admin.js` | invitations and price talks, team and mentor time, posters, registering, asking for a role, the admin overview (`desk.js` holds what they share) |
+| `solver.js`, `offers-room.js`, `team-help.js`, `host-tools.js`, `register.js`, `requests.js`, `funding.js`, `bridge-admin.js` | invitations and price talks, government funding, team and mentor time, posters, registering, asking for a role, the admin overview (`desk.js` holds what they share) |
 | `jira-bridge.js`, `challenge.html` | the Jira bridge page, and the page behind the signed links |
 | `trial.js`, `trial/` | the trial: stand-in database, stand-in Jira, bundled agents, recorded answers |
 | `agents/` | the chat agents and their map. `agents/runtime/` comes from nsDeploy (Apache-2.0) |

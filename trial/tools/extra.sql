@@ -12,6 +12,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-4000-8000-00000000d0f2', 'new2@demo.industrybridge.test', '{"full_name":"Grace Tan (demo)"}'),
   ('00000000-0000-4000-8000-00000000d0f3', 'new3@demo.industrybridge.test', '{"full_name":"Nurul Huda (demo)"}');
 update public.profiles set is_demo = true where email like '%@demo.industrybridge.test';
+update public.profiles set registered_at = created_at where registered_at is null;   -- the demo people filled in the registration form long ago (20261224400000)
 insert into public.user_roles (user_id, role) values
   ('00000000-0000-4000-8000-00000000d0e1', 'expert'), ('00000000-0000-4000-8000-00000000d001', 'partner'),
   ('00000000-0000-4000-8000-00000000d002', 'partner'), ('00000000-0000-4000-8000-00000000d0ad', 'admin') on conflict do nothing;
@@ -77,3 +78,8 @@ insert into public.claim_requests (id, program_id, user_id, organisation, offici
   ('00000000-0000-4000-8000-0000000c0004', '00000000-0000-4000-8000-0000000b0003', '00000000-0000-4000-8000-00000000d0f3', 'Klang River Volunteers (demo)', 'hello@klang-river.test', 'https://example.org/klang-river/team',
    'We organise this hack. We would like to run the sign-ups here.', '2026-12-22 05:00+00');
 insert into public.optouts (email, scope, topic, reason) values ('dx09@demo.industrybridge.test', 'topic', 'Soldering', 'Not my field any more.') on conflict do nothing;
+
+-- ---------- the company's answers for the funding step (8.10): a medium factory with a product on the market ----------
+insert into public.funding_facts (challenge_id, facts, saved_by)
+  select id, '{"sector": "manufacturing", "sales": "s6", "stage": "trial", "staff": 180, "years": 12, "kwh": null, "malaysian": true, "big_group": false, "product": true, "other_grant": false}', owner_id
+  from public.challenges where code = 'CH001';

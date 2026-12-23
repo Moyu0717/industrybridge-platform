@@ -1,7 +1,7 @@
 // The one-click trial as a visitor uses it, in a browser.
 //   node trial/test/trial.e2e.mjs [http://127.0.0.1:8099/]        the models are stand-ins, no other request may leave the page
 //   node trial/test/trial.e2e.mjs http://127.0.0.1:8099/ live     one new problem, answered by the real public model router
-//   ONLY=start,company,organiser,student,phone,talks,poster,team,solvers,mentor,admin   just these parts (they do not depend on each other)
+//   ONLY=start,company,organiser,student,phone,talks,funding,poster,team,solvers,mentor,admin   just these parts (they do not depend on each other)
 // Serve the repo root first: python3 -m http.server 8099
 import { createRequire } from 'node:module';
 import { mockNet } from './mock-net.mjs';
@@ -116,7 +116,7 @@ if (LIVE) {
   await asks.close();
   await page.goto(BASE + 'challenge.html?ch=CH001');
   await page.locator('[data-accept]').first().click(); await page.locator('[data-accept]').first().click();   // asks for a second tap
-  await page.waitForSelector('.tr-bar >> text=The milestones are in', { timeout: 30000 });
+  await page.waitForSelector('.tr-bar >> text=has the milestones and', { timeout: 30000 });
   await page.goto(BASE + 'live.html?ch=CH001'); await page.waitForSelector('text=/^Week \\d+/', { timeout: 20000 }).catch(() => {});
   ok('company: the live view shows the selected solver', /Week \d+/i.test(await page.textContent('body')), (await page.innerText('body')).slice(0, 700));
   await page.goto(BASE + 'index.html#jira'); await page.waitForSelector('#jb-standin');
@@ -223,6 +223,41 @@ if (LIVE) {
   ok('price talks: a person accepts, no agent does', await page.waitForSelector('.pill.accepted', { timeout: 30000 }).then(() => true, () => false));
   ok('price talks: the sample story needs no model call', v.seen.model === 0, String(v.seen.model));
   ok('price talks: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.done();
+  }
+
+  if (part('funding')) for (const phone of [false, true]) {
+  /* ---- company: which government money can pay a part, before and after the choice ---- */
+  const at = phone ? 'funding on a phone' : 'funding';
+  v = await visitor(phone ? { width: 390, height: 844 } : undefined); page = v.page;
+  await v.pick('company', '#fd-card');
+  const card = page.locator('#fd-card'), row = id => card.locator(`[data-fd="${id}"]`), says = () => card.innerText();
+  ok(`${at}: three bids, each with what a scheme could pay`, await card.locator('[data-pick]').count() === 3 && /up to RM 24,000\s+PPRN 2\.0, when it opens again/.test(await says()), (await says()).slice(0, 900));
+  ok(`${at}: an expert opens the university schemes`, await row('pprn').isVisible() && await row('dtd').isVisible() && !await row('smart_tech_up').count());
+  await card.locator('[data-pick]:has-text("Lensa")').click();
+  ok(`${at}: a solution company opens other ones, and the page says why PPRN is gone`, await row('smart_tech_up').isVisible() && !await row('pprn').count() && /PPRN 2\.0: It pays university researchers/.test(await card.locator('[data-fd=no]').textContent()));
+  await card.locator('[data-pick]:has-text("Lim")').click(); await row('pprn').locator('summary').click(); await v.shot(phone ? 'funding-phone' : 'funding');
+  await row('pprn').locator('[data-draft]').click();
+  const draft = card.locator('[data-fd^="d-"]');
+  ok(`${at}: the draft comes, with the money from the bid and the rules`, await draft.waitFor({ timeout: 30000 }).then(() => true, () => false) && /RM 48,000 in all\. From the scheme: RM 24,000\. From the company: RM 24,000\. 16 weeks\./.test(await draft.innerText()), await says());
+  await v.shot(phone ? 'funding-draft-phone' : 'funding-draft');
+  ok(`${at}: no page wider than the screen`, await v.wide() <= 0, String(await v.wide()));
+  await page.click('#fd-edit'); await page.uncheck('#fd-malaysian'); await page.click('#fd-form [type=submit]'); await page.waitForSelector('#fd-edit');
+  ok(`${at}: other answers change the result at once`, /PPRN 2\.0: Your company must be at least 51% Malaysian/.test(await card.locator('[data-fd=no]').textContent()), await says());
+  await page.click('#fd-edit'); await page.fill('#fd-staff', ''); await page.click('#fd-form [type=submit]');
+  ok(`${at}: a missing answer is asked for`, /answer all five/.test(await page.textContent('#fd-form-msg')));
+  await page.fill('#fd-staff', '180'); await page.check('#fd-malaysian'); await page.click('#fd-form [type=submit]'); await page.waitForSelector('#fd-edit');
+  if (!phone) {
+    await page.goto(BASE + 'challenge.html?ch=CH001'); await page.click('text=Check it in My challenges >> a'); await page.waitForSelector('#fd-card');
+    await page.goto(BASE + 'challenge.html?ch=CH001'); await page.click('.bidrow:has-text("Dr. Lim") [data-accept]'); await page.click('.bidrow:has-text("Dr. Lim") [data-accept]'); await page.waitForSelector('text=Selected');
+    await page.waitForSelector('.tr-bar >> text=the government funding that could pay a part', { timeout: 30000 }).catch(() => {});
+    await page.goto(BASE + 'index.html#challenges'); await page.waitForSelector('#fd-card');
+    ok('funding: after the choice only the selected solver is left', !await card.locator('[data-pick]').count() && /Dr\. Lim Shu Fen \(demo expert\), RM 48,000, 16 weeks/.test(await says()), (await says()).slice(0, 700));
+    await v.go('jira', '.view:not([hidden]) >> text=FAC-12'); const told = await page.evaluate(() => JSON.parse(localStorage.getItem('ib-trial-db-company')).tables.trial_jira.find(i => i.key === 'FAC-12').comments.map(c => c.text).join('\n'));
+    ok('funding: the work item has the comment about the draft and the reminder before signing', /IndustryBridge funding\nA first draft of an application for PPRN 2\.0/.test(told) && /Before you sign: a government scheme may pay a part/.test(told), told.slice(-700));
+  }
+  ok(`${at}: the sample story needs no model call`, v.seen.model === 0, String(v.seen.model));
+  ok(`${at}: nothing left the page, no page error`, !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
   await v.done();
   }
 
