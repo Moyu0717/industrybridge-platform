@@ -5,7 +5,8 @@
 --   decide_role_request(request, approve …) an admin answers; for an expert or a partner it also links the directory profile
 --   my_invitations()                        the invitations of the expert or company profile the caller has claimed
 --   is_invited_solver(candidate)            used by the `bridge` Edge Function: a signed-in solver opens the Bid Room without a link key
---   book_mentor_slot / cancel_mentor_booking   a team books an open slot of a mentor of its program
+--   team_mentor_slots / book_mentor_slot / cancel_mentor_booking   a team sees and books the open slots of its program's mentors
+--   hall_pool(program)                      how many people wait for the agents to put them in a team
 --   take_program_alerts / release_program_alerts   the daily "new competitions" email, sent by the `notify` Edge Function
 --
 -- Applying to be a mentor keeps its own form and table (mentor_applications); claiming a competition keeps claim_requests.
@@ -159,6 +160,32 @@ begin
   return jsonb_build_object('ok', true, 'slot_id', s.id, 'starts_at', s.starts_at, 'meeting_link', s.meeting_link);
 end $$;
 
+-- what a team may book: the open slots of the mentors on its program, and its own bookings (the link only on those)
+create or replace function public.team_mentor_slots(p_team uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'starts_at', s.starts_at, 'ends_at', s.ends_at, 'kind', s.kind,
+      'mine', s.team_id is not distinct from t.id, 'topic', case when s.team_id = t.id then s.topic end,
+      'meeting_link', case when s.team_id = t.id then s.meeting_link end, 'mentor_id', s.mentor_id,
+      'mentor', coalesce(nullif(p.full_name, ''), 'Mentor'), 'organization', m.organization, 'expertise', m.expertise)
+    order by s.starts_at), '[]'::jsonb)
+  from public.teams t
+  join public.mentor_slots s on s.starts_at > now() and (
+       (s.status = 'booked' and s.team_id = t.id)
+    or (s.status = 'open' and s.mentor_id <> auth.uid() and (s.program_id = t.program_id or (s.program_id is null and exists (
+         select 1 from public.mentor_invites i where i.program_id = t.program_id and i.mentor_id = s.mentor_id and i.status = 'accepted')))))
+  join public.profiles p on p.id = s.mentor_id
+  left join public.mentors m on m.user_id = s.mentor_id
+  where t.id = p_team and public.in_team(p_team)
+$$;
+
+-- how many people wait for the agents to put them in a team (a number only), and whether the caller is one of them
+create or replace function public.hall_pool(p_program uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('waiting', count(*) filter (where public.solo_team(p_program, c.user_id) is not null),
+    'joined', coalesce(bool_or(c.user_id = auth.uid()), false))
+  from public.hall_consents c where c.program_id = p_program and auth.uid() is not null
+$$;
+
 create or replace function public.cancel_mentor_booking(p_slot uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare s public.mentor_slots;
@@ -254,9 +281,10 @@ $$;
 -- ======================================================================
 revoke all on function public.request_role(text, text, text, uuid, uuid), public.decide_role_request(uuid, boolean, text, uuid, uuid),
   public.is_invited_solver(uuid), public.my_invitations(), public.book_mentor_slot(uuid, uuid, text), public.cancel_mentor_booking(uuid),
-  public.take_program_alerts(int), public.release_program_alerts(uuid, uuid[]) from public, anon, authenticated;
+  public.team_mentor_slots(uuid), public.hall_pool(uuid), public.take_program_alerts(int), public.release_program_alerts(uuid, uuid[]) from public, anon, authenticated;
 grant execute on function public.request_role(text, text, text, uuid, uuid), public.decide_role_request(uuid, boolean, text, uuid, uuid),
-  public.is_invited_solver(uuid), public.my_invitations(), public.book_mentor_slot(uuid, uuid, text), public.cancel_mentor_booking(uuid)
+  public.is_invited_solver(uuid), public.my_invitations(), public.book_mentor_slot(uuid, uuid, text), public.cancel_mentor_booking(uuid),
+  public.team_mentor_slots(uuid), public.hall_pool(uuid)
   to authenticated;
 grant execute on function public.take_program_alerts(int), public.release_program_alerts(uuid, uuid[]) to service_role;
 

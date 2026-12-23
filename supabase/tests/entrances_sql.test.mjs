@@ -81,11 +81,16 @@ const T1 = await one(`select t.id, t.program_id, t.leader_id from teams t join t
 const slot = async (program, hours = 48, who = U.m01) => (await one(`insert into mentor_slots (mentor_id, program_id, starts_at, ends_at, meeting_link) values ($1, $2, now() + $3 * interval '1 hour', now() + ($3 + 1) * interval '1 hour', 'https://meet.example/x') returning id`, [who, program, hours])).id;
 await db.query(`delete from mentor_slots where status = 'booked'`);
 const A = await slot(T1.program_id), B = await slot(T1.program_id, 72), C = await slot(T1.program_id, 96), past = await slot(T1.program_id, -2);
+const list = who => v(who, `select team_mentor_slots($1)`, [T1.id]);
+const l0 = await list('s01');
+check('a team sees the open slots ahead of it, without the link', [A, B, C].every(x => l0.some(s => s.id === x && !s.mine && s.meeting_link === null && !!s.mentor)) && !l0.some(s => s.id === past));
+check('someone outside the team sees none', (await list('c01')).length === 0);
 const book = (who, s, t = T1.id, topic = 'Which sensor should we use?') => v(who, `select book_mentor_slot($1, $2, $3)`, [s, t, topic]);
 check('someone outside the team cannot book for it', says(await book('c01', A), /member of the team/));
 check('a topic is needed', says(await book('s01', A, T1.id, 'hi'), /few words/));
 const b1 = await book('s01', A);
 check('a member books an open slot and gets the link', b1.ok === true && b1.meeting_link.startsWith('https://') && (await one(`select status, team_id, booked_by from mentor_slots where id = $1`, [A])).team_id === T1.id);
+check('the booked slot is marked as the team\'s own, with the link', (l => l.mine && l.topic.startsWith('Which') && l.meeting_link.startsWith('https://'))((await list('s01')).find(s => s.id === A)));
 check('a taken slot cannot be booked again', says(await book('s01', A), /just taken/));
 check('a slot in the past cannot be booked', says(await book('s01', past), /already started/));
 await book('s01', B);
@@ -97,9 +102,19 @@ const other = (await one(`select id from programs where id <> $1 and code is not
 check('a slot of another program is refused', says(await book('s01', await slot(other)), /not on your program/));
 await db.query(`delete from mentor_invites where mentor_id = $1 and program_id = $2`, [U.m01, T1.program_id]);
 const any = await slot(null, 120);
+check('and is not listed before', !(await list('s01')).some(s => s.id === any));
 check('a general slot needs a mentor who accepted the program', says(await book('s01', any), /not on your program/));
 await db.query(`insert into mentor_invites (program_id, mentor_id, status, direction) values ($1, $2, 'accepted', 'invite')`, [T1.program_id, U.m01]);
-check('and works once they have', (await book('s01', any)).ok === true);
+check('it is listed once they have', (await list('s01')).some(s => s.id === any && !s.mine));
+check('and can be booked', (await book('s01', any)).ok === true);
+
+// ---------- the pool for a team from the agents ----------
+await db.query(`delete from hall_consents where program_id = $1`, [T1.program_id]);
+const pool = who => v(who, `select hall_pool($1)`, [T1.program_id]);
+check('an empty pool', (p => p.waiting === 0 && p.joined === false)(await pool('s02')));
+await db.query(`insert into hall_consents (program_id, user_id) values ($1, $2)`, [T1.program_id, U.s02]);
+check('the pool says how many wait and whether you do', (p => p.waiting === 1 && p.joined === true)(await pool('s02')) && (await pool('s08')).joined === false);
+check('anon cannot read it', says(await v('anon', `select hall_pool($1)`, [T1.program_id]), /permission denied/));
 
 // ---------- new competitions by email ----------
 const take = () => v('server', `select take_program_alerts()`);
