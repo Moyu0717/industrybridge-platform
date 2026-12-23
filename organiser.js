@@ -45,8 +45,8 @@
   const css = document.createElement('style');
   css.textContent = `
 .og-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;align-items:start}
-@media (max-width:900px){.og-grid{grid-template-columns:1fr}}
-.og-list{display:grid;gap:10px}
+@media (max-width:900px){.og-grid{grid-template-columns:minmax(0,1fr)}}
+.og-list{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .og-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .og-row>div{min-width:0}.og-row b{display:block;font-size:13.5px}.og-row small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .og-row.on{border-color:var(--ok-line);background:var(--ok-soft)}
@@ -54,10 +54,10 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
 .og-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .og-form{display:grid;gap:12px}.og-form .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .og-msg{font-size:12.5px;margin:0;color:var(--muted)}.og-msg.bad{color:var(--bad)}.og-msg.ok{color:var(--ok)}
-.og-sec{display:grid;gap:8px}.og-sec h3{font-size:14.5px;margin:0;display:flex;gap:8px;align-items:center}
+.og-sec{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.og-sec h3{font-size:14.5px;margin:0;display:flex;gap:8px;align-items:center}
 .og-sec p{margin:0;font-size:13.5px}
-.og-kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:13px;margin:0}.og-kv dt{color:var(--muted)}.og-kv dd{margin:0}
-.og-tags{display:flex;gap:6px;flex-wrap:wrap}
+.og-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;font-size:13px;margin:0}.og-kv dt{color:var(--muted)}.og-kv dd{margin:0}
+.og-tags{display:flex;gap:6px;flex-wrap:wrap}.og-tags .badge{max-width:100%;height:auto;white-space:normal;text-align:left}
 .og-warn{border:1px solid var(--warn-line,#e6c66a);background:var(--warn-soft,#fff7e0);border-radius:10px;padding:10px 12px;font-size:13px}
 .og-steps{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 2px}
 .og-step{flex:1 1 90px;padding:7px 8px;border-radius:8px;border:1px solid var(--line);font-size:11.5px;text-align:center;color:var(--muted);background:var(--bg)}
@@ -70,6 +70,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
 .og-tbl{width:100%;border-collapse:collapse;font-size:12.5px}.og-tbl th,.og-tbl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .og-tbl th{color:var(--muted);font-weight:600}
 .og-note{font-size:12px;color:var(--muted);margin:0}
+@media (max-width:640px){.og-bids tr{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.og-bids tr:first-child{display:none}.og-bids td{border:0;padding:0}.og-bids td:first-child{flex:1 0 100%;padding-bottom:6px}.og-bids td[data-k]::before{content:attr(data-k) ' ';color:var(--muted)}}
 .og-plan-in{display:flex;gap:10px;flex-wrap:wrap}.og-plan-in .text-input{flex:1 1 320px}`;
   document.head.appendChild(css);
 
@@ -311,7 +312,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   async function renderChallenges() {
     const box = $('#og-ch'); if (!ME) { box.innerHTML = signedOut(); return; }
     const list = await soft(db().from('challenges').select('id,code,title,status,budget_band,deadline,created_at,selected_track').order('created_at', { ascending: false }).limit(50));
-    if (S.ch.id && !list.some(c => c.id === S.ch.id)) S.ch.id = null;
+    if (S.ch.id && S.ch.id !== 'new' && !list.some(c => c.id === S.ch.id)) S.ch.id = null;
     box.innerHTML = `<div class="og-grid"><div id="og-ch-main"></div><div class="og-list">
         <button class="btn primary" id="og-ch-new" type="button">Post a new problem</button>
         ${list.length ? list.map(c => `<button type="button" class="og-row${c.id === S.ch.id ? ' on' : ''}" data-ch="${c.id}"><div><b>${esc(c.title)}</b><small>${esc(c.code || 'new')} · ${esc(c.budget_band || 'budget not set')} · ${day(c.created_at)}</small></div>${pill(c.status, WORKING[c.status] ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</button>`).join('') : '<p class="og-note">No challenges yet.</p>'}
@@ -360,7 +361,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const main = $('#og-ch-main'); if (!main) return;
     const id = S.ch.id;
     const c = await soft(db().from('challenges').select('*').eq('id', id).maybeSingle(), null);
-    if (!c) { main.innerHTML = empty('Challenge not found.'); return; }
+    if (!c) { if (S.ch.id === id) main.innerHTML = empty('Challenge not found.'); return; }
     const [brief, cands, props, eng] = await Promise.all([
       soft(db().from('challenge_briefs').select('*').eq('challenge_id', id).maybeSingle(), null),
       soft(db().from('candidates').select('id,code,solver_type,rank,score,fit_topic,fit_industry,fit_recent,fit_impact,fit_capacity,evidence,risks,experts(name,title,university,faculty),partners(company,state,website),invitations(selected,guardian_result,sent_at,response,decline_reason)')
@@ -368,6 +369,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       soft(db().from('proposals').select('id,candidate_id,cost_rm,weeks,status,bid_round,submitted_at,ai_score,ai_strengths,ai_gaps,ai_questions,counter_price,counter_status').eq('challenge_id', id).order('submitted_at', { ascending: true })),
       soft(db().from('engagements').select('solver_name,start_date,end_date,milestones,status,agreement_type').eq('challenge_id', id).order('created_at', { ascending: false }).limit(1), []),
     ]);
+    if (S.ch.id !== id) return;   // another challenge, or the form, was opened while this one loaded
     const now = stepOf(c.status), work = WORKING[c.status];
     const nameOf = k => k.solver_type === 'expert' ? ((k.experts && k.experts.name) || 'Expert') : ((k.partners && k.partners.company) || 'Company');
     const inv = k => [].concat(k.invitations || [])[0] || null;
@@ -432,7 +434,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const canCompare = ['receiving', 'selecting', 'negotiating'].includes(c.status) && props.some(p => p.status === 'submitted');
     return `<section class="card panel og-sec" style="margin-top:12px">
       <h3>Bids ${props.length ? pill(props.length + ' in') : ''}</h3>
-      ${props.length ? `<table class="og-tbl"><tr><th>Solver</th><th>Price</th><th>Weeks</th><th>AI score</th><th>Status</th></tr>${props.map(p => { const k = kOf(p.candidate_id); return `<tr><td><b>${esc(k ? nameOf(k) : 'Solver')}</b>${p.ai_strengths ? `<br><span class="og-note">+ ${esc(p.ai_strengths)}</span>` : ''}${p.ai_gaps ? `<br><span class="og-note">− ${esc(p.ai_gaps)}</span>` : ''}</td><td>${rm(p.cost_rm)}${p.counter_price ? `<br><span class="og-note">counter ${rm(p.counter_price)} · ${esc(words(p.counter_status || 'pending'))}</span>` : ''}</td><td>${esc(p.weeks ?? '–')}</td><td>${p.ai_score ?? '–'}</td><td>${pill(p.status, p.status === 'selected' ? 'ok' : p.status === 'withdrawn' || p.status === 'not_selected' ? 'bad' : '')}</td></tr>`; }).join('')}</table>`
+      ${props.length ? `<table class="og-tbl og-bids"><tr><th>Solver</th><th>Price</th><th>Weeks</th><th>AI score</th><th>Status</th></tr>${props.map(p => { const k = kOf(p.candidate_id); return `<tr><td><b>${esc(k ? nameOf(k) : 'Solver')}</b>${p.ai_strengths ? `<br><span class="og-note">+ ${esc(p.ai_strengths)}</span>` : ''}${p.ai_gaps ? `<br><span class="og-note">− ${esc(p.ai_gaps)}</span>` : ''}</td><td>${rm(p.cost_rm)}${p.counter_price ? `<br><span class="og-note">counter ${rm(p.counter_price)} · ${esc(words(p.counter_status || 'pending'))}</span>` : ''}</td><td data-k="Weeks">${esc(p.weeks ?? '–')}</td><td data-k="AI score">${p.ai_score ?? '–'}</td><td>${pill(p.status, p.status === 'selected' ? 'ok' : p.status === 'withdrawn' || p.status === 'not_selected' ? 'bad' : '')}</td></tr>`; }).join('')}</table>`
         : '<p class="og-note">No bids yet. Invited solvers bid from the link in their email.</p>'}
       ${c.compare_summary ? `<div class="og-sec"><b>The Proposal Analyst's comparison</b><p style="white-space:pre-wrap">${esc(c.compare_summary)}</p></div>` : ''}
       <div class="og-acts">${canCompare ? '<button class="btn primary" data-step="compare">Compare the bids</button>' : ''}

@@ -1,0 +1,27 @@
+# Posts one new problem in the one-click trial and lets the real public model router answer it. Run by hand.
+name: Trial against the live router
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install Playwright (Chromium)
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null
+          npx playwright install --with-deps chromium
+      - name: A new problem gets a live brief
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: |
+          (python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &) ; sleep 1
+          node trial/test/trial.e2e.mjs http://127.0.0.1:8099/ live

@@ -65,8 +65,10 @@ function vsStored(s,v){if(!s)return vsLabel(v);const k=/below/i.test(s)?'lo':/ab
 function mktBar(pins,tall){
   const m=market();if(!m)return '';
   const vals=pins.map(p=>p.v).filter(Boolean),lo=Math.min(m[0]*0.5,...vals.map(v=>v*0.9)),hi=Math.max(m[1]*1.5,...vals.map(v=>v*1.1)),pct=x=>Math.max(0,Math.min(100,100*(x-lo)/(hi-lo)));
-  return `<div class="mkt ${tall?'tall':''}" aria-hidden="true"><span>${rm(Math.round(lo/1000)*1000)}</span><div class="trk"><div class="band" style="left:${pct(m[0])}%;width:${pct(m[1])-pct(m[0])}%"></div>
-    ${pins.map((p,i)=>`<div class="pin ${p.cls||''}" ${p.id?`id="${p.id}"`:''} style="left:${p.v?pct(p.v):-10}%;${p.v?'':'opacity:0'}">${p.label?`<i>${esc(p.label)}</i>`:''}</div>`).join('')}</div><span>${rm(Math.round(hi/1000)*1000)}</span></div>`;
+  // names of bids that are close in price go on separate lines
+  const ends=[],row=new Map();pins.filter(p=>p.label&&p.v).sort((a,b)=>a.v-b.v).forEach(p=>{let r=0;while(ends[r]!=null&&pct(p.v)-ends[r]<30)r++;ends[r]=pct(p.v);row.set(p,r)});
+  return `<div class="mkt ${tall?'tall':''}" style="${tall&&ends.length>1?`margin-top:${34+20*(ends.length-1)}px`:''}" aria-hidden="true"><span>${rm(Math.round(lo/1000)*1000)}</span><div class="trk"><div class="band" style="left:${pct(m[0])}%;width:${pct(m[1])-pct(m[0])}%"></div>
+    ${pins.map((p,i)=>`<div class="pin ${p.cls||''}" ${p.id?`id="${p.id}"`:''} style="left:${p.v?pct(p.v):-10}%;${p.v?'':'opacity:0'}">${p.label?`<i style="bottom:${26+20*(row.get(p)||0)}px">${esc(p.label)}</i>`:''}</div>`).join('')}</div><span>${rm(Math.round(hi/1000)*1000)}</span></div>`;
 }
 
 /* ---------------- shared layout ---------------- */

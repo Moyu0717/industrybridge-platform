@@ -1,0 +1,115 @@
+// The one-click trial as a visitor uses it, in a browser.
+//   node trial/test/trial.e2e.mjs [http://127.0.0.1:8099/]        the models are stand-ins, no other request may leave the page
+//   node trial/test/trial.e2e.mjs http://127.0.0.1:8099/ live     one new problem, answered by the real public model router
+// Serve the repo root first: python3 -m http.server 8099
+import { createRequire } from 'node:module';
+import { mockNet } from './mock-net.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const BASE = process.argv[2] || 'http://127.0.0.1:8099/', LIVE = process.argv[3] === 'live', SHOTS = process.env.SHOTS || '';
+const LIB = process.env.SUPABASE_JS || '';   // a local copy of supabase-js, for a machine that cannot reach the CDN
+const fails = [];
+const ok = (label, cond, more = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${label}${cond ? '' : ' ' + more}`); if (!cond) fails.push(label); };
+
+const browser = await chromium.launch();
+async function visitor(viewport = { width: 1280, height: 800 }) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1 }), page = await ctx.newPage(), seen = { model: 0, other: [], errors: [] }, net = mockNet();
+  page.on('pageerror', e => seen.errors.push(String(e)));
+  if (LIB) await ctx.route(/supabase-js/, r => r.fulfill({ contentType: 'text/javascript', path: LIB }));
+  await ctx.route(/\.supabase\.co\//, async r => {
+    const q = r.request(), url = q.url();
+    const model = /\/functions\/v1\/(agent-llm\/chat\/completions|ib-match)$/.test(url);
+    if (q.method() !== 'OPTIONS') model ? seen.model++ : seen.other.push(q.method() + ' ' + url);
+    if (LIVE && model) return r.continue();
+    if (!model) return r.abort();
+    const a = await net.fetch(url, { body: q.postData() || '{}' });
+    r.fulfill({ status: a.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'x-ib-model': 'stand-in', 'access-control-expose-headers': 'x-ib-model' }, body: await a.text() });
+  });
+  const shot = async n => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${n}.png` }); };
+  const go = async (hash, sel) => { await page.evaluate(h => { location.hash = h; }, hash); await page.waitForSelector(sel, { timeout: 15000 }); };
+  const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  const pick = async (n, sel) => {   // the button on the first page, then the card
+    await page.goto(BASE + 'index.html'); await page.click('#trial-slot button'); await page.click(`dialog.tr-dlg .tr-pick button:nth-child(${n})`);
+    await page.waitForSelector('.tr-bar'); await page.waitForSelector(sel, { timeout: 20000 });
+  };
+  return { ctx, page, seen, shot, go, wide, pick, done: () => ctx.close() };
+}
+const post = async page => {
+  await page.click('#og-ch-new');
+  await page.fill('#og-p-title', 'Count returned lunch trays without a person at the counter');
+  await page.fill('#og-p-text', 'Our canteen serves 900 lunches a day. Staff count returned trays by hand and miss about one in ten, so we order too much food. We want a camera at the return counter that counts trays and what is left on them.');
+  await page.click('#og-p-go');
+};
+
+if (LIVE) {
+  const v = await visitor();
+  await v.pick(1, '[data-step=compare]');
+  await post(v.page);
+  await v.page.waitForSelector('text=by the Scoper', { timeout: 150000 }).catch(() => {});
+  await v.page.click('[data-t=log]');
+  const log = await v.page.textContent('dialog.tr-dlg');
+  ok('a new problem gets a live brief', /live answer from/.test(log), log.slice(0, 600));
+  console.log((log.match(/Scoper[^.]*live answer from [^ ]+ in [\d.]+ s/) || [''])[0]);
+  ok('nothing else left the page', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+} else {
+  /* ---- company ---- */
+  let v = await visitor(), { page } = v;
+  await v.pick(1, '[data-step=compare]');
+  ok('company: three bids wait to be compared', await page.waitForSelector('#og-ch-main >> text=/^3 in$/i', { timeout: 10000 }).then(() => true, () => false));
+  await page.click('[data-step=compare]');
+  await page.waitForSelector("text=The Proposal Analyst's comparison", { timeout: 30000 });
+  const said = await page.textContent('#og-ch-main');
+  ok('company: the comparison names the bidders', /Lensa Automation/.test(said) && !/\bB[123]\b/.test(said), said.slice(-900));
+  ok('company: the sample story needs no model call', v.seen.model === 0, String(v.seen.model));
+  await v.shot('company');
+  await page.goto(BASE + 'challenge.html?ch=CH001');
+  await page.locator('[data-accept]').first().click(); await page.locator('[data-accept]').first().click();   // asks for a second tap
+  await page.waitForSelector('.tr-bar >> text=The milestones are in', { timeout: 30000 });
+  await page.goto(BASE + 'live.html?ch=CH001'); await page.waitForSelector('text=/^Week \\d+/', { timeout: 20000 }).catch(() => {});
+  ok('company: the live view shows the selected solver', /Week \d+/i.test(await page.textContent('body')), (await page.innerText('body')).slice(0, 700));
+  await page.goto(BASE + 'index.html#challenges'); await page.waitForSelector('#og-ch-new');
+  await post(page);
+  await page.waitForSelector('text=by the Scoper', { timeout: 40000 });
+  ok('company: a new problem is answered by the model router', v.seen.model > 0);
+  ok('company: nothing else left the page', !v.seen.other.length, v.seen.other.join('\n'));
+  ok('company: no page error', !v.seen.errors.length, v.seen.errors.join('\n'));
+  await page.click('[data-t=leave]'); await page.waitForSelector('#trial-slot button');
+  const kept = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ib-trial')));
+  ok('leaving clears the trial', !kept.length && !await page.locator('.tr-bar').count(), kept.join());
+  await v.done();
+
+  /* ---- organiser ---- */
+  v = await visitor(); page = v.page;
+  await v.pick(3, '[data-plan]');
+  await page.locator('[data-plan]').first().click(); await page.click('#og-plan-create', { timeout: 15000 });
+  await page.waitForSelector('text=A draft program was created', { timeout: 15000 });
+  ok('organiser: the saved plan becomes a draft program', true);
+  await v.go('jury', '#og-ask');
+  await page.locator('[data-sub]', { hasNotText: /AI \d/ }).first().click();
+  await page.waitForSelector('#og-ask:has-text("Ask the AI jury"):not(:has-text("again"))');
+  await page.click('#og-ask');
+  ok('organiser: five judges and a chair read an entry', await page.waitForSelector('h3:has-text("Consensus")', { timeout: 90000 }).then(async () => await page.locator('.og-tbl tr:has(td)').count() >= 5, () => false));
+  ok('organiser: the sample story needs no model call', v.seen.model === 0, String(v.seen.model));
+  ok('organiser: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.shot('organiser'); await v.done();
+
+  /* ---- student ---- */
+  v = await visitor(); page = v.page;
+  await v.pick(2, 'text=Find your next event');
+  for (const [hash, text] of [['programs', 'Melaka Smart Factory AI Sprint'], ['leaderboard', 'Aina Sofea'], ['planner', 'Next submission']]) await v.go(hash, `text=${text} >> visible=true`);
+  await v.go('hall', 'text=Lobby >> visible=true');
+  ok('student: programs, leaderboard, planner and Meetup Hall open', true);
+  ok('student: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.done();
+
+  /* ---- phone ---- */
+  v = await visitor({ width: 390, height: 844 }); page = v.page;
+  await v.pick(1, '[data-step=compare]');
+  const widths = [await v.wide()];
+  await page.goto(BASE + 'challenge.html?ch=CH001'); await page.waitForSelector('[data-counter]'); widths.push(await v.wide());
+  ok('phone: no page is wider than the screen', widths.every(w => w <= 0), widths.join());
+  await v.shot('phone'); await v.done();
+}
+await browser.close();
+console.log(fails.length ? `${fails.length} FAILED` : 'all passed');
+process.exit(fails.length ? 1 : 0);

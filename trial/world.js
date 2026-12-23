@@ -390,6 +390,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       const key = keyOf(req.system, req.prompt, (req.models || [])[0] || null), hit = recorded.llm && recorded.llm[key];
       if (hit) {
         await sleep(Math.min(hit.ms || 1500, 2500) * pace);
+        if (hit.fail) throw new Error(hit.fail);   // a call that failed in the recorded story too: the agent went on with its second question
         say(agent, `recorded answer from ${hit.model}`, { how: 'recorded', model: hit.model, recorded_at: hit.at });
         return { text: '', json: structuredClone(hit.json), provider: hit.provider, model: hit.model, fallback: false, cached: true, attempts: [] };
       }
@@ -406,7 +407,9 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
               await sleep(8000 * (i + 1));
             }
           } });
-        const r = await llm({ ...req, jobClass: 'ib:confidential', confidential: true, models: [{ provider: 'groq', model: 'openai/gpt-oss-120b' }] });
+        let r;
+        try { r = await llm({ ...req, jobClass: 'ib:confidential', confidential: true, models: [{ provider: 'groq', model: 'openai/gpt-oss-120b' }] }); }
+        catch (e) { if (onLive) onLive('llm', key, { fail: String(e.message || e).slice(0, 200) }); throw e; }
         if (model) { const i = model.indexOf('/'); r.provider = model.slice(0, i); r.model = model.slice(i + 1); }
         const ms = Date.now() - t0;
         say(agent, `live answer from ${r.model} in ${(ms / 1000).toFixed(1)} s`, { how: 'live', model: r.model });

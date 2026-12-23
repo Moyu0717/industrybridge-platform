@@ -493,17 +493,21 @@ Market range: ${c.market_low && c.market_high ? `RM ${c.market_low}-${c.market_h
     const j = r.json;
     const got = new Map((j.bids ?? []).map((x) => [String(x.id), x]));
     const scored = bids.map((p, n) => ({ p, a: got.get(`B${n + 1}`) ?? got.get(String(n + 1)) ?? null, n }));
+    const named = (t) => String(t ?? "").replace(/\bB(\d+)\b/g, (id, n) => {
+      const c2 = bids[Number(n) - 1]?.candidates;
+      return c2?.experts?.name ?? c2?.partners?.company ?? id;
+    });
     for (const { p, a } of scored) {
       await ctx.db.update("proposals", `id=eq.${p.id}`, a ? {
         ai_score: clamp(a.score),
-        ai_strengths: clip(a.strengths, 500) || null,
-        ai_gaps: clip(a.gaps, 500) || null,
+        ai_strengths: clip(named(a.strengths), 500) || null,
+        ai_gaps: clip(named(a.gaps), 500) || null,
         ai_questions: list(a.questions, 3, 200).join("\n") || null,
-        ai_track_note: clip(a.track_note, 300) || null
+        ai_track_note: clip(named(a.track_note), 300) || null
       } : { ai_score: null, ai_gaps: "The analyst did not score this bid; read it yourself." });
     }
     const best = scored.find((x) => `B${x.n + 1}` === String(j.recommended) || String(x.n + 1) === String(j.recommended)) ?? [...scored].sort((a, b2) => clamp(b2.a?.score) - clamp(a.a?.score))[0];
-    const summary = `${clip(j.summary, 900)} Recommended: ${who(best.p)} (score ${clamp(best.a?.score)}). ${clip(j.reason, 300)}`.trim();
+    const summary = `${clip(named(j.summary), 1100)} Recommended: ${who(best.p)} (score ${clamp(best.a?.score)}). ${clip(named(j.reason), 400)}`.trim();
     await ctx.db.update("challenges", `id=eq.${c.id}&status=eq.comparing`, { status: "selecting", compare_summary: summary });
     await log(ctx, c.id, "Proposal Analyst", `${bids.length} bid(s) compared · recommends ${who(best.p)}`);
     return { bids: bids.length, recommended: best.p.id };

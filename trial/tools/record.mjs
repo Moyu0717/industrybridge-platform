@@ -83,7 +83,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   // Every answer is written down at once: if a later step fails, the next run (PART=file) goes on from there.
   const part = process.env.PART || path.join(root, 'trial/recorded.part.json');
   const keep = fs.existsSync(part) ? JSON.parse(fs.readFileSync(part, 'utf8')) : {};
-  const out = await recordAll({ data, net: { url: win.IB_SUPABASE.url, key: win.IB_SUPABASE.key, fetch }, keep, onPart: o => fs.writeFileSync(part, JSON.stringify({ llm: o.llm, search: o.search })) });
+  const out = await recordAll({ data, net: { url: win.IB_SUPABASE.url, key: win.IB_SUPABASE.key, fetch }, keep, onPart: o => fs.writeFileSync(part, JSON.stringify({ llm: Object.fromEntries(Object.entries(o.llm).filter(([, v]) => !v.fail)), search: o.search })) });
   fs.writeFileSync(path.join(root, 'trial/recorded.json'), JSON.stringify(out));
   fs.rmSync(part, { force: true });
   console.log(`recorded ${Object.keys(out.llm).length} model answers and ${Object.keys(out.search).length} searches`);

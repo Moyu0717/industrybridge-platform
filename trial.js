@@ -94,7 +94,7 @@
 
   /* ---------------- look: the site's own colours ---------------- */
   const css = `
-  .tr-open{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin-top:10px;padding:0 18px;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 14px/1.2 inherit;font-family:inherit;cursor:pointer;opacity:.92}
+  .tr-open{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin-top:10px;padding:0 18px;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font-family:inherit;font-weight:600;font-size:14px;line-height:1.2;cursor:pointer;opacity:.92}
   .tr-open:hover{opacity:1;background:rgba(255,255,255,.1)}
   .tr-small{margin:7px 0 0;font-size:12.5px;line-height:1.45;opacity:.72;text-align:center}
   dialog.tr-dlg{border:0;padding:0;border-radius:20px;width:min(760px,calc(100vw - 28px));max-height:calc(100dvh - 40px);overflow:auto;background:#fff;color:#121210;box-shadow:0 30px 80px rgba(20,20,15,.35);font-family:"Inter","Segoe UI",system-ui,sans-serif;font-size:14.5px;line-height:1.5}
@@ -114,7 +114,7 @@
   .tr-next{flex:1;min-width:0;color:#e9eae4}
   .tr-next a{color:#c3d697;font-weight:600;text-underline-offset:3px}
   .tr-next i{font-style:normal;color:#a9aba2}
-  .tr-bar button{flex:none;height:34px;padding:0 13px;border-radius:999px;border:1px solid #4a4c44;background:transparent;color:#f4f5f3;font:600 12.5px/1 inherit;font-family:inherit;cursor:pointer}
+  .tr-bar button{flex:none;height:34px;padding:0 13px;border-radius:999px;border:1px solid #4a4c44;background:transparent;color:#f4f5f3;font-family:inherit;font-weight:600;font-size:12.5px;line-height:1;cursor:pointer}
   .tr-bar button:hover{border-color:#c3d697}
   .tr-bar button:focus-visible,.tr-open:focus-visible,.tr-x:focus-visible{outline:2px solid #7d9a45;outline-offset:2px}
   .tr-log{list-style:none;margin:0;padding:0}
@@ -124,9 +124,9 @@
   .tr-how.live{background:rgba(111,138,58,.16);color:#48621f}.tr-how.busy{background:rgba(190,130,30,.16);color:#8a540a}
   .tr-mail{white-space:pre-wrap;overflow-wrap:anywhere;background:#fafaf8;border:1px solid #e4e4df;border-radius:12px;padding:14px;margin-top:9px;color:#3b3b36;font-size:13.5px}
   .tr-act{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-  .tr-act button,.tr-act a{min-height:40px;display:inline-flex;align-items:center;padding:0 16px;border-radius:999px;border:1px solid #d3d3cc;background:#fff;color:#121210;font:600 13.5px/1 inherit;font-family:inherit;cursor:pointer;text-decoration:none}
+  .tr-act button,.tr-act a{min-height:40px;display:inline-flex;align-items:center;padding:0 16px;border-radius:999px;border:1px solid #d3d3cc;background:#fff;color:#121210;font-family:inherit;font-weight:600;font-size:13.5px;line-height:1;cursor:pointer;text-decoration:none}
   @media (max-width:640px){.tr-pick{grid-template-columns:1fr}.tr-pick button{display:grid;grid-template-columns:26px 1fr;column-gap:13px;row-gap:2px;padding:14px}.tr-pick svg{grid-row:1/3}.tr-in{padding:22px 18px 20px}
-    .tr-bar{flex-wrap:wrap;gap:7px 9px;padding-top:8px}.tr-tag{order:1}.tr-bar button{order:2;height:32px;padding:0 11px}.tr-tag{margin-right:auto}.tr-next{order:3;flex:1 0 100%;font-size:13px}}
+    .tr-bar{flex-wrap:wrap;gap:7px 6px;padding-top:8px}.tr-tag{order:1;margin-right:auto;padding:4px 9px;font-size:12px}.tr-tag span{display:none}.tr-bar button{order:2;height:32px;min-height:0;padding:0 10px;font-size:12px}.tr-next{order:3;flex:1 0 100%;font-size:13px}}
   #ib-agents-launcher{bottom:calc(18px + var(--trial-bar,0px))!important}
   @media print{.tr-bar{display:none}}`;
 
@@ -189,6 +189,7 @@
       if (c.status === 'comparing') return 'The Proposal Analyst is reading the three bids.';
       if (c.status === 'selecting') return `Now bargain or pick a bid in the ${link(room, 'Bid Room')}.`;
       if (c.status === 'negotiating') return `The solver answers your counter-offer in the ${link(room, 'Bid Room')}. Then accept a bid.`;
+      if (c.status === 'engaged' && !(t.engagements || []).some(g => g.challenge_id === c.id && (g.milestones || []).length)) return 'Picked. The Project Planner is writing the milestones.';
       if (c.status === 'engaged') return `Picked. The milestones are in ${link(at('challenges'), 'My challenges')}. Now post a problem of your own: the agents answer it live.`;
       return `${link(at('challenges'), 'My challenges')} shows the sample problem.`;
     }
@@ -226,7 +227,7 @@
     if (!kind) return;
     const el = bar.el = document.createElement('div');
     el.className = 'tr-bar'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Trial');
-    el.innerHTML = `<span class="tr-tag">Trial · ${PEOPLE[kind].label}</span><span class="tr-next" aria-live="polite">Loading the sample…</span><button type="button" data-t="log">What happened</button><button type="button" data-t="switch">Switch</button><button type="button" data-t="leave">Leave</button>`;
+    el.innerHTML = `<span class="tr-tag">Trial<span> · ${PEOPLE[kind].label}</span></span><span class="tr-next" aria-live="polite">Loading the sample…</span><button type="button" data-t="log">What happened</button><button type="button" data-t="switch">Switch</button><button type="button" data-t="leave">Leave</button>`;
     el.querySelector('[data-t=log]').onclick = log;
     el.querySelector('[data-t=switch]').onclick = choose;
     el.querySelector('[data-t=leave]').onclick = stop;

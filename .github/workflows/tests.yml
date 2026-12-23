@@ -64,6 +64,16 @@ jobs:
           node trial/tools/build-agents.mjs && git diff --exit-code --stat trial/agents.js
       - name: The trial with stand-in models
         run: node trial/test/world.test.mjs
+      - name: Install Playwright (Chromium)
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null
+          npx playwright install --with-deps chromium
+      - name: The trial in a browser, all three sides and on a phone
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: |
+          (python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &) ; sleep 1
+          node trial/test/trial.e2e.mjs http://127.0.0.1:8099/
 
   agents-page:
     runs-on: ubuntu-latest
