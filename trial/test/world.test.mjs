@@ -157,7 +157,7 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   check('open: each verdict is a comment in Jira, with the order so far', (text().match(/IndustryBridge jury result/g) || []).length === 3 && /So far:\n1\. .+\n2\. .+\n3\. /.test(text()), text().slice(-900));
   await w.answer('POST', '/rest/v1/scores', {}, { submission_id: mine.id, judge_id: w.me, source: 'human', innovation: 9, creativity: 8, functionality: 8, recommendation: 'advance', comments: 'Come and see the room.' });
   await w.answer('PATCH', '/rest/v1/submissions?id=eq.' + mine.id, {}, { status: 'advanced' }); await w.idle();
-  check("open: the company's own decision goes to Jira too", /IndustryBridge final decision\nCurrent Watch by .* goes ahead \(25\/30\)\.\nCome and see the room\./.test(text()) && w.jira.items().find(i => i.key === HARD.key).labels.includes('ib-selected'), text().slice(-300));
+  check("open: the company's own decision goes to Jira too", /IndustryBridge final decision\nBuddy Card by .* goes ahead \(25\/30\)\.\nCome and see the room\./.test(text()) && w.jira.items().find(i => i.key === HARD.key).labels.includes('ib-selected'), text().slice(-300));
   const back = side('student');
   check('open: and the student sees the scores and the new status, of the own entry only', back.store.get('submissions')[0].status === 'advanced' && back.store.get('scores').length === 2 && back.store.get('submissions').length === 1, JSON.stringify(back.store.get('scores')).slice(0, 300));
   const again = side('company');

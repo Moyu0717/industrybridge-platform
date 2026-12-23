@@ -203,10 +203,10 @@
         const s = newest.status, open = link(at('challenges'), 'Open your problem');
         const jira = t.jira_links.find(l => l.challenge_id === newest.id);
         if (/ing$/.test(s) && s !== 'receiving' && s !== 'negotiating' && s !== 'selecting') return jira ? `The agents are working on ${esc(jira.issue_key)}. Their answers come back as comments.` : 'The agents are working on your own problem, live. It takes up to a minute.';
-        if (jira && s === 'shortlisted') return `The shortlist is a comment on ${esc(jira.issue_key)} now. Its link opens the page where you tick whom to invite.`;
         const fit = s === 'shortlisted' ? Math.max(0, ...t.candidates.filter(k => k.challenge_id === newest.id).map(k => k.score || 0)) : 100;
-        if (fit < 60) return `Nobody fits this one well. ${open} and press Open it to students.`;
-        if (onIndex() && document.body.dataset.view === 'jira' && !t.jira_links.some(l => l.issue_key === 'FAC-16')) return 'Next: FAC-16, a problem that hardly anybody here fits. Open it and add the label too.';
+        if (fit < 60) return `${jira ? 'The shortlist is a comment in Jira. ' : ''}Nobody fits this problem well: ${open.replace('Open', 'open')} and press Open it to students.`;
+        if (jira && s === 'shortlisted') return `The shortlist is a comment on ${esc(jira.issue_key)} now. Its link opens the page where you tick whom to invite.`;
+        if (onIndex() && document.body.dataset.view === 'jira' && !t.jira_links.some(l => l.issue_key === 'FAC-16')) return 'Next: FAC-16, a very different problem. Open it and add the label too.';
         if (s === 'briefed') return `${open} and press Find solvers.`;
         if (s === 'shortlisted') return `${open}. Real experts are only shown here: just the ones marked “demo” can be invited.`;
         if (s === 'invited') { const i = t.invitations.find(x => x.sent_at && (t.candidates.find(k => k.id === x.candidate_id) || {}).challenge_id === newest.id); return i ? `Invited. ${link(`challenge.html?inv=${i.candidate_id}&k=trial`, 'Answer as that solver', true)} and send a bid.` : 'Invited.'; }
