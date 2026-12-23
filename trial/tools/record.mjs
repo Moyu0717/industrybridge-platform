@@ -116,10 +116,17 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   must(sent.status === 201, 'the student could not submit'); await st.idle();
   await read(sent.body[0].id);
   say('a problem that needs a company from outside the list');
-  const w7 = open('company', memory(), out.story); await w7.jira.addLabel(HUNTED.key); await w7.idle();
+  const kv7 = memory(), w7 = open('company', kv7, out.story); await w7.jira.addLabel(HUNTED.key); await w7.idle();
   const far = w7.store.get('challenges').find(c => c.title === HUNTED.title), near = Math.max(0, ...w7.store.get('candidates').filter(k => k.challenge_id === far.id && k.solver_type === 'partner').map(k => k.score));
   must(far.status === 'shortlisted', HUNTED.key + ': ' + far.status); must(near < 60, `a company on the list fits ${HUNTED.key} (${near} of 100): choose another problem in hackathon.js`);
   must(await hunt(w7, HUNTED.key, HUNTED.title) > 0, `nobody on the web fits ${HUNTED.key}: record again, or choose another problem`);
+  // the letters for what a visitor most likely ticks: one of the companies, or all that fit
+  const good = w7.store.get('hunt_finds').filter(f => f.verdict === 'fits').map(f => f.id);
+  for (const pick of [...good.map(id => [id]), ...(good.length > 1 ? [good] : [])]) {
+    const x = open('company', kv7.copy(), out.story); await call(x, 'hunt_invite', { p_ch: far.id, p_finds: pick });
+    const sent = x.store.get('invitations').filter(i => i.sent_at && x.store.get('candidates').find(k => k.id === i.candidate_id).challenge_id === far.id);
+    must(sent.length === pick.length && sent.every(i => i.body && /@not-joined\.test$/.test(i.email_to)), `${HUNTED.key}: a letter is missing`); say(`  ${sent[0].subject}: ${sent[0].body}`);
+  }
   say('price talks for the sample problem');
   const w4 = open('company', memory(), out.story); await call(w4, 'start_negotiation', { p_ch: ch.id });
   must(new Set(w4.store.get('offers').map(o => o.candidate_id)).size === 3, 'three agents should talk price'); say('  ' + w4.store.get('offers').filter(o => ['open', 'accepted'].includes(o.status)).map(o => `${o.side} ${o.price_rm} ${o.status}`).join(', '));

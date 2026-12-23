@@ -216,7 +216,9 @@
     if (['queued', 'running'].includes(h.status)) return `Six agents are looking for a company on the web. ${open} to watch them.`;
     if (h.status === 'failed') return `The crew stopped half way: the free AI models are busy. ${open} and press Go on in a minute.`;
     const fits = t.hunt_finds.filter(f => f.hunt_id === h.id && f.verdict === 'fits').length;
-    return fits ? `The crew found ${fits} real ${fits === 1 ? 'company that fits' : 'companies that fit'}, and nobody was contacted. ${open}: every fact has a quote, and every company an argument against it.`
+    const asked = t.hunt_finds.filter(f => f.hunt_id === h.id && f.candidate_id && t.invitations.some(i => i.candidate_id === f.candidate_id && i.sent_at)).length;
+    if (asked) return `The Messenger wrote ${asked === 1 ? 'the letter' : asked + ' letters'}. ${open} to read ${asked === 1 ? 'it' : 'them'}. Nothing was sent: in the trial nobody writes to a real company.`;
+    return fits ? `The crew found ${fits} real ${fits === 1 ? 'company that fits' : 'companies that fit'}. ${open}: every fact has a quote, and every company an argument against it. Then tick one and invite it.`
       : weak ? `Nobody on the web fits either, and the crew says why. ${open} and press Open it to students.` : null;
   }
   /** One line: the next thing worth trying, from the state of the sample. */

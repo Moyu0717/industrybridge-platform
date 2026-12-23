@@ -214,6 +214,13 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   check('hunt: the sample is replayed, nothing left the browser', seen.length === 0, seen.join());
   await call('hunt_review', { p_find: by('Salut').id, p_action: 'aside' });
   check('hunt: a find can be put aside; the directory is for the admin', by('Salut').review === 'aside' && (await call('hunt_review', { p_find: by('Lantai').id, p_action: 'added' })).status === 400);
+  check('hunt: a rejected company, or one put aside, is not invited', (await call('hunt_invite', { p_ch: ch.id, p_finds: [by('Kedai').id] })).status === 400 && (await call('hunt_invite', { p_ch: ch.id, p_finds: [by('Salut').id] })).status === 400 && !all('candidates').some(k => /-W/.test(k.code)));
+  const mails = () => w.activity.filter(x => x.mail && /Lantai|Lapis/.test(x.mail.to)); await call('hunt_invite', { p_ch: ch.id, p_finds: [by('Lapis').id, by('Lantai').id] }); await w.idle();
+  const asked = all('candidates').filter(k => k.challenge_id === ch.id && /-W\d$/.test(k.code)).map(k => all('invitations').find(i => i.candidate_id === k.id));
+  check('hunt: ticked ones are invited like a listed solver, to a stand-in address', asked.length === 2 && asked.every(i => i.sent_at && i.guardian_result === 'ok' && /^[\w.-]+@not-joined\.test$/.test(i.email_to)) && all('challenges').find(x => x.id === ch.id).status === 'invited', JSON.stringify(asked));
+  check('hunt: two letters to read, none leaves the browser, the client is not named', mails().length === 2 && mails().every(x => /Why you: we read https:/.test(x.mail.text) && !/Kenanga/i.test(x.mail.text)) && seen.every(u => u.endsWith('/agent-llm/chat/completions')), JSON.stringify(mails().map(x => x.mail)));
+  check('hunt: the comment in Jira says written, not sent', /IndustryBridge invitations\s*Letter written for [^.]*Lantai[^.]*\. These companies have not joined[\s\S]*nothing was sent to them/.test(text()) && !/Sent to [^.]*Lantai/.test(text()), text().slice(0, 400));
+  check('hunt: nobody can answer for a real company in the trial', /in the name of a real company/.test(JSON.stringify((await w.answer('POST', '/functions/v1/bridge', {}, { action: 'bid', inv: asked[0].candidate_id, k: 'trial' })).body)));
   await call('hunt_partners', { p_ch: ch.id }); await w.idle(); await call('hunt_partners', { p_ch: ch.id }); await w.idle();
   check('hunt: three a day for one problem', /three times today/.test((await call('hunt_partners', { p_ch: ch.id })).body.message));
 }

@@ -251,12 +251,30 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
         const claims = (...of) => (f.facts || []).filter(x => of.includes(x.kind)).map(x => x.claim).join(' ') || null;
         const p = store.get('partners').find(x => x.company.toLowerCase() === f.company.toLowerCase())
           || rest.insert('partners', { company: f.company, website: f.website, state: f.state, services: [f.what, claims('service', 'project')].filter(Boolean).join(' '), clients: claims('client'), source: 'public web', verified: true })[0];
+        if (p.hidden && !p.claimed_by) set('partners', p.id, { hidden: false, verified: true });   // it was invited before
         for (const x of store.get('hunt_finds').filter(x => x.site === f.site && x.verdict !== 'rejected')) set('hunt_finds', x.id, { review: 'added', partner_id: p.id });
         return p.id;
       }
       if (!['aside', 'found'].includes(p_action)) stop('Unknown action.');
       set('hunt_finds', f.id, { review: p_action });
       return null;
+    },
+    /* 20261224700000_hunt_contact.sql: onto the shortlist with the crew's scores, then the usual road */
+    hunt_invite({ p_ch, p_finds }) {
+      const c = step(p_ch, ['shortlisted', 'invited', 'receiving']), ids = [];
+      const list = store.get('hunt_finds').filter(f => (p_finds || []).includes(f.id) && f.challenge_id === c.id).sort((a, b) => (b.score || 0) - (a.score || 0) || a.company.localeCompare(b.company));
+      for (const f of list) {
+        if (f.verdict === 'rejected') stop(`The crew rejected ${f.company}.`);
+        if (f.review === 'aside') stop(`You put ${f.company} aside. Take it back first.`);
+        const p = one('partners', f.partner_id) || store.get('partners').find(x => x.company.toLowerCase() === f.company.toLowerCase()) || rest.insert('partners', { company: f.company, website: f.website, state: f.state, services: f.what, source: 'public web', hidden: true })[0];
+        const n = store.get('candidates').filter(k => k.challenge_id === c.id && k.solver_type === 'partner').length + 1, fit = f.fit || {};
+        const k = store.get('candidates').find(x => x.challenge_id === c.id && x.partner_id === p.id) || rest.insert('candidates', { code: `${c.code || c.id.slice(0, 8)}-W${n}`, challenge_id: c.id, solver_type: 'partner', partner_id: p.id, rank: n, score: f.score,
+          fit_topic: fit.topic, fit_industry: fit.industry, fit_recent: fit.recent, fit_impact: fit.impact, fit_capacity: fit.capacity, evidence: f.evidence, risks: f.risks, is_demo: true })[0];
+        set('hunt_finds', f.id, { candidate_id: k.id, partner_id: p.id });
+        if (!store.get('invitations').some(i => i.candidate_id === k.id && i.sent_at)) ids.push(k.id);
+      }
+      if (!ids.length) stop('Tick at least one company that is not invited yet.');
+      return rpc.challenge_invite({ p_ch: c.id, p_track: 'partner', p_candidates: ids });
     },
     hunt_recall: () => [],   // the crew's memory is on the server
     async mcp_search_experts({ p_query, p_limit = 10 }) {
@@ -272,7 +290,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
         .sort((a, b) => (b.similarity ?? -1) - (a.similarity ?? -1) || b.keyword_hits - a.keyword_hits || (b.citations || 0) - (a.citations || 0)).slice(0, p_limit);
     },
     mcp_search_partners({ p_query, p_limit = 10 }) {
-      return store.get('partners').map(p => {
+      return store.get('partners').filter(p => !p.hidden).map(p => {
         const projects = store.get('partner_projects').filter(x => x.partner_id === p.id);
         return { ...pick(p, ['id', 'code', 'company', 'website', 'state', 'size', 'services', 'clients', 'verified']), projects,
           hits: hits([p.company, p.services, p.clients, p.state, projects.map(x => [x.title, x.industry, x.tech].join(' ')).join(' ')].join(' '), p_query) };
@@ -471,6 +489,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   };
   function solver(inv) {
     const k = cand(inv);
+    if (k && !isDemo(k) && k.sent_at) stop('A company opens its Bid Room here from the letter. In the trial nobody answers in the name of a real company.', 404);
     if (!k || !isDemo(k)) stop('This link is not valid. Please use the link in your invitation email.', 404);
     return k;
   }

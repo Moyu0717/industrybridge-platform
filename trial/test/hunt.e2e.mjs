@@ -43,17 +43,27 @@ async function play(name, viewport) {
     /* ---- what it found ---- */
     const text = await card().innerText(), finds = await card().locator('.hu-find').count();
     ok('real companies, marked as not joined, each with an objection', finds > 0 && (text.match(/not joined/gi) || []).length >= finds && (text.match(/Against it:/g) || []).length === finds, text.slice(0, 400));
-    ok('it says that nobody was contacted', /never write to them/.test(text));
+    ok('it says what is kept of them, and that the trial sends nothing', /keep no email address or phone number/.test(text) && /In the trial nothing is sent/.test(text));
     ok('no email address and no phone number', !/[\w.]+@[\w-]+\.\w|\+60[\d -]{7,}/.test(await card().innerHTML()));
     await card().locator('.hu-find details summary').first().click(); await card().locator('.hu-more summary').last().click();
     const links = await card().locator('.hu-find a').evaluateAll(a => a.map(x => [x.protocol, x.rel, x.target]));
     ok('every fact has a quote and a safe link to its page', await card().locator('.hu-find q').count() >= finds && links.every(l => l[0] === 'https:' && /noopener/.test(l[1]) && l[2] === '_blank'), JSON.stringify(links.slice(0, 3)));
     ok('the exact search words are shown, without the company name', !/Kenanga/i.test(text) && await card().locator('.hu-more li').count() > 0); await fits('the result'); await shot('#hu-card');
-    ok('no button writes to anybody', !await card().locator('button', { hasText: /invite|contact|email|send/i }).count());
     await card().locator('[data-hu-to=aside]').first().click(); await page.waitForSelector('#hu-card .hu-find.off'); ok('a find can be put aside', await card().locator('[data-hu-to=found]').count() === 1);
     ok('the bar says what was found', await bar(/the crew found \d+ real compan/), await said());
+    /* ---- the letter: a person ticks, the Guardian checks, the Messenger writes ---- */
+    await page.click('#hu-invite'); ok('nobody is ticked for you', /Tick at least one/.test(await page.textContent('#hu-msg')));
+    const tick = card().locator('[data-hu-tick]').first(), who = (await tick.getAttribute('aria-label')).replace('Invite ', ''), mine = () => card().locator('.hu-find', { hasText: who });
+    await tick.check(); await page.click('#hu-invite');
+    ok('it is invited', await page.waitForSelector('#hu-card .hu-find:has-text("invited"):has(details:has-text("The letter"))', { timeout: 60000 }).then(() => true, () => false), await card().innerText());
+    await mine().locator('summary', { hasText: 'The letter' }).click(); const letter = await mine().innerText(); await fits('the letter'); await shot('#hu-card');
+    ok('the letter says who we are, not who the client is', /IndustryBridge/.test(letter) && !/Kenanga/i.test(letter) && /In the trial nothing is sent/.test(letter), letter);
+    ok('no address in it', !/[\w.]+@[\w-]+\.\w/.test(await card().innerHTML()));
+    ok('it stands on the shortlist as invited', await page.locator('#og-short .og-row', { hasText: who }).locator('text=/^invited$/i').count() === 1);
+    ok('the bar says that nothing was sent', await bar(/Messenger wrote the letter.*Nothing was sent/), await said());
     await page.evaluate(() => { location.hash = 'jira'; }); await page.waitForSelector('#jb-standin'); await page.click(`[data-item="${HUNTED.key}"]`);
-    ok('the result is a comment on the work item', await page.waitForSelector('#jb-standin >> text=IndustryBridge web search for a company').then(() => true, () => false)); await shot();
+    ok('the result is a comment on the work item', await page.waitForSelector('#jb-standin >> text=IndustryBridge web search for a company').then(() => true, () => false));
+    ok('so is the letter, and the comment says that it was not sent', /Letter written for/.test(await page.textContent('#jb-standin')) && /nothing was sent to it/.test(await page.textContent('#jb-standin'))); await shot();
     /* ---- the problem that nobody fits anywhere: students stay the way out ---- */
     await page.click(`[data-item="${HARD.key}"]`); await page.click('#jb-label'); await bar(/open it to students/); await page.locator('.tr-next a').click(); await page.waitForSelector('#hu-go');
     ok('students first, the web second', await page.evaluate(() => [...document.querySelectorAll('#og-ch-main section')].slice(1, 3).map(s => s.id).join()) === 'og-open,hu-card');

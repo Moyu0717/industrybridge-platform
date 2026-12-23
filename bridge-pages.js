@@ -116,7 +116,7 @@
     async pool() {
       const [e, p] = await Promise.all([
         db().from('experts').select('id,name,faculty,university,fields').order('h_index', { ascending: false, nullsFirst: false }).limit(240),
-        db().from('partners').select('id,company,state').limit(80),
+        db().from('partners').select('id,company,state').eq('hidden', false).limit(80),
       ]);
       if (e.error) throw new Error(nice(e.error));
       return { ok: true,
