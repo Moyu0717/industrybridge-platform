@@ -3018,6 +3018,8 @@ const VIEW_ROLES={discover:['student','client','admin','mentor'],event:['student
   bridge:['client'],'bridge-inbox':['expert','partner'],'bridge-opps':['student'],'bridge-admin':['admin']};
 const HOME={client:'bridge',student:'discover',expert:'bridge-inbox',partner:'bridge-inbox',admin:'bridge-admin',mentor:'discover'};
 function isOrg(){return role==='client'||role==='admin'}
+/* Mentors don't register teams: they see the event without the Register button */
+function isMentor(){return role==='mentor'}
 /* Login (T1.8): who you are comes from Supabase Auth, your roles from user_roles (read only).
    A new account is a student; an admin gives every other role. localStorage only remembers which of
    your own roles was active last time. Meetup mode (?meetup=1) keeps its old behaviour until T2.3. */
@@ -3612,7 +3614,7 @@ function nextTarget(){
   if(!c)return null;
   return{id:c.id,at:c.closes,label:'Next registration deadline',title:c.title,
     meta:`Registration closes ${fmtDate(c.closes)}, 11:59 PM MYT · ${c.format} · ${c.prize}`,
-    actions:`<button class="btn primary" type="button" data-register="${c.id}">Register team ${I('arrow','sm')}</button><button class="btn ghost" type="button" data-view-program="${c.id}">View program</button>${share(c.id)}`};
+    actions:(isMentor()?'':`<button class="btn primary" type="button" data-register="${c.id}">Register team ${I('arrow','sm')}</button>`)+`<button class="btn ghost" type="button" data-view-program="${c.id}">View program</button>${share(c.id)}`};
 }
 function renderNextUp(){
   const t=nextTarget();disc.nextAt=t?t.at:null;disc.nextId=t?.id||null;
@@ -3672,7 +3674,7 @@ function advItems(){
   return[...hot.slice(0,3),...soon.slice(0,2),...rest].slice(0,ADV_MAX);
 }
 function advCTA(p){
-  if(isOrg())return '';
+  if(isOrg()||isMentor())return '';
   if(p.status==='soon')return `<button class="btn ${p.notify?'ghost':'primary'}" type="button" data-register="${p.id}">${p.notify?`${I('check','sm')} Reminder set`:`Remind me ${I('bell','sm')}`}</button>`;
   if(isWS(p))return `<button class="btn ${p.rsvp?'ghost':'primary'}" type="button" data-register="${p.id}">${p.rsvp?`${I('check','sm')} Seat saved`:`Save my seat ${I('arrow','sm')}`}</button>`;
   if(p.enrolled)return `<a class="btn primary" href="#programs" data-set-tab="programs:learning">Open workspace ${I('arrow','sm')}</a>`;
@@ -4018,7 +4020,8 @@ function eventXP(p){
 function renderEvent(){
   const p=ALL.find(x=>x.id===curEvent);if(!p)return;
   const ws=isWS(p),org=isOrg(),xp=eventXP(p),host=ws?p.host:HOSTS[p.id]||'IndustryBridge',teams=p.id==='smart'?40:(p.teamsIn??p.teams??0);
-  const dates=ws?`${fmtDate(p.starts)}, ${fmtTime(p.starts)} – ${fmtTime(p.endsAt)}`:`${shortDate(p.opensAt||new Date(p.closes.getTime()-28*864e5))} – ${fmtDate(p.endsAt)}`;
+  // no opening date: start the range at kick-off (the day after registration closes, as in Key dates)
+  const dates=ws?`${fmtDate(p.starts)}, ${fmtTime(p.starts)} – ${fmtTime(p.endsAt)}`:`${shortDate(p.opensAt||new Date(p.closes.getTime()+864e5))} – ${fmtDate(p.endsAt)}`;
   const hb=HERO_BG[p.poster]||HERO_BG['p-smart'];
   $('#ev-hero').innerHTML=`<div class="ev-hero scene-hero" style="background:${hb[1]}">${sceneSVG(p,'xMaxYMid')}
     <div class="ev-pills"><span class="ev-pill">${eventStatus(p)}</span>${isHot(p)?`<span class="ev-pill hot">Hot</span>`:''}<span class="ev-pill xp">+${xp[0][1]} XP</span></div>
@@ -4043,6 +4046,7 @@ function renderEvent(){
   const total=xp.reduce((a,r)=>a+r[1],0);
   let cta,note;
   if(org){cta=p.id==='smart'?`<a class="btn primary" href="#studio-manage">Manage program ${I('arrow','sm')}</a>`:`<button class="btn primary" type="button" disabled>Students register here</button>`;note='You’re viewing this page as students see it.'}
+  else if(isMentor()&&!ws){cta=`<button class="btn primary" type="button" disabled>Students register here</button>`;note='You’re viewing this as a mentor. Organisers invite mentors to a program.'}
   else if(ws){cta=p.status==='past'?`<button class="btn primary" type="button" data-toast="Recording opens in a new tab">Watch recording</button>`:p.status==='live'?`<button class="btn primary" type="button" data-toast="Joining the live session">Join now ${I('arrow','sm')}</button>`:`<button class="btn ${p.rsvp?'ghost':'primary'}" type="button" data-register="${p.id}">${p.rsvp?`${I('check','sm')} Seat saved`:`Save my seat ${I('arrow','sm')}`}</button>`;note=p.rsvp?'We’ll remind you an hour before it starts.':'Attend live to earn +50 XP.'}
   else if(p.status==='soon'){cta=`<button class="btn ${p.notify?'ghost':'primary'}" type="button" data-register="${p.id}">${p.notify?`${I('check','sm')} Reminder set`:`Remind me when it opens ${I('bell','sm')}`}</button>`;note=`Registration opens ${fmtDate(p.opensAt)}.`}
   else if(p.enrolled&&p.status!=='past'){cta=`<a class="btn primary" href="#programs" data-set-tab="programs:learning">Open workspace ${I('arrow','sm')}</a>`;note='Team AI Forge is registered. +200 XP earned.'}
@@ -4224,7 +4228,7 @@ function openProgramModal(id){
     actions=close+`<button class="btn primary" type="button" data-toast="Showcase opens in a new tab">View showcase ${I('arrow','sm')}</button>`;
   }else{
     facts=[['Cash prizes',p.prize],['Registration deadline',p.deadline],['Team size',p.team],['Format',p.format]];
-    actions=isOrg()?note('Students register their teams from this page.')+`<button class="btn primary" type="button" data-close autofocus>Close</button>`
+    actions=isOrg()||isMentor()?note('Students register their teams from this page.')+`<button class="btn primary" type="button" data-close autofocus>Close</button>`
       :p.enrolled?close+`<a class="btn primary" href="#programs" data-set-tab="programs:learning" data-close>Open workspace ${I('arrow','sm')}</a>`
       :p.open?close+`<button class="btn primary" type="button" data-register="${p.id}" autofocus>Register team ${I('arrow','sm')}</button>`
       :note(`Registration closed on ${p.deadline}. Final demo on ${shortDate(p.endsAt)}.`)+`<button class="btn ghost" type="button" data-close autofocus>Close</button><button class="btn primary" type="button" disabled>Registration closed</button>`;
