@@ -53,7 +53,7 @@ jobs:
 
   trial:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -78,6 +78,10 @@ jobs:
         env:
           NODE_PATH: /tmp/pw/node_modules
         run: node trial/test/open.e2e.mjs http://127.0.0.1:8099/
+      - name: Signing in and registering, on a desktop and a phone (stand-in server)
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: node trial/test/register.e2e.mjs http://127.0.0.1:8099/
 
   agents-page:
     runs-on: ubuntu-latest
