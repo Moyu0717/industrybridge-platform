@@ -50,6 +50,16 @@ export function browserMockCompletion(messages = [], tools = []) {
 // BYOK key is never put in the URL and is sent only to the chosen router as
 // Authorization.
 
+// IndustryBridge change: waits before trying a busy model router again (see the 503 handling below).
+const BUSY_WAITS_MS = [12000, 20000];
+function pause(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const stop = () => { clearTimeout(timer); reject(signal.reason ?? new DOMException("Aborted", "AbortError")); };
+    const timer = setTimeout(() => { signal?.removeEventListener?.("abort", stop); resolve(); }, ms);
+    signal?.addEventListener?.("abort", stop, { once: true });
+  });
+}
+
 export class LlmClient {
   constructor({ baseUrl, apiKey, trace, mock }) {
     this.baseUrl = (baseUrl || "").replace(/\/$/, "");
@@ -119,15 +129,22 @@ export class LlmClient {
       if (hostOf(this.baseUrl) === "api.anthropic.com") {
         headers["anthropic-dangerous-direct-browser-access"] = "true";
       }
-      const resp = await fetch(`${this.baseUrl}/chat/completions`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body),
-        signal,
-      });
-      if (!resp.ok) {
+      // IndustryBridge change: the shared free models have a per-minute limit, so a 503 from the router is worth a
+      // short wait and another try (two at most) before the turn fails.
+      let resp;
+      for (let attempt = 0; ; attempt++) {
+        resp = await fetch(`${this.baseUrl}/chat/completions`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body),
+          signal,
+        });
+        if (resp.ok) break;
         const txt = await resp.text().catch(() => "");
-        throw new Error(`LLM HTTP ${resp.status}: ${txt.slice(0, 300)}`);
+        const wait = resp.status === 503 ? BUSY_WAITS_MS[attempt] : undefined;
+        if (wait === undefined) throw new Error(`LLM HTTP ${resp.status}: ${txt.slice(0, 300)}`);
+        this.trace?.update(span, { waitingMs: wait });
+        await pause(wait, signal);
       }
 
       const routeKind = resp.headers.get("X-Nsdeploy-LLM-Route") || "";
