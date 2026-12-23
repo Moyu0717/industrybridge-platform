@@ -1,7 +1,7 @@
 // The one-click trial as a visitor uses it, in a browser.
 //   node trial/test/trial.e2e.mjs [http://127.0.0.1:8099/]        the models are stand-ins, no other request may leave the page
 //   node trial/test/trial.e2e.mjs http://127.0.0.1:8099/ live     one new problem, answered by the real public model router
-//   ONLY=company,organiser,student,phone,talks,poster,team,solvers,mentor,admin   just these parts (they do not depend on each other)
+//   ONLY=start,company,organiser,student,phone,talks,poster,team,solvers,mentor,admin   just these parts (they do not depend on each other)
 // Serve the repo root first: python3 -m http.server 8099
 import { createRequire } from 'node:module';
 import { mockNet } from './mock-net.mjs';
@@ -68,6 +68,24 @@ if (LIVE) {
   ok('nothing else left the page', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
 } else {
   let v, page;
+  if (part('start')) {
+  /* ---- the first seconds: the page still holds its samples, and nobody may see them ---- */
+  v = await visitor(); page = v.page;
+  await page.addInitScript(() => {
+    const look = () => { const x = document.querySelector('main'); if (x && getComputedStyle(x).visibility === 'visible') (window.__seen = window.__seen || new Set()).add(x.innerText.slice(0, 3000)); requestAnimationFrame(look); };
+    look();
+  });
+  await v.ctx.route(/trial\/data\.json/, async r => { await new Promise(f => setTimeout(f, 1500)); r.continue(); });   // a slow connection
+  const early = re => page.evaluate(s => [...window.__seen || []].filter(t => new RegExp(s, 'i').test(t)).map(t => t.slice(0, 200)), re.source);
+  await v.pick('student', '#spotlight .cf-card');
+  const bad = await early(/No events match|Smart Factory Challenge|40% complete/);
+  ok('start: no sample contents while the page loads', !bad.length, bad.join('\n'));
+  ok('start: the pages come into sight', await page.evaluate(() => !document.documentElement.classList.contains('starting') && getComputedStyle(document.querySelector('main')).visibility === 'visible'));
+  await page.reload(); await page.waitForSelector('#spotlight .cf-card');
+  ok('start: nor after a refresh', !(await early(/No events match|Smart Factory Challenge|40% complete/)).length);
+  ok('start: no page error', !v.seen.errors.length, v.seen.errors.join('\n'));
+  await v.done();
+  }
   if (part('company')) {
   /* ---- company ---- */
   v = await visitor(); page = v.page;

@@ -420,7 +420,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   const stepOf = st => FLOW.findIndex(f => f[1].includes(st));
   async function renderChallenges() {
     const box = $('#og-ch'); if (!ME) { box.innerHTML = signedOut(); return; }
-    try { const x = sessionStorage.getItem('ib-open-ch'); if (x) { S.ch.id = x; sessionStorage.removeItem('ib-open-ch'); } } catch (e) {}   // came from the page behind a Jira comment
+    try { const x = sessionStorage.getItem('ib-open-ch'); if (x) { if (x !== S.ch.id) S.ch = { id: x, ticks: {} }; sessionStorage.removeItem('ib-open-ch'); } } catch (e) {}   // came from the page behind a Jira comment, or from the trial's bar
     const list = await soft(db().from('challenges').select('id,code,title,status,budget_band,deadline,created_at,selected_track').order('created_at', { ascending: false }).limit(50));
     if (S.ch.id && S.ch.id !== 'new' && !list.some(c => c.id === S.ch.id)) S.ch.id = null;
     box.innerHTML = `<div class="og-grid"><div id="og-ch-main"></div><div class="og-list">

@@ -33,7 +33,9 @@ async function play(name, viewport) {
     behind.on('pageerror', e => errors.push(String(e))); await behind.goto(link); await behind.waitForSelector('#jopen');
     ok('the page behind the comment offers the hackathon', await behind.locator('#jopen [data-site]').count() === 1); await behind.close();
     /* ---- the text is approved, the agents write the hackathon, one press publishes it ---- */
-    await page.locator('.tr-next a').click(); await page.waitForSelector('#og-o-open');
+    await page.evaluate(() => { location.hash = 'challenges'; }); await page.locator('#og-ch .og-row', { hasText: 'CH001' }).click(); await page.waitForSelector('#og-ch .og-row.on:has-text("CH001")');   // looks at the other problem first
+    await page.locator('.tr-next a').click(); await page.waitForSelector('#og-o-open', { timeout: 10000 }).catch(() => {});
+    ok('the bar opens the problem it talks about', await page.locator('#og-o-open').count() === 1);
     const top = await page.evaluate(() => [...document.querySelectorAll('#og-ch-main section')].findIndex(s => s.id === 'og-open'));
     ok('Open it to students stands above the brief and the shortlist', top === 1, String(top)); await shot();
     await page.click('#og-o-open'); await page.waitForSelector('#og-o-pub');

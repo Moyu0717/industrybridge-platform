@@ -6,6 +6,8 @@
 <meta name="description" content="A factory adds one label to a work item in Jira. AI agents write the brief, find the experts who can solve it, compare their bids and report back in Jira.">
 <meta name="theme-color" content="#0b0b0a">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>/* the pages stay out of sight until it is known who is here: startAuth() shows them. If that fails, they show after 10 s */
+document.documentElement.classList.add('starting');setTimeout(()=>document.documentElement.classList.remove('starting'),10000)</script>
 <meta property="og:type" content="website">
 <meta property="og:title" content="IndustryBridge">
 <meta property="og:description" content="A factory adds one label to a work item in Jira. AI agents write the brief, find the experts who can solve it, compare their bids and report back in Jira.">
@@ -97,6 +99,9 @@ main{position:relative;z-index:1}
 .role-pill{height:24px;padding:0 10px;border-radius:12px;font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;display:inline-flex;align-items:center;border:1px solid}
 .role-pill.student{color:#dbe3f5;background:rgba(160,180,230,.14);border-color:rgba(160,180,230,.4)}
 .role-pill.organizer{color:var(--moss-pale);background:rgba(195,214,151,.12);border-color:rgba(195,214,151,.4)}
+.starting :is(main,.mainnav,.top-actions,.role-pill){visibility:hidden}
+.starting body::after{content:"Loading…";position:fixed;left:0;right:0;top:42%;text-align:center;color:var(--muted);font-size:14px;opacity:0;animation:starting .2s .5s forwards}
+@keyframes starting{to{opacity:1}}
 body[data-view=signin] .mainnav,body[data-view=signin] .top-actions,body[data-view=signin] .role-pill{display:none}
 .dd-menu .dd-item{display:flex;flex-direction:column;padding:9px 12px;border-radius:7px;font-weight:600;font-size:13.5px;width:100%;background:none;border:0;text-align:left}
 .dd-menu .dd-item small{font-weight:400;color:var(--muted);font-size:12px}
@@ -2201,7 +2206,7 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
         <a class="btn green" href="#studio-manage">Review submissions <svg class="i sm"><use href="#i-arrow"/></svg></a>
       </div>
     </div>
-    <div class="card resume" data-role="student" style="max-width:1132px;margin:30px auto 0">
+    <div class="card resume" data-role="student" style="max-width:1132px;margin:30px auto 0;display:none">
       <div class="resume-info">
         <div class="resume-label">Continue where you left off</div>
         <div class="resume-row">
@@ -3049,16 +3054,21 @@ function enterAs(first){
   setRole(MY_ROLES.includes(savedRole)?savedRole:MY_ROLES[0]);
   if(first)toast(`Signed in as ${myName()}`);
 }
+// The pages come into sight once the first data of the signed-in person is in (student.js), or after 8 s.
+function shown(){
+  const first=window.IB?.student?.loading,show=()=>document.documentElement.classList.remove('starting');
+  first?Promise.race([first,new Promise(r=>setTimeout(r,8000))]).then(show,show):show();
+}
 async function startAuth(){
-  if(MEETUP){route();return}
+  if(MEETUP){route();shown();return}
   try{if(!window.IB?.api)throw new Error('Could not load the sign-in service. Check your connection and refresh.');await loadMe()}
   catch(e){ME=null;MY_ROLES=[];signinMsg(e.message,true)}
   enterAs(false);
   if(role){const a=takeAfter();if(a)try{history.replaceState(null,'','#'+a)}catch(e){}}
-  route();
+  route();shown();
   if(!window.IB?.api)return;
   IB.api.onAuth(async ev=>{
-    if(ev==='SIGNED_IN'&&!ME){try{await loadMe();enterAs(true);go(role&&takeAfter()||HOME[role]||'signin')}catch(e){signinMsg(e.message,true)}}
+    if(ev==='SIGNED_IN'&&!ME){try{await loadMe();document.documentElement.classList.add('starting');enterAs(true);go(role&&takeAfter()||HOME[role]||'signin')}catch(e){signinMsg(e.message,true)}shown()}
     else if(ev==='SIGNED_OUT'){ME=null;MY_ROLES=[];role=null;go('signin')}
   });
 }
@@ -3683,7 +3693,7 @@ function hfHTML(){
 }
 function renderSpot(){
   const items=cfItems(),el=$('#spotlight');
-  if(!items.length){el.innerHTML=hfHTML()+`<div class="empty">No events match these filters. <button class="link-btn" type="button" data-hf-reset>Clear filters</button></div>`;return}
+  if(!items.length){el.innerHTML=hfHTML()+`<div class="empty">${window.IB?.student?.waiting?'Loading the events…':'No events match these filters.'} <button class="link-btn" type="button" data-hf-reset>Clear filters</button></div>`;return}
   disc.cfN=items.length;disc.adv=Math.min(disc.adv||0,items.length-1);
   el.innerHTML=hfHTML()+`<div class="cf" aria-roledescription="carousel" aria-label="Events you can join">
     <div class="cf-head"><span></span><span class="adv-count" id="adv-count" aria-live="polite"></span></div>
@@ -5421,7 +5431,9 @@ document.addEventListener('click',e=>{
 document.getElementById('modal-body').addEventListener('click',e=>{if(e.target.id==='confirm-li')closeModal()},true);
 
 /* ===== Boot ===== */
-hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState();renderThread();renderBoard();renderPlan();renderManage();renderManageExtras();renderSponsors();renderHall();startAuth();
+hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState();renderThread();renderBoard();renderPlan();renderManage();renderManageExtras();renderSponsors();renderHall();
+// after the scripts below: they add pages, and what a role loads
+document.addEventListener('DOMContentLoaded',startAuth);
 
 /* Front page: static render + looping walking-students layer; role cards rise with scroll */
 (function(){

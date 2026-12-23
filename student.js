@@ -64,15 +64,20 @@
   // ---------- load everything the student screens need ----------
   async function load() {
     const me = meId();
-    const [progs, teamRows, saved, rem, lib, spEv] = await Promise.all([
+    // what does not depend on another answer is asked at the same time: the page waits for this
+    const [progs, teamRows, saved, rem, lib, spEv, myTm, records, certs, open] = await Promise.all([
       q(db().from('programs').select('*').order('deadline_registration', { ascending: true }), 'Programs'),
       soft(db().from('teams').select('id,program_id,team_name,leader_id,status')),
       soft(db().from('saved_programs').select('program_id').eq('user_id', me)),
       soft(db().from('reminders').select('id,program_id,remind_on').eq('user_id', me)),
       soft(db().from('hackathon_library').select('*')),
       soft(db().from('sponsor_events').select('hackathon_id,sponsors(name)')),
+      soft(db().from('team_members').select('team_id,program_id,role,position').eq('user_id', me)),
+      soft(db().from('hall_records').select('*').eq('user_id', me)),
+      soft(db().from('certificates').select('*').eq('user_id', me)),
+      soft(db().from('challenges').select('id,code,title,problem_text,budget_band,deadline,location_state,program_id').eq('confidentiality', 'public').neq('status', 'draft').neq('status', 'briefing').order('created_at', { ascending: false }).limit(30)),
     ]);
-    const myTm = await soft(db().from('team_members').select('team_id,program_id,role,position').eq('user_id', me));
+    S.records = records; S.certs = certs; S.open = open;
     const myTeamIds = myTm.map(m => m.team_id);
     S.teams = teamRows.filter(t => myTeamIds.includes(t.id)).map(t => ({ ...t, myRole: (myTm.find(m => m.team_id === t.id) || {}).role }));
     S.saved = new Set(saved.map(s => s.program_id));
@@ -80,17 +85,16 @@
     const count = {}; teamRows.forEach(t => { count[t.program_id] = (count[t.program_id] || 0) + 1; });
 
     // teammates of all my teams, read from profile_cards (no email)
-    const tm = myTeamIds.length ? await soft(db().from('team_members').select('team_id,user_id,role,position').in('team_id', myTeamIds)) : [];
+    const [tm, tasks, briefs] = await Promise.all([
+      myTeamIds.length ? soft(db().from('team_members').select('team_id,user_id,role,position').in('team_id', myTeamIds)) : [],
+      myTeamIds.length ? soft(db().from('tasks').select('*').in('team_id', myTeamIds)) : [],
+      S.open.length ? soft(db().from('challenge_briefs').select('challenge_id,brief_summary,success_kpi,skills').in('challenge_id', S.open.map(c => c.id))) : [],
+    ]);
+    S.tasks = tasks;
     S.members = {}; tm.forEach(m => (S.members[m.team_id] = S.members[m.team_id] || []).push(m));
     const ids = [...new Set(tm.map(m => m.user_id))];
     const cards = ids.length ? await softRows(api.cards(ids)) : [];
     cards.forEach(c => { S.cards[c.id] = c; if (c.avatar_id && SPRITES[c.avatar_id] && c.full_name) CAST[c.full_name] = c.avatar_id; });
-
-    S.records = await soft(db().from('hall_records').select('*').eq('user_id', me));
-    S.certs = await soft(db().from('certificates').select('*').eq('user_id', me));
-    S.tasks = myTeamIds.length ? await soft(db().from('tasks').select('*').in('team_id', myTeamIds)) : [];
-    S.open = await soft(db().from('challenges').select('id,code,title,problem_text,budget_band,deadline,location_state,program_id').eq('confidentiality', 'public').neq('status', 'draft').neq('status', 'briefing').order('created_at', { ascending: false }).limit(30));
-    const briefs = S.open.length ? await soft(db().from('challenge_briefs').select('challenge_id,brief_summary,success_kpi,skills').in('challenge_id', S.open.map(c => c.id))) : [];
     S.open.forEach(c => { c.brief = briefs.find(b => b.challenge_id === c.id) || {}; });
 
     // swap the demo arrays for real rows (they are `const`, so change them in place)
@@ -119,7 +123,8 @@
 
   async function refresh(msg) {
     try { await load(); }
-    catch (e) { toast(e.message); return; }
+    catch (e) { S.waiting = false; renderSpot(); toast(e.message); return; }
+    S.waiting = false;
     if (S.cur && !ALL.some(p => p.id === S.cur && p.enrolled)) S.cur = null;
     renderCards(); renderBoard(); renderPlanner(); hallRooms(); resumeCard(); industryProjects();
     const el = $('#archive'); if (el) { delete el.dataset.ready; renderArchive(); }
@@ -173,7 +178,7 @@
   const enterAs0 = enterAs;
   enterAs = function (first) {
     enterAs0(first);
-    if (ME && role) { S.loading = refresh(); }
+    if (ME && role) { S.waiting = !S.on; S.loading = refresh(); }
   };
   // Until the real rows arrive, show nothing rather than the old made-up programs.
   programs.splice(0); WORKSHOPS.splice(0); ALL.splice(0);

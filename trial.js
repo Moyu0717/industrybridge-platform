@@ -55,7 +55,7 @@
     open('signin');
   }
   function open(view) {
-    if (onIndex()) { history.replaceState(null, '', location.pathname + '#' + view); location.reload(); } else location.href = HERE + 'index.html#' + view;
+    if (onIndex()) { history.replaceState(null, '', location.pathname + '#' + view); scrollTo({ top: 0, behavior: 'instant' }); location.reload(); } else location.href = HERE + 'index.html#' + view;
   }
 
   // a link such as index.html?trial=company starts the trial
@@ -194,10 +194,12 @@
   // absolute, because a page in a folder (poster/) shows the same line
   const link = (href, text, tab) => `<a href="${/^(#|https?:)/.test(href) ? href : HERE + href}"${tab ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
   const at = v => (onIndex() ? '' : HERE + 'index.html') + '#' + v;
+  /** A link to one problem in My challenges: the page would otherwise open on the problem looked at last. */
+  const toProblem = (id, text) => `<a href="${at('challenges')}" data-problem="${esc(id)}">${text}</a>`;
   const act = (what, text) => `<a href="#" data-do="${what}">${text}</a>`;
   /** A problem that is open to students: what the company can do next with it, or null when it never came that far. */
   function openHint(t, ch) {
-    const plan = t.ai_plans.filter(p => p.challenge_id === ch.id).pop(), prog = t.programs.find(g => g.challenge_id === ch.id && g.status === 'open'), open = link(at('challenges'), 'Open your problem');
+    const plan = t.ai_plans.filter(p => p.challenge_id === ch.id).pop(), prog = t.programs.find(g => g.challenge_id === ch.id && g.status === 'open'), open = toProblem(ch.id, 'Open your problem');
     if (!prog) return !plan || plan.status === 'failed' ? null : plan.status === 'generating' ? 'The Program Designer is writing the hackathon from the text you approved.' : `The hackathon is written. ${open}, check the dates and publish it.`;
     const subs = t.submissions.filter(s => s.program_id === prog.id), has = from => subs.filter(s => t.scores.some(x => x.submission_id === s.id && x.source === from)).length, enter = act('student', 'Switch to Student');
     if (t.jobs.some(j => j.kind === 'trial.demo_entries' && ['queued', 'running'].includes(j.status))) return 'It is open. Two demo teams are signing up and handing in.';
@@ -218,7 +220,7 @@
       const opened = newest && openHint(t, newest);
       if (opened) return opened;
       if (newest && newest.status !== 'draft') {
-        const s = newest.status, open = link(at('challenges'), 'Open your problem');
+        const s = newest.status, open = toProblem(newest.id, 'Open your problem');
         const jira = t.jira_links.find(l => l.challenge_id === newest.id);
         if (/ing$/.test(s) && s !== 'receiving' && s !== 'negotiating' && s !== 'selecting') return jira ? `The agents are working on ${esc(jira.issue_key)}. Their answers come back as comments.` : 'The agents are working on your own problem, live. It takes up to a minute.';
         const fit = s === 'shortlisted' ? Math.max(0, ...t.candidates.filter(k => k.challenge_id === newest.id).map(k => k.score || 0)) : 100;
@@ -231,13 +233,13 @@
       }
       const talks = more(true);
       if (talks) return talks;
-      if (c.status === 'receiving') return `Three bids are in for CH001. ${link(at('challenges'), 'Open it')} and press Compare the bids.`;
+      if (c.status === 'receiving') return `Three bids are in for CH001. ${toProblem(c.id, 'Open it')} and press Compare the bids.`;
       if (c.status === 'comparing') return 'The Proposal Analyst is reading the three bids.';
-      if (c.status === 'selecting') return `Now bargain or pick a bid in the ${link(room, 'Bid Room')}, or let ${link(at('challenges'), 'the agents talk price')}.`;
+      if (c.status === 'selecting') return `Now bargain or pick a bid in the ${link(room, 'Bid Room')}, or let ${toProblem(c.id, 'the agents talk price')}.`;
       if (c.status === 'negotiating') return `The solver answers your counter-offer in the ${link(room, 'Bid Room')}. Then accept a bid.`;
       if (c.status === 'engaged' && !(t.engagements || []).some(g => g.challenge_id === c.id && (g.milestones || []).length)) return 'Picked. The Project Planner is writing the milestones.';
-      if (c.status === 'engaged') return `Picked. The milestones are in ${link(at('challenges'), 'My challenges')}. Next: the ${link(at('jira'), 'Jira bridge')}, or post a problem of your own and the agents answer it live.`;
-      return `${link(at('challenges'), 'My challenges')} shows the sample problem.`;
+      if (c.status === 'engaged') return `Picked. The milestones are in ${toProblem(c.id, 'My challenges')}. Next: the ${link(at('jira'), 'Jira bridge')}, or post a problem of your own and the agents answer it live.`;
+      return `${toProblem(c.id, 'My challenges')} shows the sample problem.`;
     }
     if (kind === 'organiser') {
       const mine = t.ai_plans.filter(p => p.brief && p.status === 'generating');
@@ -307,7 +309,10 @@
     const el = bar.el = document.createElement('div');
     el.className = 'tr-bar'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Trial');
     el.innerHTML = `<span class="tr-tag">Trial<span> · ${PEOPLE[kind].label}</span></span><span class="tr-next" aria-live="polite">Loading the sample…</span><button type="button" data-t="log">What happened</button><button type="button" data-t="switch">Switch</button><button type="button" data-t="leave">Leave</button>`;
-    el.querySelector('.tr-next').addEventListener('click', e => { const a = e.target.closest('[data-do]'); if (a) { e.preventDefault(); run(a.dataset.do); } });
+    el.querySelector('.tr-next').addEventListener('click', e => { const a = e.target.closest('[data-do],[data-problem]'); if (!a) return;
+      if (a.dataset.do) { e.preventDefault(); return run(a.dataset.do); }
+      try { sessionStorage.setItem('ib-open-ch', a.dataset.problem); } catch (err) {}
+      if (onIndex() && location.hash === '#challenges') { e.preventDefault(); dispatchEvent(new Event('hashchange')); } });   // already on the page: draw it again
     el.querySelector('[data-t=log]').onclick = log;
     el.querySelector('[data-t=switch]').onclick = choose;
     el.querySelector('[data-t=leave]').onclick = stop;
