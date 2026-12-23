@@ -14,7 +14,6 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600&family=Inter+Tight:wght@500;600;700&family=Pixelify+Sans:wght@400;500;600;700&family=Silkscreen&display=swap">
@@ -490,7 +489,7 @@ body[data-view=signin] .mainnav,body[data-view=signin] .top-actions,body[data-vi
 .ph-grid .sc{position:absolute;inset:0;width:100%;height:100%}
 .ph-grid figcaption{position:absolute;left:6px;bottom:6px;font-size:11px;font-weight:600;color:#fff;background:rgba(0,0,0,.5);padding:2px 6px;border-radius:4px}
 /* Organizer Library */
-.lib-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.lib-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:20px 0 12px}
 .lib-bar .search{flex:1 1 320px}
 .lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:6px}
 .lib-card{display:grid;gap:10px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
@@ -2701,7 +2700,7 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
         </div>
         <div class="field">
           <span class="field-label">Artwork</span>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn outline" id="gen-art"><svg class="i"><use href="#i-sparkle"/></svg>Generate artwork</button><button class="btn ghost" id="ai-style" type="button"><svg class="i"><use href="#i-sparkle"/></svg>Suggest style &amp; copy</button></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn outline" id="gen-art"><svg class="i"><use href="#i-sparkle"/></svg>Generate artwork</button><button class="btn ghost" id="ai-style" type="button"><svg class="i"><use href="#i-sparkle"/></svg>Suggest a style</button></div>
           <button class="link-btn" type="button" id="art-reset" hidden style="justify-self:start;font-size:12.5px">Remove AI artwork</button>
           <button class="link-btn" type="button" id="poster-orig" hidden style="justify-self:start;font-size:12.5px">Use the original poster</button>
           <p class="ai-status" id="ai-status-design"></p>

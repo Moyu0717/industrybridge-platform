@@ -31,7 +31,8 @@ The trial needs no sign-up. It uses made-up people and sample data, stays in you
 | [Company, Jira bridge](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company#jira) | Open `FAC-15`, press **Add the label industrybridge**. Then follow the link in the shortlist comment and invite Dr. Lim. | Brief, shortlist and invitation arrive as comments on the work item |
 | [Company, bids](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company) | Open `CH001` under **My challenges**, press **Compare the bids**, then accept one or send a counter-offer. | Three sealed bids scored against the brief, then a plan with milestones |
 | Company, your own problem | **My challenges**, **Post a new problem**, write anything. | A live brief from the public AI router, usually within seconds |
-| [Organiser](https://moyu0717.github.io/industrybridge-platform/index.html?trial=organiser) | Open **Program plan**, then **Jury panel** and ask the AI jury about an entry. | A hackathon from one line; five judges who debate, with the dissent kept |
+| [Organiser](https://moyu0717.github.io/industrybridge-platform/index.html?trial=organiser) | Open the draft in **Program plan** and create the program, add the dates in **Design & publish**, publish it. | One line becomes a hackathon that students can find and join |
+| Organiser, judging | **Jury panel**, ask the AI jury about an entry. | Five judges who debate, with the dissent kept |
 | [Student](https://moyu0717.github.io/industrybridge-platform/index.html?trial=student) | Open an event, register a team, walk into the **Meetup Hall**. | The student side |
 
 **What happened** in the bottom bar lists every agent step, and says which answers were recorded and which are live.
@@ -102,7 +103,8 @@ The building period of ForgeHacks started on 21 December 2026, 1:00 AM Malaysia 
 - **IndustryBridge for Jira**, a Forge app with an issue panel, a project page and Rovo agents ([`jira-app/`](jira-app/)). We also entered this app in Codegeist 2026
 - The **trial without an account**: the server's agents running in the browser, the recorder and the replay
 - The agents page with a live map of who is working, and permission questions in plain words
-- Search by meaning for confidential problems, quotas for Jira sites, and repairs to the student, mentor and organiser pages and the phone layout
+- Publishing: a program made from one line gets its dates and prize, goes live and shows up on Discover
+- Search by meaning for confidential problems, quotas for Jira sites, notifications worked out from real rows, and repairs to the student, mentor and organiser pages and the phone layout
 
 **Existed before**
 
@@ -119,7 +121,7 @@ Every push runs all of this ([workflow](.github/workflows/tests.yml)):
 - 99 tests of the agents, the router and the bridge
 - more than 400 checks of the migrations and access rules on an in-memory Postgres
 - 75 tests of the Jira app
-- 40 checks of the trial, plus a browser test that plays the company, Jira, organiser and student sides, and a phone width
+- 40 checks of the trial, plus a browser test that plays the company, Jira, organiser and student sides, and a phone
 - browser tests of the agents page, including a hostile partner that must get nothing
 
 ## Limits we know about
@@ -151,7 +153,7 @@ Never put an API key in a page or in this repository. The server keeps its keys 
 
 | Path | What |
 | --- | --- |
-| `index.html`, `student.js`, `organiser.js`, `staff.js` | the website |
+| `index.html`, `student.js`, `organiser.js`, `staff.js`, `notices.js` | the website; its pictures are in `art/` and `landing/` |
 | `jira-bridge.js`, `challenge.html` | the Jira bridge page, and the page behind the signed links |
 | `trial.js`, `trial/` | the trial: stand-in database, stand-in Jira, bundled agents, recorded answers |
 | `agents/` | the chat agents and their map. `agents/runtime/` comes from nsDeploy (Apache-2.0) |
