@@ -196,7 +196,7 @@
     if (kind === 'company') {
       const own = t.challenges.filter(c => c.owner_id === w.me && c.code !== 'CH001'), c = t.challenges.find(x => x.code === 'CH001');
       const newest = own[own.length - 1], room = 'challenge.html?ch=CH001';
-      if (onIndex() && document.body.dataset.view === 'jira' && !t.jira_links.some(l => l.issue_key === 'FAC-15')) return 'This is the company’s side of Jira. Open FAC-15 and add the label industrybridge.';
+      if (onIndex() && document.body.dataset.view === 'jira' && !(newest && t.jira_links.some(l => l.issue_key === 'FAC-15' || l.challenge_id === newest.id))) return 'This is the company’s side of Jira. Open FAC-15 and add the label industrybridge.';
       const opened = newest && openHint(t, newest);
       if (opened) return opened;
       if (newest && newest.status !== 'draft') {
@@ -247,11 +247,13 @@
     if (what === 'student') return start('student', fac && 'p-' + fac.id);
     if (what === 'company') return start('company', 'challenges');
     if (!onIndex()) { location.href = 'index.html#programs'; return; }
-    IB.openWorkspace(fac.id);
-    setTab('programs', what === 'fill' ? 'submissions' : 'feedback');
-    for (let i = 0; what === 'fill' && i < 40; i++) {
+    await IB.refreshPrograms();   // right after signing up the page may still be loading the new team
+    const tab = what === 'fill' ? 'submissions' : 'feedback', show = () => { IB.openWorkspace(fac.id); setTab('programs', tab); };
+    show();
+    for (let i = 1; what === 'fill' && i < 60; i++) {
       const f = document.getElementById('ws-sub-form');
-      if (f) { f.querySelector('#ws-sub-title').value = w.sampleEntry.title; f.querySelector('#ws-sub-desc').value = w.sampleEntry.description; f.scrollIntoView({ block: 'center' }); return; }
+      if (f && f.offsetParent) { f.querySelector('#ws-sub-title').value = w.sampleEntry.title; f.querySelector('#ws-sub-desc').value = w.sampleEntry.description; f.scrollIntoView({ block: 'center' }); return; }
+      if (i % 10 === 0) show();
       await new Promise(r => setTimeout(r, 100));
     }
   }

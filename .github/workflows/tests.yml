@@ -74,6 +74,10 @@ jobs:
         run: |
           (python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &) ; sleep 1
           node trial/test/trial.e2e.mjs http://127.0.0.1:8099/
+      - name: A problem nobody fits, from the Jira label to the decision (recorded answers)
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: node trial/test/open.e2e.mjs http://127.0.0.1:8099/
 
   agents-page:
     runs-on: ubuntu-latest
