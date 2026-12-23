@@ -65,6 +65,33 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   must(lim, 'DX01 is not on the shortlist of FAC-15');
   await w1.answer('POST', '/rest/v1/rpc/challenge_invite', {}, { p_ch: fac.id, p_track: 'research', p_candidates: [lim.id] }); await w1.idle();
   must(w1.store.get('challenges').find(c => c.id === fac.id).status === 'invited', 'nobody was invited for FAC-15');
+  /* ---- the expert and the solution company: one bid with a counter-offer, one new invitation, and price talks between the agents ---- */
+  say('the solvers\' own side');
+  const at15 = c => w1.store.get('candidates').find(k => k.challenge_id === fac.id && code(k) === c);
+  if (!at15('DP01')) {
+    say('  DP01 was not picked: added by the company');
+    w1.rest.insert('candidates', { code: `${fac.code}-P9`, challenge_id: fac.id, solver_type: 'partner', partner_id: w1.store.get('partners').find(x => x.code === 'DP01').id, rank: 9, evidence: 'The company added you by hand.', is_demo: true });
+  }
+  await w1.answer('POST', '/rest/v1/rpc/challenge_invite', {}, { p_ch: fac.id, p_track: 'partner', p_candidates: [at15('DP01').id] }); await w1.idle();
+  must(['DX01', 'DP01'].every(c => (w1.store.get('invitations').find(i => i.candidate_id === at15(c).id) || {}).sent_at), 'DX01 and DP01 are not both invited for FAC-15');
+  const own = new Set(w1.store.get('candidates').filter(k => ['DX01', 'DP01'].includes(code(k))).map(k => k.id)), only = (t, f) => structuredClone(w1.tables()[t].filter(f));
+  out.story.solver = { challenges: only('challenges', () => true), challenge_briefs: only('challenge_briefs', () => true), candidates: only('candidates', k => own.has(k.id)),
+    ...Object.fromEntries(['invitations', 'proposals'].map(t => [t, only(t, r => own.has(r.candidate_id))])), offers: [], procurement_limits: [] };
+  // Below the lowest price of either solver at first (the server refuses that), then up to where the solver's agent advises to say yes.
+  const limits = { expert: [40000, 111000], partner: [55000, 112500] };
+  const solver = structuredClone(out.story.solver);
+  for (const kind of ['expert', 'partner']) {   // each on the own side: nobody there answers for the visitor
+    const x = open(kind, memory(), out.story), bid = x.store.get('proposals')[0], [target_rm, max_rm] = limits[kind];
+    x.rest.insert('procurement_limits', { challenge_id: fac.id, target_rm, max_rm, set_by: fac.owner_id });
+    x.addJob('trial.company_reply', { candidate_id: bid.candidate_id }); x.addJob('offers.negotiate', { challenge_id: fac.id }); await x.idle();
+    const after = x.store.get('proposals')[0], thread = x.store.get('offers');
+    must(after.counter_price, kind + ': no counter-offer'); must(thread.length > 2 && thread.at(-1).status === 'open', kind + ': no price talk');
+    if (thread.at(-1).side !== 'client' || !thread.some(o => o.refusal)) say(`  WARNING: ${kind}: no open offer of the company, or no refused one`);
+    say(`  ${kind}: the company asks for ${after.counter_price}; ` + thread.map(o => `${o.side} ${o.price_rm} ${o.status}${o.refusal ? ' (' + o.refusal + ')' : ''}`).join(', '));
+    Object.assign(solver.proposals.find(p => p.id === bid.id), structuredClone(after)); solver.offers.push(...structuredClone(thread));
+  }
+  out.story.solver = solver;
+  out.log.solver = [];
   say('a problem nobody fits: opened to students');
   const both = memory(), w3 = open('company', both, out.story), call = async (x, fn, args) => { const r = await x.answer('POST', `/rest/v1/rpc/${fn}`, {}, args); must(r.status < 300, `${fn}: ${r.body && r.body.message}`); await x.idle(); return r.body; };
   await w3.jira.addLabel(HARD.key); await w3.idle();
@@ -82,6 +109,13 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   const sent = await st.answer('POST', '/rest/v1/submissions', { prefer: 'return=representation' }, { team_id: team, program_id: gid, submitted_by: st.me, title: SAMPLE_ENTRY.title, description: SAMPLE_ENTRY.description, app_url: null, video_url: null, round: 'Round 1' });
   must(sent.status === 201, 'the student could not submit'); await st.idle();
   await read(sent.body[0].id);
+  say('price talks for the sample problem');
+  const w4 = open('company', memory(), out.story); await call(w4, 'start_negotiation', { p_ch: ch.id });
+  must(new Set(w4.store.get('offers').map(o => o.candidate_id)).size === 3, 'three agents should talk price'); say('  ' + w4.store.get('offers').filter(o => ['open', 'accepted'].includes(o.status)).map(o => `${o.side} ${o.price_rm} ${o.status}`).join(', '));
+  say('a team from the agents');
+  const w5 = open('student', memory()), sprint = w5.store.get('programs').find(p => p.code === 'P001').id;
+  await call(w5, 'hall_join', { p_program: sprint }); await call(w5, 'request_team_building', { p_program: sprint });
+  const team1 = w5.store.get('team_proposals')[0]; must(team1 && team1.members.length === 4, 'no team of four'); say(`  ${team1.name}: ${team1.why}`);
   say('compare'); await rpc('challenge_compare', { p_ch: ch.id }); must(status() === 'selecting', 'no comparison');
   for (const b of data.bids) {   // one plan per possible winner
     say('plan for ' + b.candidate_ref);
@@ -95,6 +129,12 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   say('program'); await rpc('request_program_design', { p_brief: PROGRAM_LINE });
   const plan = w.store.get('ai_plans')[0];
   must(plan.status === 'ready' && ['plan', 'milestones', 'rubric', 'poster_copy', 'outreach'].every(k => plan.sections[k] === 'ready'), 'program: ' + JSON.stringify(plan.sections));
+  say('poster');
+  const w6 = open('organiser', memory(), { organiser: snapshot(w, ['ai_plans']) }), drawn = await call(w6, 'create_program_from_plan', { p_plan: plan.id });
+  for (const id of [drawn, w6.store.get('programs').find(p => p.code === 'P001').id]) {
+    await call(w6, 'request_poster', { p_program: id });
+    const p = w6.store.get('posters').find(x => x.program_id === id); must(p.status === 'ready' && p.drafts.length === 3, 'poster: ' + (p.error || p.status)); say(`  “${p.brief.headline}”, ${p.template}`);
+  }
   const subs = [...w.store.get('submissions')].sort((a, b) => a.title < b.title ? -1 : 1);
   for (const [i, s] of subs.entries()) {
     say('jury: ' + s.title); await rpc('request_jury', { p_submission: s.id });

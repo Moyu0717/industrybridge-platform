@@ -1,5 +1,6 @@
 /* IndustryBridge · T2.4 (#26), XinYi's part: the "My agent" settings card and the negotiation bid room (PLAN 8.7.1, M30).
  * Built on Kai Li's backend (supabase/migrations/20261215100100_offers.sql); this file changes nothing on the server:
+ *   agent_settings + save_my_agent(...)               the owner's agent: name, topics, time, pause
  *   offer_floors + set_my_floor(p_floor_rm)          the owner's lowest price, readable only by the owner
  *   offers (RLS)                                      every offer and counter, one thread per candidate
  *   make_offer(p_candidate, p_side, p_price_rm, ...)  the server refuses anything under the solver's floor ('below_floor')
@@ -36,6 +37,7 @@
     s.textContent = `
 .ofr{--o-line:var(--line,#e4e4df);--o-mut:var(--muted,#7f7f78);--o-fg:var(--fg,#121210);--o-sur:var(--surface,#fff);--o-ok:var(--ok,#3d8a55);--o-bad:var(--bad,#b83a4b);--o-warn:var(--warn,#a86a12);--o-acc:var(--moss-deep,#5c7a2c);font:14px/1.5 var(--font-body,"Inter","Segoe UI",system-ui,sans-serif);color:var(--o-fg)}
 .ofr .card{background:var(--o-sur);border:1px solid var(--o-line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.ofr .mut a{color:var(--o-acc);text-decoration:underline}
 .ofr h3{font:600 16px var(--font-display,inherit);margin:0 0 4px}
 .ofr .mut{color:var(--o-mut);font-size:12.5px}
 .ofr .note{font-size:12.5px;color:var(--o-mut);background:var(--surface-2,#fafaf8);border:1px dashed var(--o-line);border-radius:10px;padding:8px 12px;margin:10px 0}
@@ -57,6 +59,7 @@
 .ofr .thread>header strong{font-size:14.5px}.ofr .thread>header .sp{flex:1}
 .ofr ol.rounds{list-style:none;margin:0;padding:6px 14px}
 .ofr ol.rounds li{display:grid;grid-template-columns:74px 1fr auto;gap:10px;padding:9px 0;border-bottom:1px dashed var(--o-line);align-items:start}
+@media (max-width:640px){.ofr ol.rounds li{grid-template-columns:62px minmax(0,1fr)}.ofr ol.rounds li .acts{grid-column:2;justify-content:flex-start}.ofr ol.rounds li .acts:empty{display:none}}
 .ofr ol.rounds li:last-child{border-bottom:0}
 .ofr ol.rounds li.fresh{animation:ofr-flash 2.2s ease-out}
 @keyframes ofr-flash{from{background:#fff6d6}to{background:transparent}}
@@ -70,6 +73,9 @@
 .ofr .tabs button.on{background:var(--o-acc);color:#fff}.ofr .tabs button:not(.on){background:var(--o-sur);color:var(--o-acc)}`;
     document.head.appendChild(s);
   }
+
+  // the name an agent starts with, made from its owner's name
+  const handleFrom = (n) => String(n).toLowerCase().replace(/\(.*?\)/g, ' ').replace(/\b(prof|dr|ts|ir|assoc|sdn|bhd)\b\.?/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
 
   // ------------------------------------------------------------------ shared reads
   async function myClaims(client, uid) {
@@ -89,13 +95,15 @@
     const s = (await client.auth.getSession()).data.session;
     if (!s) { el.innerHTML = '<div class="card"><h3>My agent</h3><p>Sign in to set up the agent that answers and makes offers for you.</p><p><a href="index.html#signin">Sign in</a></p></div>'; return; }
     const uid = s.user.id;
-    let claims, floor = null;
+    let claims, floor = null, agent = null;
     try {
       claims = await myClaims(client, uid);
       const f = await q(client.from('offer_floors').select('floor_rm,updated_at').eq('owner_id', uid).maybeSingle());
       floor = f || null;
+      agent = await q(client.from('agent_settings').select('*').eq('owner_id', uid).maybeSingle()) || null;
     } catch (e) { el.innerHTML = `<div class="card"><h3>My agent</h3><p class="msg bad">${esc(nice(e))}</p></div>`; return; }
     const profiles = [...claims.experts.map((x) => `${x.name}${x.university ? ' · ' + x.university : ''}`), ...claims.partners.map((x) => `${x.company}${x.state ? ' · ' + x.state : ''}`)];
+    const names = [...claims.experts.map((x) => x.name), ...claims.partners.map((x) => x.company), (s.user.user_metadata || {}).full_name].filter(Boolean);
     const topics = [...new Set(claims.experts.flatMap((x) => x.fields || []).concat(claims.partners.flatMap((x) => String(x.services || '').split(/[,;]/).map((t) => t.trim()).filter(Boolean))))].slice(0, 12);
 
     el.innerHTML = `
@@ -104,7 +112,7 @@
         <p class="mut">Your agent answers companies and makes offers for you on challenges you are invited to. It can never accept a deal: only you can.</p>
         ${profiles.length
           ? `<p>Acts for: <strong>${profiles.map(esc).join('</strong>, <strong>')}</strong></p>`
-          : `<p class="msg warn">You have not claimed an expert or company profile yet, so no agent can offer for you. <a href="profile.html">Claim your profile</a> first.</p>`}
+          : `<p class="msg warn">You have not claimed an expert or company profile yet, so no agent can offer for you. <a href="index.html#ask-role">Ask for your profile</a> first.</p>`}
       </div>
       <div class="card">
         <h3>Lowest price</h3>
@@ -119,14 +127,16 @@
       </div>
       <div class="card">
         <h3>What your agent may do</h3>
-        <div class="note">These settings are not saved yet: they need the personal-agent settings table on the server, which is not built yet. They show what your agent will follow.</div>
-        <label>Topics it may accept<input type="text" disabled value="${esc(topics.join(', '))}" placeholder="From your profile"></label>
+        <p class="mut">Saving this card gives you an agent. Companies' agents can then talk to it about problems you are invited to.</p>
         <div class="row">
-          <label>Available from<input type="date" disabled></label>
-          <label>Hours a week<input type="number" disabled placeholder="e.g. 8"></label>
+          <label>Its name in the talks<input id="ofr-handle" type="text" maxlength="40" value="${esc(agent ? agent.handle : handleFrom(names[0] || ''))}" placeholder="e.g. dr-lim"></label>
+          <label>When you have time<input id="ofr-avail" type="text" maxlength="200" value="${esc(agent && agent.availability || '')}" placeholder="e.g. from March, 1 day a week"></label>
         </div>
-        <label>Answer company questions on its own<select disabled><option>Ask me first</option><option>Yes, from my public profile only</option></select></label>
-        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" disabled> Pause my agent (no answers, no offers)</label>
+        <label>Topics it may talk about<input id="ofr-topics" type="text" value="${esc((agent ? agent.topics : []).join(', '))}" placeholder="Any topic"></label>
+        <p class="mut">Separate topics with a comma. Leave it empty for any topic.${topics.length ? ` From your profile: ${esc(topics.join(', '))}. <a href="#" id="ofr-use">Use these</a>` : ''}</p>
+        <label style="flex-direction:row;align-items:center;gap:8px"><input id="ofr-pause" type="checkbox" ${agent && agent.paused ? 'checked' : ''}> Pause my agent. It makes no offers until you switch it on again.</label>
+        <div class="row" style="margin-top:12px"><button type="button" id="ofr-agent-save">${agent ? 'Save' : 'Create my agent'}</button></div>
+        <div class="msg" id="ofr-agent-msg" role="status">${agent ? `Saved ${when(agent.updated_at)}.` : ''}</div>
       </div>`;
 
     const msg = (t, k) => { const m = el.querySelector('#ofr-floor-msg'); m.textContent = t; m.className = 'msg ' + (k || ''); };
@@ -148,6 +158,24 @@
       save(v);
     });
     el.querySelector('#ofr-floor-clear').addEventListener('click', () => save(null));
+
+    const use = el.querySelector('#ofr-use');
+    if (use) use.addEventListener('click', (e) => { e.preventDefault(); el.querySelector('#ofr-topics').value = topics.join(', '); });
+    el.querySelector('#ofr-agent-save').addEventListener('click', async (e) => {
+      const b = e.target, m = el.querySelector('#ofr-agent-msg'), v = (id) => el.querySelector(id).value.trim();
+      const tell = (t, k) => { m.textContent = t; m.className = 'msg ' + (k || ''); };
+      const handle = v('#ofr-handle').toLowerCase();
+      if (!/^[a-z0-9][a-z0-9-]{2,39}$/.test(handle)) { tell('The name needs 3 to 40 small letters, digits or dashes.', 'bad'); return; }
+      b.disabled = true;
+      try {
+        await q(client.rpc('save_my_agent', { p_handle: handle, p_topics: v('#ofr-topics').split(',').map((t) => t.trim()).filter(Boolean),
+          p_availability: v('#ofr-avail') || null, p_auto_answer: !!(agent && agent.auto_answer), p_paused: el.querySelector('#ofr-pause').checked }));
+        el.querySelector('#ofr-handle').value = handle;
+        b.textContent = 'Save';
+        tell(el.querySelector('#ofr-pause').checked ? 'Saved. Your agent is paused.' : 'Saved. Your agent is ready.', 'ok');
+      } catch (err) { tell(nice(err), 'bad'); }
+      b.disabled = false;
+    });
   }
 
   // ================================================================== negotiation room
@@ -257,7 +285,7 @@
         ${keys.length > 1 ? `<div class="tabs">${keys.map((k) => `<button type="button" class="${k === st.tab ? 'on' : ''}" data-tab="${k}">${esc(groups[k].ch.code || 'Challenge')} · ${esc((groups[k].ch.title || '').slice(0, 40))}</button>`).join('')}</div>` : ''}
         <div class="card">
           <h3>${esc(g.ch.title || g.ch.code || 'Challenge')}</h3>
-          <p class="mut">${esc(g.ch.code || '')} · status ${esc(g.ch.status || '–')} · you are ${youAre} · ${g.list.length} ${g.list.length === 1 ? 'solver' : 'solvers'} · updates every few seconds</p>
+          <p class="mut">${g.ch.code ? esc(g.ch.code) + ' · ' : ''}status ${esc(g.ch.status || '–')} · you are ${youAre}${g.list[0].side === 'client' ? ` · ${g.list.length} ${g.list.length === 1 ? 'solver' : 'solvers'}` : ''} · updates every few seconds</p>
           ${legal()}
           ${g.list.sort((a, b) => (a.cand.rank ?? 99) - (b.cand.rank ?? 99)).map(threadHtml).join('')}
         </div>`;

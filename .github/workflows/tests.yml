@@ -68,7 +68,7 @@ jobs:
         run: |
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null
           npx playwright install --with-deps chromium
-      - name: The trial in a browser, all three sides and on a phone
+      - name: The trial in a browser, all seven sides and on a phone
         env:
           NODE_PATH: /tmp/pw/node_modules
         run: |

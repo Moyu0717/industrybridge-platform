@@ -80,7 +80,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   const head = (crumb, soft1, title, sub) => `<header class="phead"><div class="phead-main"><span class="eyebrow"><span>${crumb}</span></span>
     <h1 class="page-title"><span class="soft">${soft1}</span> ${title}</h1><p class="page-sub">${sub}</p></div></header>`;
 
-  // new views, after Manage programs and before Bridge Match
+  // new views, after Manage programs
   const NEW_VIEWS = {
     jury: head('<a href="#studio-manage">Studio</a> / Jury panel', 'AI jury', 'panel', 'Five judge agents score a submission on your rubric, debate one round, and a chair writes the consensus with the dissent kept. It is a first pass: you make the final call.') + '<div id="og-jury"></div>',
     challenges: head('Bridge Match / Client', 'My', 'challenges', 'Post a problem. The agents write the brief, find experts and companies with evidence, send your invitations and compare the bids. You approve every step.') + '<div id="og-ch"></div>',
@@ -97,7 +97,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const a = document.createElement('a'); a.href = '#' + v; a.dataset.nav = v; a.dataset.role = roles; a.hidden = true; a.textContent = label;
     const ref = before && $(`a[data-nav="${before}"]`, nav); ref ? ref.before(a) : nav.appendChild(a);
   };
-  link('challenges', 'My challenges', 'client', 'bridge');
+  link('challenges', 'My challenges', 'client', 'studio-plan');
   link('jury', 'Jury panel', 'client admin', 'sponsors');
 
   // Program plan: a one-sentence card above the old brief form (kept, hidden, so the rest of the page still works)
@@ -117,11 +117,6 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     if (planBox) planBox.hidden = !live;
     if (live && RENDER[cur]) RENDER[cur]();
   };
-  // clients start on their real challenges; the old in-memory Bridge Match page stays as the demo
-  HOME.client = 'challenges';
-  const demoLink = $('a[data-nav="bridge"]', nav); if (demoLink) { demoLink.textContent = 'Bridge Match demo'; }
-  // the trial runs the real flow in My challenges, so the page of the old in-memory demo stays out of its menu
-  if (demoLink && IB.trial && IB.trial.on) demoLink.remove();
   IB.api.onAuth(ev => {
     if (ev === 'SIGNED_OUT') { stop(); S.plan = null; S.planId = null; S.jury = { prog: null, open: null, waiting: {}, late: null }; S.ch = { id: null, ticks: {} }; D.id = D.row = null; }
   });
@@ -694,6 +689,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   }
   function wireDetail(c, cands) {
     const main = $('#og-ch-main'), msg = () => $('#og-c-msg');
+    if (S.onChallenge) S.onChallenge(c, main);   // the price-talk card (host-tools.js)
     const fail = e => { const m = msg(); if (m) { m.className = 'og-msg bad'; m.textContent = e.message; } };
     main.querySelectorAll('input[name="og-track"]').forEach(r => r.onchange = () => { S.ch.ticks = { track: r.value }; challengeDetail(); });
     main.querySelectorAll('[data-tick]').forEach(t => t.onchange = () => { S.ch.ticks[t.dataset.tick] = t.checked; });

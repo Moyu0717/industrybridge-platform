@@ -7,6 +7,7 @@
  *  - The database is the demo seed, kept in this browser (rest.js). Nothing is written to the server, no email is sent,
  *    and only the fictional demo solvers (DX…, DP…) can be invited or make a bid.
  *  - The step rules below are the ones in supabase/migrations (bridge_api, bridge_agents, jury_panel, program_designer).
+ *  - The expert, the solution company, the mentor and the admin, and what they share with the other sides, are in sides.js.
  *  - The company also gets the Jira bridge, with a stand-in for the Jira site (jira.js).
  *  - Each side keeps its own tables. A problem the company opens to students is the exception: that hackathon and the entries in
  *    it are the same on both sides (see "one hackathon, seen from both sides").
@@ -15,6 +16,7 @@ import { createRest, RestError, uuid } from './rest.js';
 import * as agents from './agents.js';
 import { createJira, sampleJira, JIRA_SCHEMA } from './jira.js';
 import { ENTRIES, HARD, SAMPLE_ENTRY } from './hackathon.js';
+import { createSides, openSide, storyOf } from './sides.js';
 
 const now = () => new Date().toISOString();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -35,9 +37,9 @@ export function keyOf(...parts) {
 }
 
 /**
- * data:     { schema, common: {table: rows}, people: {company|student|organiser: {user, tables}}, bids, rules }
- * recorded: { at, llm: {key: {json, provider, model, ms, at}}, search: {key: rows}, story: {company|organiser: {table: rows}},
- *             log: {company|organiser: [activity]} }
+ * data:     { schema, common: {table: rows}, people: {company|student|organiser|expert|partner|mentor|admin: {user, tables}}, bids, rules }
+ * recorded: { at, llm: {key: {json, provider, model, ms, at}}, search: {key: rows}, story: {company|organiser|solver: {table: rows}},
+ *             log: {company|organiser|solver: [activity]} }
  * kv:       { get(k), set(k, v), del(k) } text storage shared by the tabs of this browser
  * net:      { url, key, fetch } the public addresses a trial may call: agent-llm and ib-match, nothing else
  */
@@ -53,9 +55,10 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   let tables, revs = [], dirty = new Set(), saving = false;
   function fresh() {
     tables = {};
-    const story = (recorded.story && recorded.story[kind]) || {};   // what the agents already did in the sample story
+    const story = storyOf(recorded, kind);   // what the agents already did in the sample story
     for (const t of Object.keys(schema.tables)) tables[t] = structuredClone(story[t] || [...(data.common[t] || []), ...(person.tables[t] || [])]);
     if (kind === 'company' && !story.jira_links) sampleJira(tables, me, now());
+    openSide(tables, kind, me);
   }
 
   /* ---- one hackathon, seen from both sides ----
@@ -138,8 +141,13 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     // the Open route (20261224100100_open_to_students.sql)
     if (table === 'programs' && row.status === 'open' && (op === 'INSERT' || before.status !== 'open') && hosted(row.id)) set('challenges', row.challenge_id, { program_id: row.id, selected_track: 'open' });
     if (jira) jira.onWrite(table, op, row, before);
+    sides.onWrite(table, op, row, before);
     if (table === 'submissions' && op === 'INSERT' && !row.receipt_code) row.receipt_code = 'IB-' + uuid().slice(0, 6).toUpperCase();
   }
+
+  /* ---------------- whose request is answered: the visitor's, that of a demo person (a fixed rule) or that of an agent ("server") ---------------- */
+  let who = me, sides = null;
+  const as = (id, fn) => { const was = who; who = id; try { return fn(); } finally { who = was; } };
 
   /* ---------------- small helpers over the tables ---------------- */
   const one = (t, id) => store.get(t).find(r => r.id === id) || null;
@@ -174,7 +182,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     'submitted_at', 'status', 'counter_price', 'counter_terms', 'counter_note', 'counter_status', 'decided_at']) };
   function mine(ch) {
     const c = one('challenges', ch);
-    if (!c || (c.owner_id !== me && !store.get('org_members').some(m => m.user_id === me && m.org_id === c.org_id))) stop('challenge not found', 404);
+    if (!c || (c.owner_id !== who && !store.get('org_members').some(m => m.user_id === who && m.org_id === c.org_id))) stop('challenge not found', 404);
     return c;
   }
   function step(ch, from) {
@@ -336,7 +344,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       set('proposals', p.id, { counter_price: price || null, counter_terms: terms, counter_note: note, counter_status: 'pending' });
       if (['receiving', 'comparing', 'selecting'].includes(c.status)) set('challenges', ch, { status: 'negotiating' });
       log(ch, 'Counter-offer', cand(p.candidate_id).solver_name);
-      addJob('trial.answer_counter', { proposal_id: p.id, challenge_id: ch });
+      if (who === me) addJob('trial.answer_counter', { proposal_id: p.id, challenge_id: ch });
       return { ok: true };
     },
     clientAccept({ ch, proposal_id }) {
@@ -354,7 +362,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       mine(ch);
       const a = clip(answer, 1000);
       if (!a) stop('Please type an answer.');
-      if (!rest.update('qna', q => q.id === qna_id && q.challenge_id === ch, { answer: a, answered_by: me, answered_at: now() }).length) stop('Question not found on this challenge.', 404);
+      if (!rest.update('qna', q => q.id === qna_id && q.challenge_id === ch, { answer: a, answered_by: who, answered_at: now() }).length) stop('Question not found on this challenge.', 404);
       return { ok: true };
     },
     live({ ch }) {
@@ -454,7 +462,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     onActivity(a);
   }
   const mineLog = () => { try { return JSON.parse(kv.get(LOG) || '[]'); } catch (e) { return []; } };
-  const history = () => [...((recorded.log && recorded.log[kind]) || []), ...mineLog()];
+  const history = () => [...((recorded.log && recorded.log[kind === 'expert' || kind === 'partner' ? 'solver' : kind]) || []), ...mineLog()];
   let active = 0; const line = [];
   async function gate(fn) {   // at most three model calls at a time, as on the server
     if (active >= 3) await new Promise(r => line.push(r));
@@ -510,15 +518,18 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   /* ---------------- the company's Jira ---------------- */
   jira = kind === 'company' ? createJira({ rest, store, one, set, cand, me, agents, addJob, say, now, sleep, pace, site, isDemo, hosted }) : null;
   if (jira) Object.assign(rpc, jira.rpc);
+  sides = createSides({ kind, me, rest, store, one, set, cand, stop, now, clip, sleep, pace, say, addJob, bridge, actor: () => who, as, agents, late, decision, counterOpen, publicChallenge, bidJson, site });
+  Object.assign(rpc, sides.rpc);
 
   /* ---------------- the worker: runs the agents ---------------- */
-  const AGENTS = { ...agents.BRIDGE_AGENTS, ...agents.JIRA_AGENTS, 'jury.panel': agents.juryPanel, 'program.design': agents.programDesigner };
+  const AGENTS = { ...agents.BRIDGE_AGENTS, ...agents.JIRA_AGENTS, 'jury.panel': agents.juryPanel, 'program.design': agents.programDesigner,
+    ...agents.NEGOTIATION_AGENTS, 'hall.teams': agents.teamBuilder, 'poster.design': agents.posterDesigner };
   agents.bridgeEnv.linkSecret = () => 'trial';
   const db = {
     async select(t, q) { return rest.handle('GET', `${t}?${q}`, {}, null).body; },
     async insert(t, rows, o = {}) { const r = rest.insert(t, rows, { conflict: o.upsertOn ? o.upsertOn.split(',') : null, merge: !!o.upsertOn }); return o.returning ? structuredClone(r) : []; },
     async update(t, f, patch) { rest.handle('PATCH', `${t}?${f}`, {}, patch); },
-    async rpc(fn, args = {}) { return (await rest.handle('POST', `rpc/${fn}`, {}, args)).body; },
+    async rpc(fn, args = {}) { return (await as('server', () => rest.handle('POST', `rpc/${fn}`, {}, args))).body; },
   };
   const BACK = { 'challenge.brief': 'draft', 'challenge.scout': 'briefed', 'challenge.invite': 'shortlisted', 'challenge.compare': 'receiving' };
   const BUSY = 'The free AI models are busy right now. Try again in a minute. The sample problems work meanwhile: their answers are recorded.';
@@ -526,6 +537,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     const p = job.payload || {};
     if (job.kind === 'trial.answer_counter') return answerCounter(p);
     if (job.kind === 'trial.demo_entries') return demoEntries(p);
+    if (sides.jobs[job.kind]) return sides.jobs[job.kind](p);
     const def = AGENTS[job.kind];
     if (!def) throw new Error(`no agent for ${job.kind}`);
     const [run] = rest.insert('agent_runs', { job_id: job.id, agent: def.name, status: 'running', input: p, challenge_id: p.challenge_id || null, program_id: p.program_id || null });
@@ -535,12 +547,18 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     try {
       await def.run(p, ctx);
       set('agent_runs', run.id, { status: 'done', finished_at: now() });
+      if (job.kind === 'offers.negotiate') sides.afterTalks(p.challenge_id);
     } catch (e) {
       set('agent_runs', run.id, { status: 'failed', note: clip(e.message, 300), finished_at: now() });
       if (BACK[job.kind]) rest.update('challenges', c => c.id === p.challenge_id && STEP_JOB[c.status] === job.kind, { status: BACK[job.kind] });
       if (job.kind === 'project.start') {   // the planner's own fallback milestones
         await def.run(p, { ...ctx, llm: async () => ({ json: { milestones: [] } }) }).catch(() => {});
         say(def.name, 'used its three standard milestones: the free AI models are busy right now', { how: 'busy' });
+        throw e;
+      }
+      if (job.kind === 'hall.teams') {   // the matching is code; without a model the teams only get plain names
+        await def.run(p, { ...ctx, llm: async () => ({ json: { teams: [] } }) }).catch(() => {});
+        say(def.name, 'matched the people, but could not name the team: the free AI models are busy right now', { how: 'busy' });
         throw e;
       }
       const why = e.attempts ? BUSY : 'This step did not finish. Please try again.';
@@ -620,5 +638,5 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   }
 
   sync();
-  return { answer, session, person, me, sampleEntry: SAMPLE_ENTRY, rest, bridge, jira, store, activity, history, wake, cand, isDemo, addJob, tables: () => { sync(); return tables; }, idle: async () => { while (busy || saving || store.get('jobs').some(j => ['queued', 'running'].includes(j.status))) await sleep(20); } };
+  return { answer, session, person, me, sampleEntry: SAMPLE_ENTRY, rest, bridge, jira, store, hint: sides.hint, activity, history, wake, cand, isDemo, addJob, tables: () => { sync(); return tables; }, idle: async () => { while (busy || saving || store.get('jobs').some(j => ['queued', 'running'].includes(j.status))) await sleep(20); } };
 }

@@ -174,5 +174,67 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   const page = await w.jira.page({ action: 'shortlist', ...Object.fromEntries(new URL(text().match(/https?:\S+challenge\.html\S+/)[0]).searchParams) });
   check('open: the page behind the comment lists the entries', page.body.hackathon.entries.length === 3 && page.body.hackathon.entries.every(e => e.ai != null) && page.body.hackathon.teams === 3);
 }
+/* ---------------- the other four sides, and what they share with the first three ---------------- */
+{
+  const rpc = (w, name, body = {}) => w.answer('POST', '/rest/v1/rpc/' + name, {}, body);
+  const seen = [], kv = memory(), { w } = world('expert', { kv, seen }), all = t => w.store.get(t);
+  const list = (await rpc(w, 'my_invitations')).body, names = new Set(list.map(i => i.solver_name));
+  check('expert: a counter-offer to answer and a new invitation, all of one person', list.length === 2 && names.size === 1 && list.some(i => i.counterOpen) && list.some(i => !i.proposal), JSON.stringify(list).slice(0, 300));
+  check('expert: nothing about the other solvers on the list', all('candidates').length === 2 && all('proposals').length === 1 && !JSON.stringify(list).includes('budget_max'), String(all('candidates').length));
+  const talks = all('offers'), k = talks[0].candidate_id, refused = talks.find(o => o.status === 'refused');
+  check('expert: the agents talked price, one counter was under the lowest price', refused && refused.side === 'client' && refused.price_rm < 42000 && talks.filter(o => o.status === 'open').length === 1, JSON.stringify(talks.map(o => [o.side, o.round, o.price_rm, o.status])));
+  check('expert: the lowest price is in no offer, note or agent run', !JSON.stringify([talks.map(o => [o.note, o.terms, o.refused_reason]), all('agent_runs')]).includes('42000'));
+  const mine = talks.find(o => o.status === 'open' && o.side === 'solver');   // with the stand-in models the last word is the expert's
+  if (mine) await rpc(w, 'respond_offer', { p_offer: mine.id, p_action: 'withdraw' });
+  const low = await rpc(w, 'make_offer', { p_candidate: k, p_side: 'solver', p_price_rm: 30000 });
+  check('expert: an own offer under the own lowest price is refused', low.body.status === 'refused' || low.status >= 400, JSON.stringify(low.body));
+  const fair = await rpc(w, 'make_offer', { p_candidate: k, p_side: 'solver', p_price_rm: 90000 }); await w.idle();
+  const reply = all('offers').filter(o => o.side === 'client').pop();
+  check('expert: the company answers the offer by its fixed rule', fair.status < 300 && reply.status === 'open' && reply.price_rm < 90000, JSON.stringify([fair.body, all('offers').map(o => [o.side, o.round, o.price_rm, o.status])]));
+  await rpc(w, 'respond_offer', { p_offer: reply.id, p_action: 'accept' }); await w.idle();
+  check('expert: a person accepts the price', all('offers').find(o => o.id === reply.id).status === 'accepted');
+  check('expert: the story needs no model call', seen.length === 0, seen.join());
+}
+{
+  const rpc = (w, name, body = {}) => w.answer('POST', '/rest/v1/rpc/' + name, {}, body);
+  const { w } = world('admin'), all = t => w.store.get(t), asks = all('role_requests').filter(r => r.status === 'pending'), solver = asks.find(r => r.role === 'expert');
+  check('admin: two people ask for a role', asks.length === 2 && !!solver && !!solver.expert_id);
+  await rpc(w, 'decide_role_request', { p_request: solver.id, p_approve: true });
+  check('admin: a yes gives the role and links the profile', all('user_roles').some(r => r.user_id === solver.user_id && r.role === 'expert') && all('experts').find(x => x.id === solver.expert_id).claimed_by === solver.user_id);
+  check('admin: a request is answered once', (await rpc(w, 'decide_role_request', { p_request: solver.id, p_approve: false })).status >= 400);
+  const { w: st } = world('student');
+  check('student: cannot answer a request for a role', (await rpc(st, 'decide_role_request', { p_request: solver.id, p_approve: true })).status >= 400);
+  check('student: sees no lowest price, no request of others and no question of another team', !st.store.get('role_requests').length && !JSON.stringify(st.store.get('agent_settings')).includes('42000')
+    && !(await get(st, 'mentor_slots?select=*')).body.some(x => x.status === 'booked'), JSON.stringify((await get(st, 'mentor_slots?select=*')).body));
+}
+{
+  const rpc = (w, name, body = {}) => w.answer('POST', '/rest/v1/rpc/' + name, {}, body);
+  const seen = [], { w } = world('student', { seen }), all = t => w.store.get(t), sprint = all('programs').find(p => p.code === 'P001').id;
+  await rpc(w, 'hall_join', { p_program: sprint }); await rpc(w, 'request_team_building', { p_program: sprint }); await w.idle();
+  const p = all('team_proposals').find(x => x.members.includes(w.me));
+  check('team: the agents suggest four people, with a name', !!p && p.members.length === 4 && p.status === 'proposed' && !!p.name, JSON.stringify(p));
+  await rpc(w, 'answer_team', { p_proposal: p.id, p_answer: 'accepted' }); await w.idle();
+  const mine = all('team_members').find(m => m.user_id === w.me && m.program_id === sprint).team_id;
+  check('team: after four yeses it is one team', all('team_members').filter(m => m.team_id === mine).length === 4 && all('team_proposals').find(x => x.id === p.id).status === 'formed', JSON.stringify(all('team_proposals').find(x => x.id === p.id)));
+  const slots = (await rpc(w, 'team_mentor_slots', { p_team: mine })).body;
+  check('mentor time: a free time shows who, not the meeting link', slots.length > 0 && slots.every(x => x.mentor && !x.meeting_link));
+  await rpc(w, 'book_mentor_slot', { p_slot: slots[0].id, p_team: mine, p_topic: 'Which camera first?' });
+  check('mentor time: booked once, for the team', (await rpc(w, 'team_mentor_slots', { p_team: mine })).body.some(x => x.mine && x.topic === 'Which camera first?') && (await rpc(w, 'book_mentor_slot', { p_slot: slots[0].id, p_team: mine, p_topic: 'Again please' })).status >= 400);
+  check('team: the story needs no model call', seen.length === 0, seen.join());
+}
+{
+  const rpc = (w, name, body = {}) => w.answer('POST', '/rest/v1/rpc/' + name, {}, body);
+  const seen = [], { w } = world('organiser', { seen }), all = t => w.store.get(t), sprint = all('programs').find(p => p.code === 'P001');
+  const id = (await rpc(w, 'request_poster', { p_program: sprint.id, p_wishes: null })).body; await w.idle();
+  const p = all('posters').find(x => x.program_id === sprint.id), prize = Number(sprint.prize_pool_rm).toLocaleString('en-MY');
+  check('poster: backgrounds to choose from, the prize comes from the program', !!id && p.status === 'ready' && p.drafts.length >= 3 && JSON.stringify(p.layers).includes(prize), JSON.stringify(p).slice(0, 300));
+  check('poster: not approved before a design is chosen', (await rpc(w, 'approve_poster', { p_poster: p.id })).status >= 400);
+  await rpc(w, 'choose_poster', { p_poster: p.id, p_draft: 0, p_template: 'songket' }); await rpc(w, 'approve_poster', { p_poster: p.id });
+  check('poster: chosen, then approved by a person', all('posters').find(x => x.id === p.id).status === 'approved' && seen.length === 0, seen.join());
+}
+{
+  const { w } = world('mentor'), all = t => w.store.get(t);
+  check('mentor: one new invite, entries to read, and only the own times', all('mentor_invites').filter(i => i.status === 'invited').length === 1 && all('submissions').length > 1 && all('mentor_slots').every(s => s.mentor_id === w.me));
+}
 console.log(`\n${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

@@ -49,6 +49,54 @@
     return out.sort((a, b) => b.at - a.at);
   }
 
+  // answers to what this person asked an admin for, in the last two weeks
+  async function answerNotes() {
+    const me = ME.id, since = new Date(Date.now() - 14 * 864e5).toISOString(), NAME = { client: 'organiser', expert: 'expert', partner: 'solution company' };
+    const [roles, apps, claims] = await Promise.all([
+      soft(db().from('role_requests').select('id,role,status,review_note,reviewed_at').eq('user_id', me).neq('status', 'pending').gte('reviewed_at', since)),
+      soft(db().from('mentor_applications').select('id,status,review_note,reviewed_at').eq('user_id', me).neq('status', 'pending').gte('reviewed_at', since)),
+      soft(db().from('claim_requests').select('id,status,review_note,reviewed_at,programs(name)').eq('user_id', me).neq('status', 'pending').gte('reviewed_at', since)),
+    ]);
+    const why = r => r.review_note ? ` Reason: ${r.review_note}` : '';
+    const line = (r, id, yes, no, go) => ({ id: id + r.id, from: 'Admin', when: ago(r.reviewed_at), text: r.status === 'approved' ? yes : no + why(r), go: r.status === 'approved' ? go : null, ask: r.status !== 'approved', at: +new Date(r.reviewed_at) });
+    return [...roles.map(r => line(r, 'role-', `You have the ${NAME[r.role]} role now.`, `Your request for the ${NAME[r.role]} role was turned down.`, HOME[r.role])),
+      ...apps.map(r => line(r, 'app-', 'You are a mentor now.', 'Your request to be a mentor was turned down.', 'mentor')),
+      ...claims.map(r => ({ ...line(r, 'claim-', `${(r.programs || {}).name || 'The competition'} is yours to manage now.`, `Your claim on ${(r.programs || {}).name || 'a competition'} was turned down.`, 'studio-manage'), ask: false }))];
+  }
+  // a team the agents suggested, and booked mentor time
+  async function teamNotes() {
+    const S = IB.student; if (!S || !S.on) return [];
+    const mine = S.progs.filter(p => p.enrolled && p.myTeam), out = [], now = new Date().toISOString();
+    const [props, slots] = await Promise.all([
+      soft(db().from('team_proposals').select('id,program_id,name,created_at,team_proposal_answers(user_id)').eq('status', 'proposed').contains('members', [ME.id])),
+      mine.length ? soft(db().from('mentor_slots').select('id,program_id,team_id,starts_at').eq('status', 'booked').gt('starts_at', now).in('team_id', mine.map(p => p.myTeam.id))) : [],
+    ]);
+    const prog = id => mine.find(p => p.dbId === id);
+    props.filter(t => prog(t.program_id) && !(t.team_proposal_answers || []).some(a => a.user_id === ME.id)).forEach(t => out.push({ id: 'tp-' + t.id, from: prog(t.program_id).title, when: ago(t.created_at), text: `The agents suggest a team for you: ${t.name}. Say yes or no.`, ws: prog(t.program_id).id, tab: 'discussions', at: +new Date(t.created_at) }));
+    slots.forEach(s => { const p = mine.find(x => x.myTeam.id === s.team_id); out.push({ id: 'ms-' + s.id, from: p.title, when: relDay(new Date(s.starts_at)), text: `Your team meets a mentor on ${day(s.starts_at)}, ${new Date(s.starts_at).toLocaleTimeString('en-MY', { hour: 'numeric', minute: '2-digit' })}.`, ws: p.id, tab: 'discussions', at: Date.now() }); });
+    return out;
+  }
+  async function solverNotes() {
+    return (await soft(db().rpc('my_invitations'))).filter(x => x.counterOpen || !x.decision && !x.proposal && !x.response && !x.deadlinePassed).map(x => {
+      const at = x.sent_at || new Date().toISOString();
+      return { id: (x.counterOpen ? `co-${x.proposal.counter_price}-` : 'inv-') + x.cand_id, from: x.challenge.title, when: ago(at), text: x.counterOpen ? `The company answers your bid with ${x.proposal.counter_price ? ringgit(x.proposal.counter_price) : 'other terms'}.` : `${x.challenge.owner} invites you to bid.`, go: 'bridge-inbox', at: +new Date(at) };
+    });
+  }
+  async function mentorNotes() {
+    const [invites, slots] = await Promise.all([
+      soft(db().from('mentor_invites').select('id,created_at,programs(name)').eq('mentor_id', ME.id).eq('status', 'invited')),
+      soft(db().from('mentor_slots').select('id,starts_at,topic,teams(team_name)').eq('mentor_id', ME.id).eq('status', 'booked').gt('starts_at', new Date().toISOString())),
+    ]);
+    return [...invites.map(i => ({ id: 'mi-' + i.id, from: (i.programs || {}).name || 'A competition', when: ago(i.created_at), text: 'The organiser invites you to mentor.', go: 'mentor', at: +new Date(i.created_at) })),
+      ...slots.map(s => ({ id: 'mb-' + s.id + ((s.teams || {}).team_name || ''), from: (s.teams || {}).team_name || 'A team', when: relDay(new Date(s.starts_at)), text: `Booked your time on ${day(s.starts_at)}${s.topic ? `: “${s.topic}”` : '.'}`, go: 'mentor', at: Date.now() }))];
+  }
+  async function adminNotes() {
+    const wait = (t, col = 'status') => soft(db().from(t).select('id,created_at').eq(col, 'pending').order('created_at', { ascending: false }).limit(50));
+    const [roles, apps, claims] = await Promise.all([wait('role_requests'), wait('mentor_applications'), wait('claim_requests')]);
+    return [['roles', roles, 'person asks', 'people ask', 'for a role.'], ['mentors', apps, 'person wants', 'people want', 'to be a mentor.'], ['claims', claims, 'person claims', 'people claim', 'a competition.']].filter(x => x[1].length)
+      .map(([tab, rows, one, many, end]) => ({ id: tab + '-' + rows[0].id, from: 'Review queue', when: ago(rows[0].created_at), text: `${rows.length} ${rows.length === 1 ? one : many} ${end}`, go: 'admin-review', rv: tab, at: +new Date(rows[0].created_at) }));
+  }
+
   // ---------- read or not ----------
   const key = () => 'ib-bell-' + ME.id;
   const seen = () => { try { return new Set(JSON.parse(localStorage.getItem(key()) || '[]')); } catch (e) { return new Set(); } };
@@ -61,7 +109,8 @@
   async function load() {
     if (!ME || !role) return;
     last = Date.now(); who = ME.id + role;
-    const got = role === 'student' ? await studentNotes() : ['client', 'admin'].includes(role) ? await hostNotes() : [];
+    const FOR = { student: [teamNotes, studentNotes], client: [hostNotes], admin: [adminNotes, hostNotes], expert: [solverNotes], partner: [solverNotes], mentor: [mentorNotes] };
+    const got = (await Promise.all([answerNotes, ...(FOR[role] || [])].map(f => f()))).flat();
     if (who === (ME && ME.id + role)) { items = got; paint(); }
   }
 
@@ -78,7 +127,11 @@
     document.querySelectorAll('#modal-body [data-note]').forEach(b => b.onclick = () => {
       const n = top[b.dataset.note]; markRead(); closeModal();
       if (n.prog && IB.staff) IB.staff.mgCur = n.prog;
-      n.ws && IB.openWorkspace ? IB.openWorkspace(n.ws) : go(n.go || 'programs');
+      if (n.rv && IB.staff) IB.staff.rv = n.rv;
+      if (n.ask && IB.requests) IB.requests.askRole();
+      else if (n.ws && IB.openWorkspace) { IB.openWorkspace(n.ws); if (n.tab) setTab('programs', n.tab); }
+      else if (VIEW_ROLES[n.go] && !VIEW_ROLES[n.go].some(r => MY_ROLES.includes(r))) location.reload();   // a role given a moment ago: read it from the server
+      else go(n.go || 'programs');
     });
   }, true);
 

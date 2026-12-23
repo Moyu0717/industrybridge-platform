@@ -71,7 +71,7 @@ function claimBox(){
     <div class="btns"><button class="lime" id="save">Save</button><button class="ghost" id="cancel">Cancel</button></div><p class="err" id="err"></p></section>`;
   if(k) return `<section class="box"><div class="btns" style="margin:0"><button class="ghost" id="edit">Edit my profile</button><span class="note">${IB.live?'This is your claimed profile.':'You claimed this profile in this browser.'}</span></div></section>`;
   if(p.claimed) return '';
-  if(IB.live) return `<section class="box tint-r"><h2>Is this you?</h2><p class="note" style="margin-top:0">An IndustryBridge admin links a profile to your account after checking your work email. Then you can fix details${exp?', mark yourself open to industry work,':''} or hide the profile.</p>${D.signedIn?'<p class="note">You are signed in. Ask an admin to link this profile to your account.</p>':'<div class="btns"><a class="btn ghost" href="index.html#signin">Sign in</a></div>'}</section>`;
+  if(IB.live) return `<section class="box tint-r"><h2>Is this you?</h2><p class="note" style="margin-top:0">Ask an admin to link this profile to your account. Then its invitations reach you here, and you can fix details${exp?', mark yourself open to industry work,':''} or hide the profile.</p><div class="btns"><a class="btn ghost" id="mine" href="index.html#ask-role">${D.signedIn?'This is me':'Sign in and ask'}</a></div></section>`;
   return `<section class="box tint-r"><h2>Is this you? Claim this profile</h2><p class="note" style="margin-top:0">Use your official work email (ending in @${esc(p.domain||'your institution')}). Then you can fix details, mark yourself open to industry work, or hide the profile.</p>
     <form id="cf" class="btns" style="align-items:flex-end"><label for="em" style="flex:1 1 240px;margin:0">Work email<input id="em" type="email" autocomplete="email" placeholder="name@${esc(p.domain||'university.edu.my')}" required></label><button id="claim" type="submit">Claim</button></form><p class="err" id="err"></p></section>`;
 }
@@ -81,6 +81,7 @@ function wire(){
   if(cf)cf.onsubmit=async e=>{e.preventDefault();const b=$('claim');b.disabled=true;b.innerHTML='<span class="spin"></span> Checking…';
     try{const r=await call('claim',{...Q,email:$('em').value},true);ls.set(keyName(),r.editKey);D.profile.claimed=true;editing=true;render()}
     catch(x){b.disabled=false;b.textContent='Claim';$('err').textContent=x.message}};
+  on('mine',()=>{try{localStorage.setItem('ib-claim',JSON.stringify({kind:D.kind==='Expert'?'expert':'partner',id:Q.e||Q.p}))}catch(e){}});   // the request form opens with this profile
   on('edit',()=>{editing=true;render()});
   on('cancel',()=>{editing=false;render()});
   on('save',async()=>{const b=$('save');b.disabled=true;b.innerHTML='<span class="spin"></span> Saving…';

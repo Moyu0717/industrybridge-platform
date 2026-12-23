@@ -1,7 +1,7 @@
 // The one-click trial as a visitor uses it, in a browser.
 //   node trial/test/trial.e2e.mjs [http://127.0.0.1:8099/]        the models are stand-ins, no other request may leave the page
 //   node trial/test/trial.e2e.mjs http://127.0.0.1:8099/ live     one new problem, answered by the real public model router
-//   ONLY=company,organiser,student,phone                          just these parts (they do not depend on each other)
+//   ONLY=company,organiser,student,phone,talks,poster,team,solvers,mentor,admin   just these parts (they do not depend on each other)
 // Serve the repo root first: python3 -m http.server 8099
 import { createRequire } from 'node:module';
 import { mockNet } from './mock-net.mjs';
@@ -32,7 +32,7 @@ async function visitor(viewport = { width: 1280, height: 800 }) {
   const go = async (hash, sel) => { await page.evaluate(h => { location.hash = h; }, hash); await page.waitForSelector(sel, { timeout: 15000 }); };
   const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   const pick = async (n, sel) => {   // the button on the first page, then the card
-    await page.goto(BASE + 'index.html'); await page.click('#trial-slot button'); await page.click(`dialog.tr-dlg .tr-pick button:nth-child(${n})`);
+    await page.goto(BASE + 'index.html'); await page.click('#trial-slot button'); await page.click(typeof n === 'string' ? `dialog.tr-dlg [data-kind=${n}]` : `dialog.tr-dlg .tr-pick button:nth-child(${n})`);
     await page.waitForSelector('.tr-bar'); await page.waitForSelector(sel, { timeout: 20000 });
   };
   /** Opens every page in the menu: none may say that a button is missing, and none may have a button that only pretends. */
@@ -188,6 +188,107 @@ if (LIVE) {
   ok('student: a public problem shows its brief and leads to its hackathon', /<b>and<\/b> what is left[\s\S]*98% counted[\s\S]*Python/.test(await page.textContent('#st-open')) && await page.locator('#st-open a[href="#p-p001"]').count() === 1 && !v.seen.errors.length, await page.textContent('#st-open'));
   await v.done();
 
+  }
+
+  if (part('talks')) {
+  /* ---- company: the agents talk price ---- */
+  v = await visitor(); page = v.page;
+  await v.pick('company', '#pt-card');
+  await page.click('#pt-form [type=submit]');
+  await page.waitForSelector('#of-body .thread >> text=Refused by the server', { timeout: 40000 });
+  ok('price talks: a counter under a solver\'s lowest price is refused, and the number stays secret', !/60,?000/.test(await page.textContent('#of-body')), (await page.innerText('#of-body')).slice(0, 900));
+  ok('price talks: a person accepts, no agent does', await page.waitForSelector('.pill.accepted', { timeout: 30000 }).then(() => true, () => false));
+  ok('price talks: the sample story needs no model call', v.seen.model === 0, String(v.seen.model));
+  ok('price talks: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.done();
+  }
+
+  if (part('poster')) {
+  /* ---- organiser: a poster ---- */
+  v = await visitor(); page = v.page;
+  await v.pick('organiser', '[data-plan]');
+  await v.go('studio-manage', '#mg-prog'); await page.selectOption('#mg-prog', { label: 'Melaka Smart Factory AI Sprint 2027 · P001' });
+  await page.waitForSelector('#mg-db h1:has-text("Smart Factory")'); await page.click('#mg-poster'); await page.click('#mg-poster-box [type=submit]');
+  await page.click('#mg-poster-box >> text=Choose and approve', { timeout: 40000 });
+  await page.waitForSelector('#bgs [data-i="1"]', { timeout: 20000 }); await page.click('#bgs [data-i="1"]'); await page.click('#grid [data-t=songket]');
+  await page.click('#choose'); await page.waitForSelector('#msg:has-text("Saved")'); await v.shot('poster'); await page.click('#approve:not([disabled])');
+  ok('poster: chosen and approved', await page.waitForSelector('#msg:has-text("now public")', { timeout: 10000 }).then(() => true, () => false), await page.innerText('body'));
+  await page.goto(BASE + 'index.html#p-p001');
+  ok('poster: it is on the page of the competition', await page.waitForSelector('#ev-poster .ibp', { timeout: 15000 }).then(() => true, () => false));
+  ok('poster: the sample story needs no model call', v.seen.model === 0, String(v.seen.model));
+  ok('poster: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.done();
+  }
+
+  if (part('team')) {
+  /* ---- student: a team from the agents, time with a mentor ---- */
+  v = await visitor(); page = v.page;
+  await v.pick('student', 'text=Find your next event');
+  await page.waitForFunction(() => window.IB?.openWorkspace && ALL.some(p => p.id === 'p001' && p.enrolled));
+  await page.evaluate(() => { IB.openWorkspace('p001'); setTab('programs', 'discussions'); });
+  await page.click('#th-in'); await page.click('#th-ask:not([disabled])');
+  await page.click('[data-answer=accepted]', { timeout: 40000 });
+  await page.waitForSelector('text=is your team now', { timeout: 40000 });
+  await page.click('text=See my team');
+  ok('team: four people who registered alone are one team', await page.waitForSelector('#ws-discussions >> text=/You are in (?!Aina)/', { timeout: 15000 }).then(() => true, () => false), (await page.innerText('#ws-discussions')).slice(0, 400));
+  await page.click('[data-book] >> nth=0'); await page.fill('#bk-topic', 'Which camera should we borrow first?'); await page.click('#bk-form [type=submit]');
+  ok('mentor time: the team books an hour and can give it back', await page.waitForSelector('[data-unbook]', { timeout: 10000 }).then(() => true, () => false));
+  ok('team: the sample story needs no model call', v.seen.model === 0, String(v.seen.model));
+  ok('team: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.done();
+  }
+
+  if (part('solvers')) for (const kind of ['expert', 'partner']) {
+  /* ---- the invited expert and the invited company ---- */
+  v = await visitor(); page = v.page;
+  await v.pick(kind, '.inv');
+  ok(`${kind}: a counter-offer and a new invitation wait`, await page.locator('.inv').count() === 2 && /Counter-offer to answer/i.test(await page.locator('.inv').first().innerText()));
+  await page.locator('.inv a.btn').first().click(); await page.click('#cAccept');
+  ok(`${kind}: accepting it ends in a project`, await page.waitForSelector("text=You've been selected", { timeout: 40000 }).then(() => true, () => false));
+  await page.goto(BASE + 'index.html#bridge-inbox'); await page.click('.inv a.btn.primary');
+  if (await page.locator('#ndaok').count()) { await page.check('#ndaok'); await page.click('#ndaAccept'); }
+  await page.fill('#qtext', 'Can we see ten of the images first?'); await page.click('#qsend');
+  ok(`${kind}: the company answers a question`, await page.waitForSelector('#qa >> text=Good question', { timeout: 20000 }).then(() => true, () => false));
+  await page.click('#yes');
+  await page.fill('#approach', 'A small reader on the line that says when it is not sure.'); await page.fill('#cost', '90000'); await page.fill('#weeks', '12');
+  await page.selectOption('#ip', { index: 1 }); await page.fill('#team', '1 lead, 2 engineers'); await page.click('#send');
+  ok(`${kind}: a sealed bid gets a counter-offer`, await page.waitForSelector('#cAccept >> text=81,000', { timeout: 40000 }).then(() => true, () => false));
+  await page.goto(BASE + 'index.html#offers'); await page.waitForSelector('#of-body .thread');
+  const talk = await page.innerText('#of-body');
+  ok(`${kind}: the agents already talked price, one counter was refused`, /Refused by the server: this counter is under your lowest price/.test(talk) && await page.locator('[data-accept]').count() === 1, talk.slice(0, 900));
+  await page.fill('[data-price]', '99000'); await page.click('[data-send]');
+  ok(`${kind}: the company answers an offer made by hand`, await page.waitForSelector('.pill.accepted, .pill.declined', { timeout: 20000 }).then(() => true, () => false));
+  await v.go('my-agent', '#ofr-floor'); await page.fill('#ofr-floor', '70000'); await page.click('#ofr-floor-save');
+  ok(`${kind}: the lowest price is kept`, await page.waitForSelector('#ofr-floor-msg:has-text("Saved")').then(() => true, () => false));
+  const bad = await v.menu(); ok(`${kind}: every page in the menu works`, !bad, bad);
+  ok(`${kind}: nothing left the page, no page error`, !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.shot(kind); await v.done();
+  }
+
+  if (part('mentor')) {
+  /* ---- mentor ---- */
+  v = await visitor(); page = v.page;
+  await v.pick('mentor', '[data-md-inv]');
+  await page.click('[data-md-inv][data-to=accepted]'); await page.waitForSelector('[data-md-inv]', { state: 'detached' });
+  await page.click('[data-md-review] >> text=Give feedback'); await page.fill('#fb-text', 'Try it for one week with a real kopitiam before you add features.'); await page.click('#fb-form [type=submit]');
+  await page.waitForSelector('#fb-form', { state: 'hidden' });
+  ok('mentor: an entry has feedback', await page.waitForFunction(() => document.querySelectorAll('#md-body [data-md-review]').length === 3 && /1\s+waiting for your feedback/i.test(document.querySelector('#md-body').innerText), null, { timeout: 10000 }).then(() => true, () => false));
+  await page.fill('#ms-day', new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10)); await page.click('#md-slot [type=submit]');
+  await page.waitForSelector('.tr-bar >> text=booked your free time', { timeout: 20000 });
+  await v.go('discover', '#spotlight'); await v.go('mentor', '#md-body >> text=scratch a crack');
+  ok('mentor: a team books the new free time', true);
+  const bad = await v.menu(); ok('mentor: every page in the menu works', !bad, bad);
+  ok('mentor: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.shot('mentor'); await v.done();
+  }
+
+  if (part('admin')) {
+  /* ---- admin ---- */
+  v = await visitor(); page = v.page;
+  await v.pick('admin', '#ba-body >> text=Kenanga');
+  const bad = await v.menu(); ok('admin: every page in the menu works', !bad, bad);
+  ok('admin: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.shot('admin'); await v.done();
   }
 
   if (part('phone')) {

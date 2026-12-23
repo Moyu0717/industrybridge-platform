@@ -5,7 +5,7 @@
  *   S24 Sponsors and S25 Library: the sponsor charts and the organiser library read hackathon_library;
  *       the outreach board reads and writes sponsor_outreach.
  *   S33 Review queue (admin): scraped events, programs waiting for review, sources, mentor applications,
- *       claims, outreach drafts. Role requests have no table yet ("coming soon").
+ *       claims, outreach drafts, role requests (drawn by requests.js).
  *   S34 Agent run log (admin): agent_runs and their ai_calls.
  *   S36 Grant roles (admin): users from profile_cards, roles in user_roles (admin-only writes).
  * Team rules: other people come from `profile_cards` (no email); new accounts are student only and every
@@ -29,7 +29,6 @@
   const dt = iso => { if (!iso) return '–'; const x = new Date(iso); return isNaN(x) ? '–' : `${d(iso)}, ${x.toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' })}`; };
   const nameOf = id => (T.cards[id] && T.cards[id].full_name) || (ME && id === ME.id ? myName() : 'Unknown user');
   const empty = t => `<div class="empty">${t}</div>`;
-  const soon = (what, why) => `<div class="card panel st-soon"><span class="badge warn">Coming soon</span><b>${esc(what)}</b><p class="muted">${why}</p></div>`;
   const badge = (s, map) => `<span class="badge ${map[s] || ''}">${esc(String(s).replace(/_/g, ' '))}</span>`;
   const ST = { pending: 'warn', new: 'warn', review: 'warn', requested: 'warn', invited: 'warn', submitted: 'warn', judging: 'warn', running: 'warn', open: 'ok',
     approved: 'ok', accepted: 'ok', published: 'ok', active: 'ok', done: 'ok', advanced: 'ok', winner: 'ok', booked: 'ok',
@@ -51,10 +50,12 @@
 .st-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .st-row>div{min-width:0}.st-row b{display:block;font-size:13.5px}.st-row small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .st-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0}
+@media (max-width:640px){.st-row{flex-wrap:wrap}.st-row>div:first-child{flex:1 1 180px}.st-acts{flex:0 1 auto;justify-content:flex-start}}
 .st-form{display:grid;gap:12px}.st-form .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .st-soon{display:grid;gap:6px;justify-items:start}.st-soon p{margin:0;font-size:13px}
 .st-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .st-tools .text-input,.st-tools .field-select{height:38px;max-width:280px}
+#ar-body>.st-tools{margin-top:16px}
 .st-json{max-height:260px;overflow:auto;background:var(--bg-2);border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.5 var(--font-mono);white-space:pre-wrap;word-break:break-word}
 .st-roles{display:flex;gap:6px;flex-wrap:wrap}
 .st-role{height:28px;padding:0 10px;border:1px solid var(--line-2);border-radius:14px;font-size:12px;background:var(--bg);cursor:pointer}
@@ -214,13 +215,19 @@
     mgBox.innerHTML = `<header class="phead"><div class="phead-main"><span class="eyebrow"><span><a href="#studio-plan">Studio</a> / Manage programs</span></span>
         <h1 class="page-title">${esc(p.name)}</h1>
         <div class="title-tags">${badge(p.status, { open: 'ok', draft: 'warn', closed: '', archived: '' })}${p.review_status !== 'approved' ? badge('review ' + p.review_status, { 'review pending': 'warn', 'review rejected': 'bad' }) : ''}<span class="mtag">${esc(p.kind)}</span>${p.format ? `<span class="mtag">${esc(p.format)}</span>` : ''}</div></div>
-        <div class="phead-aside st-pick">${p.status === 'draft' ? '<button class="btn primary" type="button" id="mg-design">Add dates and publish</button>' : ''}<label class="muted" for="mg-prog" style="font-size:12.5px">Program</label><select class="field-select" id="mg-prog" style="height:38px;max-width:320px">${opts}</select></div></header>
+        <div class="phead-aside st-pick">${p.status === 'draft' ? '<button class="btn primary" type="button" id="mg-design">Add dates and publish</button>' : p.status === 'open' && IB.poster ? '<button class="btn ghost" type="button" id="mg-poster">Poster</button>' : ''}<label class="muted" for="mg-prog" style="font-size:12.5px">Program</label><select class="field-select" id="mg-prog" style="height:38px;max-width:320px">${opts}</select></div></header>
       <div class="statrow"><div class="stat-c"><b>${teams.length}</b><span>Teams</span></div><div class="stat-c"><b>${subs.length}</b><span>Submissions</span></div>
         <div class="stat-c"><b>${waiting}</b><span>Awaiting review</span></div><div class="stat-c"><b>${p.deadline_submission ? d(p.deadline_submission).replace(/ \d{4}$/, '') : '–'}</b><span>Submission due</span></div></div>
       <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-mg-tab="${k}" class="${k === mgTab ? 'on' : ''}" aria-selected="${k === mgTab}">${l}</button>`).join('')}</div>
       <div style="margin-top:16px">${body}</div>`;
     if (mgTab === 'mentors') mentorPicker(p, invites);
     if (p.status === 'draft') $('#mg-design').onclick = () => { IB.organiser.design.id = p.id; go('studio-design'); };
+    const po = $('#mg-poster');
+    if (po) po.onclick = () => {
+      openModal(`<h2 id="modal-title">Poster for ${esc(p.name)}</h2><div id="mg-poster-box"></div><div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button></div>`, true);
+      const box = $('#mg-poster-box');
+      IB.poster.card(box, p.id, () => box.isConnected && !$('#modal').hidden);
+    };
   }
   async function mentorPicker(p, invites) {
     const box = $('#mg-mentor-pick'); if (!box) return;
@@ -266,7 +273,7 @@
       <p class="muted" style="font-size:13px;margin:0">${esc(sub.round)} · ${esc(sub.receipt_code)} · ${dt(sub.submitted_at)}</p>
       ${sub.description ? `<p style="font-size:13.5px">${esc(sub.description)}</p>` : ''}
       <p style="font-size:13px;display:flex;gap:12px;flex-wrap:wrap">${sub.app_url ? `<a href="${esc(sub.app_url)}" target="_blank" rel="noopener">App or repo</a>` : ''}${sub.video_url ? `<a href="${esc(sub.video_url)}" target="_blank" rel="noopener">Demo video</a>` : ''}</p>
-      <h3 style="font-size:14.5px">Scores</h3><div class="st-list">${scores.length ? scores.map(scoreRow).join('') : '<p class="muted" style="font-size:13px;margin:0">No scores yet. The AI first pass appears when the jury agents run (#16).</p>'}</div>
+      <h3 style="font-size:14.5px">Scores</h3><div class="st-list">${scores.length ? scores.map(scoreRow).join('') : '<p class="muted" style="font-size:13px;margin:0">No scores yet. Ask the AI jury for a first pass on the Jury panel page.</p>'}</div>
       <h3 style="font-size:14.5px">Mentor feedback</h3><div class="st-list">${comments.length ? comments.map(c => `<div class="st-row"><div><b>${esc(nameOf(c.author_id))}${c.tag ? ' · ' + esc(c.tag.replace('_', ' ')) : ''}</b><small>${esc(c.comment)}</small></div><small>${d(c.created_at)}</small></div>`).join('') : '<p class="muted" style="font-size:13px;margin:0">No mentor feedback yet.</p>'}</div>
       <form class="st-form" id="sc-form" novalidate><h3 style="font-size:14.5px;margin:6px 0 0">Your score</h3>
         <div class="two">${num('innovation', 'Innovation')}${num('creativity', 'Creativity')}${num('functionality', 'Functionality')}
@@ -427,15 +434,16 @@
       await loadCards(cl.map(c => c.user_id));
       body = `<div class="st-list">${cl.length ? cl.map(c => `<div class="st-row"><div><b>${esc(nameOf(c.user_id))} claims ${esc(c.programs ? c.programs.name : 'a program')}</b><small>${esc(c.organisation || 'No organisation given')}${c.official_email ? ' · ' + esc(c.official_email) : ''}${c.proof_url ? ` · <a href="${esc(c.proof_url)}" target="_blank" rel="noopener">proof</a>` : ''} · ${d(c.created_at)}</small>${c.message ? `<small>${esc(c.message)}</small>` : ''}</div>
         <div class="st-acts"><button class="btn primary sm" type="button" data-rq-claim="${c.id}" data-prog="${c.program_id}" data-user="${c.user_id}" data-to="approved">Approve</button><button class="btn ghost sm" type="button" data-rq-claim="${c.id}" data-to="rejected">Reject</button></div></div>`).join('') : empty('No claims waiting.')}</div>
-        <p class="muted" style="font-size:12.5px">Approving records who claimed the program. Handing over hosting (host_id) is a separate decision.</p>`;
+        <p class="muted" style="font-size:12.5px">Approving makes this person the host: they get the organiser role and find the competition under Manage programs.</p>`;
     } else if (tab === 'outreach') {
       const od = await soft(db().from('sponsor_outreach').select('id,stage,message,contact,created_by,updated_at,sponsors(name),programs(name)').eq('stage', 'to_contact').order('updated_at', { ascending: false }));
       await loadCards(od.map(o => o.created_by));
       body = `<div class="st-list">${od.length ? od.map(o => `<div class="st-row"><div><b>${esc(o.sponsors ? o.sponsors.name : 'Sponsor')} · ${esc(o.programs ? o.programs.name : '')}</b><small>By ${esc(nameOf(o.created_by))} · ${d(o.updated_at)}${o.contact ? ' · ' + esc(o.contact) : ''}</small>${o.message ? `<small>${esc(o.message.slice(0, 220))}${o.message.length > 220 ? '…' : ''}</small>` : '<small>No message drafted yet.</small>'}</div>${badge('to contact', {})}</div>`).join('') : empty('No outreach drafts waiting.')}</div>`;
     } else {
-      body = soon('Role requests', 'People will ask for the mentor, client, expert or partner role from the role menu (S02) and the request lands here. This needs a <code>role_requests</code> table, which does not exist yet. Until then, give roles in <a href="#admin-roles">Grant roles</a>.');
+body = '<div id="rq-roles"></div>';
     }
     box.innerHTML = `<div class="tabs" role="tablist">${RQ_TABS.map(([k, l]) => `<button type="button" role="tab" data-rq-tab="${k}" class="${k === tab ? 'on' : ''}" aria-selected="${k === tab}">${l}</button>`).join('')}</div><div style="margin-top:16px">${body}</div>`;
+    if (tab === 'roles' && IB.requests) IB.requests.admin($('#rq-roles'));
   }
   const rq = $('#view-admin-review');
   const stamp = () => ({ reviewed_by: meId(), reviewed_at: new Date().toISOString() });
@@ -466,7 +474,11 @@
         let note = null;
         if (to === 'rejected') { note = prompt('Reason for rejecting the claim:', ''); if (note === null) { busy(b, false); return; } }
         await q(db().from('claim_requests').update({ status: to, review_note: note || null, ...stamp() }).eq('id', b.dataset.rqClaim), 'Claim');
-        if (to === 'approved') await q(db().from('programs').update({ claimed_by: b.dataset.user }).eq('id', b.dataset.prog), 'Program');
+        if (to === 'approved') {
+          await q(db().from('programs').update({ claimed_by: b.dataset.user }).eq('id', b.dataset.prog), 'Program');
+          await q(db().from('programs').update({ host_id: b.dataset.user }).eq('id', b.dataset.prog).is('host_id', null), 'Program');   // never taken from a host it already has
+          await q(db().from('user_roles').upsert({ user_id: b.dataset.user, role: 'client' }, { onConflict: 'user_id,role', ignoreDuplicates: true }), 'Organiser role');
+        }
       }
       toast('Saved'); renderReview();
     } catch (err) { toast(err.message); busy(b, false); }
@@ -529,10 +541,11 @@
     cards.forEach(c => { T.cards[c.id] = c; });
     T.roleMap = {}; roles.forEach(r => { (T.roleMap[r.user_id] = T.roleMap[r.user_id] || new Set()).add(r.role); });
     T.people = cards.sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || '')));
-    box.innerHTML = `<div class="st-tools"><input class="text-input" id="gr-q" type="search" placeholder="Search by name or university" aria-label="Search people" value="${esc(T.roleQ)}"><span class="muted" id="gr-count" style="font-size:12.5px"></span></div>
-      <div id="gr-list"></div>
-      <div style="margin-top:16px">${soon('Role requests', 'When people can ask for a role from the role menu (S02), their requests show here to approve or decline. This needs a <code>role_requests</code> table, which does not exist yet.')}</div>`;
+    box.innerHTML = `<h2 style="font-size:17px;margin:20px 0 10px">Waiting for a role</h2><div id="gr-requests"></div>
+      <h2 style="font-size:17px;margin:26px 0 10px">Everybody</h2><div class="st-tools"><input class="text-input" id="gr-q" type="search" placeholder="Search by name or university" aria-label="Search people" value="${esc(T.roleQ)}"><span class="muted" id="gr-count" style="font-size:12.5px"></span></div>
+      <div id="gr-list"></div>`;
     drawRoles();
+    if (IB.requests) IB.requests.admin($('#gr-requests'));
   }
   function drawRoles() {
     const qq = T.roleQ.trim().toLowerCase();

@@ -2037,74 +2037,10 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
 .signin-agents{max-width:1140px;margin:16px auto 0;text-align:center;font-size:13px;color:var(--muted)}
 .dd-roles{display:grid;padding:2px 0}
 .dd-roles .dd-item.on{background:var(--accent-soft)}
-.bm-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start;margin-top:18px}
-.bm-agents{position:sticky;top:calc(var(--tb,68px) + 16px)}
-.bm-ag{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
-.bm-ag .id,.bm-log .id{font:600 10px/1 var(--font-mono);padding:4px 6px;border-radius:5px;background:var(--raise);color:var(--muted)}
-.bm-ag small{display:block;color:var(--muted);font-size:11.5px;line-height:1.35}
-.bm-ag .bm-st{font:600 9.5px var(--font-mono);letter-spacing:.1em;color:var(--dim)}
-.bm-ag.work .id{background:var(--warn-soft);color:var(--warn)}.bm-ag.work .bm-st{color:var(--warn)}
-.bm-ag.ok .id{background:var(--ok-soft);color:var(--ok)}.bm-ag.ok .bm-st{color:var(--ok)}
-.bm-live{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-weight:600;font-size:13px;cursor:pointer}
-.bm-live small{flex-basis:100%;font-weight:400;color:var(--muted);font-size:11.5px}
-.bm-log{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px;font-size:12.5px}
-.bm-log li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start}
-.bm-log small{display:block;color:var(--muted)}
 .bm-sec{margin-top:16px}
 .bm-sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.bm-brief{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px}
-.bm-dl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 14px;margin:14px 0 0;font-size:13.5px}
-.bm-dl dt{color:var(--muted)}.bm-dl dd{margin:0}
-.bm-kw{display:flex;flex-wrap:wrap;gap:6px}.bm-kw span{font:500 11px var(--font-mono);background:var(--raise);padding:3px 8px;border-radius:5px}
-.bm-router{background:var(--bg-2);border:1px solid var(--line);border-radius:12px;padding:14px}
-.bm-tr{display:grid;grid-template-columns:96px minmax(0,1fr) 30px;gap:10px;align-items:center;margin:10px 0;font-size:13px}
-.bm-tr label{display:flex;gap:6px;align-items:center;font-weight:600}
-.bm-tr b{text-align:right;font-variant-numeric:tabular-nums}
-.bm-gh{display:flex;align-items:center;gap:10px;font-size:14px;margin:16px 0 10px}
-.bm-card{display:grid;grid-template-columns:96px minmax(0,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
-.bm-card+.bm-card{margin-top:10px}
-.bm-card .sc{background:var(--ink);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:12px 4px}
-.bm-card.partner .sc{background:var(--moss-deep)}
-.bm-card .sc b{font:600 30px/1 var(--font-display);letter-spacing:-.03em}
-.bm-card .sc small{font:600 9px var(--font-mono);letter-spacing:.12em;opacity:.8}
-.bm-card .bd{padding:12px 16px;min-width:0}
-.bm-card h4{font-size:15px}
-.bm-card .org{color:var(--muted);font-size:12.5px}
-.bm-card .bm-ev{font-size:13px;margin:6px 0 8px;color:var(--body-2)}
-.bm-fits{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
-.bm-fit{font:600 9.5px var(--font-mono);letter-spacing:.1em;color:var(--muted);min-width:84px}
-.bm-fit .bar{height:5px;margin-top:4px}
-.bm-fits .act{margin-left:auto}
-.bm-card.on{border-color:var(--accent-hi);box-shadow:0 0 0 1px var(--accent-hi)}
-.bm-mail{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:10px;background:var(--bg-2);font-size:13px}
-.bm-mail .h{font:500 11px var(--font-mono);color:var(--muted);border-bottom:1px dashed var(--line-2);padding-bottom:7px;margin-bottom:7px;overflow-wrap:anywhere}
-.bm-mail p{white-space:pre-wrap}
-.bm-chs{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:14px}
-.bm-ch{display:grid;grid-template-columns:120px minmax(0,1fr);border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface);text-align:left;padding:0;width:100%;box-shadow:var(--shadow)}
-.bm-ch:hover{border-color:var(--fg)}
-.bm-ch .l{background:var(--ink);color:#fff;padding:14px;display:flex;flex-direction:column;gap:6px;font:600 10px var(--font-mono);letter-spacing:.1em}
-.bm-ch .l .t{display:grid;grid-template-columns:1fr auto;gap:3px 6px;color:#bdbdb5;margin-top:6px;font-weight:500}
-.bm-ch .l .t b{color:#fff}
-.bm-ch .l .t .bar{grid-column:1/-1;height:4px;background:#33332f}.bm-ch .l .t .bar i{background:var(--moss-pale)}
-.bm-ch .r{padding:14px 16px;min-width:0}
-.bm-ch .dom{font:600 10px var(--font-mono);letter-spacing:.12em;color:var(--moss-deep);text-transform:uppercase}
-.bm-ch h3{font-size:17px;margin:4px 0}
-.bm-dots{display:flex;margin-top:14px;position:relative}
-.bm-dots::before{content:"";position:absolute;left:6px;right:6px;top:5px;height:2px;background:var(--line)}
-.bm-dots span{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font:600 8.5px var(--font-mono);letter-spacing:.08em;color:var(--muted);position:relative}
-.bm-dots span:first-child{align-items:flex-start}.bm-dots span:last-child{align-items:flex-end}
-.bm-dots i{width:12px;height:12px;border-radius:50%;border:2px solid var(--line-2);background:var(--surface)}
-.bm-dots span.on i{background:var(--moss-deep);border-color:var(--moss-deep)}
 .bm-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .bm-note{font-size:12.5px;color:var(--muted)}
-.bm-grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
-.bm-confirm{background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:12px;padding:14px 16px;margin-top:16px}
-.bm-done{background:var(--ok-soft);border:1px solid var(--ok-line);border-radius:12px;padding:14px 16px;margin-top:16px}
-.bm-guide{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:10px;padding:10px 14px;margin-top:18px;font-size:13.5px}
-.bm-guide .k{font:600 10px var(--font-mono);letter-spacing:.14em;color:var(--moss-deep);text-transform:uppercase;white-space:nowrap}
-.bm-table td{vertical-align:top}
-.bm-table tr.best td{background:var(--ok-soft)}
-@media (max-width:1000px){.bm-grid{grid-template-columns:minmax(0,1fr)}.bm-agents{position:static}.bm-brief{grid-template-columns:minmax(0,1fr)}.bm-grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.bm-chs{grid-template-columns:minmax(0,1fr)}}
 </style>
 
 <!-- Icon sprite: reuse with <svg class="i"><use href="#i-NAME"/></svg> -->
@@ -2173,7 +2109,6 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
     <div class="brand-wrap"><a class="brand" href="#discover"><svg class="i"><use href="#i-bridge"/></svg>IndustryBridge</a><span class="role-pill student" id="role-pill">Student</span></div>
     <nav class="mainnav" aria-label="Main">
       <a href="#discover" data-nav="discover" data-role="student client admin">Discover</a>
-      <a href="#bridge" data-nav="bridge" data-role="client" hidden>Bridge Match</a>
       <a href="#bridge-inbox" data-nav="bridge-inbox" data-role="expert partner" hidden>Invitations</a>
       <div class="nav-dd" data-role="student"><a href="#programs" data-nav="programs" aria-haspopup="true">My programs<svg class="i sm nav-chev" aria-hidden="true"><use href="#i-chev-down"/></svg></a>
         <div class="nav-menu" role="menu" aria-label="Browse programs"><button type="button" role="menuitem" data-nav-cat="Hackathon">Hackathons</button><button type="button" role="menuitem" data-nav-cat="Challenge">Challenges</button><button type="button" role="menuitem" data-nav-cat="Workshop">Workshops</button></div></div>
@@ -2877,29 +2812,15 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
     <span class="hall-hint">Click the floor to walk · click someone for their card · the glowing board opens rooms</span>
   </div>
 </section>
-<!-- ================= BRIDGE MATCH (Client · Solvers · Bridge Admin) ================= -->
-<section class="view" id="view-bridge" hidden>
-  <div class="wrap">
-    <header class="phead"><div class="phead-main">
-      <span class="eyebrow"><span>Bridge Match / Client</span></span>
-      <h1 class="page-title"><span class="soft">Post a problem.</span> Our agents find who can solve it.</h1>
-      <p class="page-sub">The AI Agent Team writes the brief, searches 99 UTeM experts and Malaysian solution companies, explains every match, drafts the invitations and compares the replies. You approve every step.</p>
-    </div><div class="phead-aside"><span class="badge accent">Demo · emails are not sent</span></div></header>
-    <div class="tabs bm-tabs" role="tablist"></div>
-    <div class="bm-guide-slot"></div>
-    <div class="bm-grid"><div class="bm-root"></div><aside class="card panel bm-agents" aria-label="AI Agent Team"></aside></div>
-  </div>
-</section>
+<!-- ================= BRIDGE MATCH (solvers, students, admin; the company side is My challenges in organiser.js) ================= -->
 <section class="view" id="view-bridge-inbox" hidden>
   <div class="wrap">
     <header class="phead"><div class="phead-main">
       <span class="eyebrow"><span>Bridge Match / Solver</span></span>
       <h1 class="page-title"><span class="soft">Your</span> invitations</h1>
-      <p class="page-sub">Personal invitations from clients, written by the Messenger agent. You only get ones that match your work, at most one a week.</p>
+      <p class="page-sub">Companies that want your help with a problem. You only get invitations that match your work, at most one a week.</p>
     </div><div class="phead-aside"><span class="badge accent">Reply in 2 minutes</span></div></header>
-    <div class="tabs bm-tabs" role="tablist"></div>
-    <div class="bm-guide-slot"></div>
-    <div class="bm-grid"><div class="bm-root"></div><aside class="card panel bm-agents" aria-label="AI Agent Team"></aside></div>
+    <div id="inv-body"></div>
   </div>
 </section>
 <section class="view" id="view-bridge-opps" hidden>
@@ -2909,9 +2830,7 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
       <h1 class="page-title"><span class="soft">Real</span> industry projects</h1>
       <p class="page-sub">Problems that a company opened to everyone. Read the brief, find a team and build on it.</p>
     </div></header>
-    
-    <div class="bm-guide-slot"></div>
-    <div class="bm-grid"><div class="bm-root"></div><aside class="card panel bm-agents" aria-label="AI Agent Team"></aside></div>
+    <div id="st-open"></div>
   </div>
 </section>
 <section class="view" id="view-bridge-admin" hidden>
@@ -2919,11 +2838,9 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
     <header class="phead"><div class="phead-main">
       <span class="eyebrow"><span>Bridge Match / Bridge Admin</span></span>
       <h1 class="page-title"><span class="soft">Platform</span> overview</h1>
-      <p class="page-sub">The challenge funnel, the Guardian rules and every agent run. Clients and solvers deal with each other directly; the admin keeps the platform fair.</p>
+      <p class="page-sub">Every problem from draft to project, what the Guardian held back, who opted out and what the agents did. Companies and solvers deal with each other directly.</p>
     </div><div class="phead-aside"><span class="badge accent">Admin only</span></div></header>
-    <div class="tabs bm-tabs" role="tablist"></div>
-    <div class="bm-guide-slot"></div>
-    <div class="bm-grid"><div class="bm-root"></div><aside class="card panel bm-agents" aria-label="AI Agent Team"></aside></div>
+    <div id="ba-body"></div>
   </div>
 </section>
 </main>
@@ -3026,7 +2943,7 @@ function hydrateAvatars(root=document){$$('.js-av',root).forEach(el=>{el.innerHT
 function refreshAvatars(){hydrateAvatars();renderPlanner();renderModules();renderThread();renderBoard();renderPlan();renderManage();renderManageExtras();if(role)setRole(role);else renderCards()}
 
 /* ===== Roles & routing (hash = screen). Students and organizers get different navigation ===== */
-const VIEWS=['signin','discover','event','programs','archive','planner','leaderboard','hall','studio-plan','studio-design','studio-manage','sponsors','bridge','bridge-inbox','bridge-opps','bridge-admin'];
+const VIEWS=['signin','discover','event','programs','archive','planner','leaderboard','hall','studio-plan','studio-design','studio-manage','sponsors','bridge-inbox','bridge-opps','bridge-admin'];
 /* Roles: Client (was organizer) · Solvers: Research Expert, Student Talent, Solution Partner · Bridge Admin. The AI Agent Team is not a login. */
 const PEOPLE={
   client:{name:'Aisyah Rahman',label:'Client',sub:'Client · Melaka Semicon Assembly (demo)'},
@@ -3039,8 +2956,8 @@ const PEOPLE={
 const ROLE_TAGS={client:['client','organizer'],admin:['admin','organizer'],student:['student'],expert:['expert'],partner:['partner'],mentor:['mentor']};
 const VIEW_ROLES={discover:['student','client','admin','mentor'],event:['student','client','admin','mentor'],programs:['student'],archive:['student'],planner:['student'],leaderboard:['student'],hall:['student'],
   'studio-plan':['client','admin'],'studio-design':['client','admin'],'studio-manage':['client','admin'],sponsors:['admin','client'],
-  bridge:['client'],'bridge-inbox':['expert','partner'],'bridge-opps':['student'],'bridge-admin':['admin']};
-const HOME={client:'bridge',student:'discover',expert:'bridge-inbox',partner:'bridge-inbox',admin:'bridge-admin',mentor:'discover'};
+  'bridge-inbox':['expert','partner'],'bridge-opps':['student'],'bridge-admin':['admin']};
+const HOME={client:'challenges',student:'discover',expert:'bridge-inbox',partner:'bridge-inbox',admin:'bridge-admin',mentor:'discover'};
 function isOrg(){return role==='client'||role==='admin'}
 /* Mentors don't register teams: they see the event without the Register button */
 function isMentor(){return role==='mentor'}
@@ -3071,6 +2988,8 @@ function setRole(r){
    localStorage, not sessionStorage, because the email link opens in a new tab. Kept for one hour. */
 function keepAfter(h){if(!h||h==='signin')return;try{localStorage.setItem('ib-after',JSON.stringify({h,t:Date.now()}))}catch(e){}}
 function takeAfter(){try{const a=JSON.parse(localStorage.getItem('ib-after')||'null');localStorage.removeItem('ib-after');return a&&Date.now()-a.t<36e5?a.h:null}catch(e){return null}}
+/* The address printed on a poster, /?program=P001, opens that program. */
+try{const c=new URLSearchParams(location.search).get('program');if(c)history.replaceState(null,'',location.pathname+'#p-'+c.toLowerCase())}catch(e){}
 function go(v){route(v);try{if(location.hash.slice(1)!==v)location.hash=v}catch(e){}}
 function route(v=location.hash.slice(1)){
   if(!v)v=role?HOME[role]:'signin';
@@ -3093,7 +3012,6 @@ function route(v=location.hash.slice(1)){
   // My programs opens on the list; buttons that name a workspace tab (data-set-tab="programs:…") open the workspace
   if(v==='programs'){showMP(mpPending?'ws':'home');mpPending=false}
   if(v==="hall"){setTB();if(prevV!=="hall")showHallLoader()}
-  if(v.startsWith('bridge')){setTB();BM.render(v)}
   closeDD();window.scrollTo(0,0);navIntoView();
 }
 /* On a phone the menu is one swipeable row: keep the open page's item in sight */
@@ -3141,7 +3059,7 @@ async function startAuth(){
   if(!window.IB?.api)return;
   IB.api.onAuth(async ev=>{
     if(ev==='SIGNED_IN'&&!ME){try{await loadMe();enterAs(true);go(role&&takeAfter()||HOME[role]||'signin')}catch(e){signinMsg(e.message,true)}}
-    else if(ev==='SIGNED_OUT'){ME=null;MY_ROLES=[];role=null;BM.reset();go('signin')}
+    else if(ev==='SIGNED_OUT'){ME=null;MY_ROLES=[];role=null;go('signin')}
   });
 }
 
@@ -3159,7 +3077,7 @@ meBtn.addEventListener('click',e=>{
 document.addEventListener('click',e=>{if(!acct.hidden&&!acct.contains(e.target))closeDD()});
 $('#role-switch').addEventListener('click',e=>{
   const b=e.target.closest('[data-switch-role]');if(!b)return;
-  const r=b.dataset.switchRole;setRole(r);closeDD();BM.reset();
+  const r=b.dataset.switchRole;setRole(r);closeDD();
   go(HOME[r]);
   toast(`Now viewing as ${PEOPLE[r].label}`);
 });
@@ -5503,372 +5421,6 @@ document.addEventListener('click',e=>{
 document.getElementById('modal-body').addEventListener('click',e=>{if(e.target.id==='confirm-li')closeModal()},true);
 
 /* ===== Boot ===== */
-/* ===== Bridge Match: a Client posts a problem → the AI Agent Team briefs, matches and invites → Solvers reply → the Client selects. Bridge Admin oversees. ===== */
-const BM=(()=>{
-const KEY='ib-bridge-v1';
-const AGENTS=[['A0','Conductor','Moves each challenge to the next step'],['A1','Scoper','Turns the problem into a brief'],['A2','Router','Scores Research, Partner and Open'],
-  ['S1','Matchmaker','Ranks experts and companies, with evidence'],['S3','Guardian','Opt-outs, 1 invite a week, consent'],['S2','Messenger','Writes each personal invitation'],['S4','Proposal Analyst','Compares replies, recommends one']];
-const PARTNERS=[
-  {id:'PDEMO',name:'Nusantara Vision Sdn Bhd (demo company)',state:'Melaka',web:'',past:'Inline camera inspection cells for electronics assembly lines in Melaka and Johor',score:86,fit:[36,22,13],demo:true},
-  {id:'PTNV1',name:'ViTrox Technologies',state:'Penang',web:'vitrox.com',past:'Wafer, die-sorting and tray vision handlers; 3D AOI and AXI inspection systems',score:84,fit:[37,24,15]},
-  {id:'PTNV5',name:'Pentamaster Corporation',state:'Penang',web:'pentamaster.com.my',past:'Automated test and handling equipment for semiconductor and electro-optical makers',score:76,fit:[31,22,14]},
-  {id:'PTNV3',name:'TT Vision Technologies Sdn Bhd',state:'Penang',web:'',past:'Machine vision inspection solutions for semiconductor manufacturing',score:74,fit:[33,18,11]},
-  {id:'PTNV2',name:'Ideal Vision Integration Sdn Bhd',state:'Penang',web:'',past:'AOI systems for wire bond, wafer and IC package inspection',score:72,fit:[32,18,10]}];
-const BUDGETS=['Under RM 20k','RM 20k - 50k','RM 50k - 150k','RM 150k - 500k','Over RM 500k'];
-const MID={'Under RM 20k':15000,'RM 20k - 50k':40000,'RM 50k - 150k':95000,'RM 150k - 500k':280000,'Over RM 500k':600000};
-const STEPS=['Brief','Scout','Invite','Replies','Select','Engage'];
-const STEP_OF={Briefed:1,Shortlisted:2,Invited:3,Receiving:4,Comparing:4,Selecting:5,Engaged:6};
-const CHIP={title:'Catch cracked and misaligned chip packages on our line',
-  problem:'Our back-end assembly line in Batu Berendam packs about 40,000 units a day. Operators miss double-mounted units, misaligned packages and hairline cracks during visual inspection, and customers return about 0.3% of lots. We want an AI camera check at the end of the line that flags bad units in real time.',
-  budget:'RM 50k - 150k',state:'Melaka',deadline:'2027-06-30',conf:'Invited only'};
-const BRIEF_CHIP={summary:'A semiconductor assembly line needs an automated visual check that flags double-mounted, misaligned and cracked packages in real time. Manual inspection misses defects and causes customer returns.',
-  domain:'Manufacturing computer vision',keywords:['defect detection','object detection','computer vision','deep learning','image classification','semiconductor packaging','automated optical inspection','crack detection','misalignment','double unit mounting','explainable ai','edge ai'],
-  skills:['Computer vision','Deep learning','Industrial cameras','Edge deployment','Data labelling'],deliverables:['Trained defect model','Inline camera prototype','Accuracy report'],readiness:'Prototype needed',
-  research:78,partner:62,open:30,reason:'A new defect model must be trained and tested on this line’s own images, which is university R&D; a vendor can help with line integration.',
-  success_kpi:'Catch at least 98% of cracked or misaligned units; false alarms under 1%; returns below 0.1% of lots',
-  data_needed:'5,000+ labelled line images per defect type, 2 weeks of camera access, current reject logs',
-  funding_hint:'CREST R&D grant (E&E industry-university R&D); PPRN if you co-fund with UTeM'};
-const BRIEF_COMP={summary:'A food cold-chain company wants to predict cold-room compressor failures days ahead, so it can repair them before stock spoils.',
-  domain:'Predictive maintenance',keywords:['predictive maintenance','fault detection','anomaly detection','time series','vibration analysis','machine learning','iot sensors','remaining useful life','refrigeration','condition monitoring'],
-  skills:['Time-series ML','IoT sensors','Signal processing','Dashboards'],deliverables:['Failure prediction model','Sensor kit plan','Alert dashboard'],readiness:'Research needed',
-  research:85,partner:40,open:30,reason:'Needs a failure model built from the company’s own sensor history, which is applied research.',
-  success_kpi:'Warn 72 hours before 80% of failures; under 2 false alarms a month',data_needed:'12 months of temperature, power and vibration logs from 12 cold rooms',
-  funding_hint:'University industry grant (Geran Industri); MRANTI MATCH for commercialisation later'};
-const short=n=>String(n||'').replace(/^((Profesor|Prof\.) Madya |Profesor |Ts\. |Dr\. |Ir\. )+/,'').replace(' (demo company)','');
-const rm=n=>'RM'+Number(n||0).toLocaleString('en-MY');
-const today=()=>new Date().toISOString().slice(0,10);
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const cl=(n,m)=>Math.max(0,Math.min(m,Math.round(Number(n)||0)));
-let EX=null;
-async function experts(){if(EX&&EX.length)return EX;try{EX=await(await fetch('match-experts.json')).json()}catch(e){EX=[]}return EX}
-
-function seed(){return{challenges:[{id:'CH002',seed:true,title:'Predict when our cold-room compressors will fail',org:'Durian Fresh Foods Sdn Bhd (demo)',state:'Johor',budget:'RM 50k - 150k',deadline:'2027-03-31',conf:'Invited only',
-  problem:'We run 12 cold rooms in Alor Gajah for frozen durian. When a compressor fails at night we lose stock. We log temperature and power every minute but nobody reads it.',
-  status:'Briefed',brief:BRIEF_COMP,tracks:['research'],cands:null,invited:[],emails:[],replies:[],analysis:null,selected:null,created:'2026-11-20'}],runs:[],apps:[],optout:[],sent:[],live:false}}
-/* T1.8: the old localStorage demo backend is gone. Until the client screens read challenges from Supabase
-   (T1.10, after the Bridge Match agents in T1.6), this run lives in memory only and starts fresh on every load. */
-let D=seed();
-try{localStorage.removeItem(KEY)}catch(e){}
-const save=()=>{};
-const ui={tab:{bridge:'post','bridge-inbox':'inbox','bridge-admin':'overview'},sel:null,reply:null,confirm:false,agent:{},view:null};
-const ch=id=>D.challenges.find(c=>c.id===id);
-const mine=()=>role==='expert'?'EXP008':role==='partner'?'PDEMO':null;
-
-/* ---------- Matchmaker (runs in the page, so it never fails on stage) */
-const STOP=['syste','based','using','model','drive','devel','desig','study','appro','impro','towar','malay','indus','appli','advan','learn'];
-const stems=t=>{const o={};String(t||'').toLowerCase().split(/[^a-z]+/).forEach(w=>{if(w.length>=5&&!STOP.includes(w.slice(0,5)))o[w.slice(0,5)]=1});return o};
-const overlap=(a,b)=>Object.keys(a).filter(k=>b[k]).length;
-function matchExperts(c,list){
-  const kws=c.brief.keywords.map(k=>String(k).toLowerCase()),bs=stems([c.title,kws.join(' '),c.brief.summary].join(' '));
-  const words=[...new Set(kws.flatMap(k=>k.split(/\s+/)).filter(w=>w.length>3))];
-  const top=list.map(e=>{
-    const doc=(e.fl+' '+e.p.map(p=>p[1]).join(' ')+' '+e.g.map(g=>g[1]).join(' ')).toLowerCase();
-    const rel=e.g.filter(g=>overlap(stems(g[1]),bs)>=2);   // a grant counts only if it shares 2+ word stems with the problem
-    return{e,rel,raw:kws.filter(k=>doc.includes(k)).length*2+words.filter(w=>doc.includes(w)).length+rel.length*3+rel.filter(g=>/industr/i.test(g[2])).length*3};
-  }).sort((a,b)=>b.raw-a.raw).slice(0,12);
-  const mx=Math.max(1,...top.map(x=>x.raw));
-  return top.map(({e,rel,raw})=>{
-    const recent=e.p.filter(p=>p[0]>=2023).length+e.g.filter(g=>g[0]>=2023).length;
-    const f={topic:Math.max(6,Math.round(40*raw/mx)),industry:rel.some(g=>/industr/i.test(g[2]))?20:(rel.length?10:4),recent:Math.min(15,4+recent*3),
-      impact:Math.min(10,Math.round(e.h/2.2)),capacity:e.s?Math.min(10,Math.round(e.s/2.6)):5,location:5};   // unknown capacity scores a neutral 5
-    const bp=e.p.map(p=>({p,n:overlap(stems(p[1]),bs)})).sort((a,b)=>b.n-a.n)[0];
-    const ev=rel.length?`${rel[0][0]} ${rel[0][2]} grant as ${rel[0][4].toLowerCase()} (${rm(rel[0][3])}): “${rel[0][1]}”.`
-      :(bp&&bp.n?`${bp.p[0]} paper: “${bp.p[1]}”.`:'Fields: '+e.fl.split(';').slice(0,2).join(', ')+'.');
-    return{type:'Expert',id:e.id,name:e.n,org:`${e.t} · ${e.f}, UTeM`,score:Object.values(f).reduce((a,b)=>a+b,0),fit:[f.topic,f.industry,f.impact],max:[40,20,10],evidence:ev};
-  }).sort((a,b)=>b.score-a.score).slice(0,6);
-}
-const isVision=c=>/vision|inspection|camera|defect|crack/i.test(c.title+' '+c.brief.domain+' '+c.brief.keywords.join(' '));
-const matchPartners=c=>isVision(c)?PARTNERS.map(p=>({type:'Partner',id:p.id,name:p.name,org:[p.state,p.web,p.demo?'demo company':'verified public info'].filter(Boolean).join(' · '),
-  score:p.score,fit:p.fit,max:[40,25,15],evidence:'Past work: '+p.past+'.'})):[];
-
-
-/* ---------- AI Agent Team panel */
-function logRun(id,text,sub=''){D.runs.unshift({id,text,sub,at:new Date().toLocaleTimeString('en-MY',{hour:'2-digit',minute:'2-digit'})});D.runs=D.runs.slice(0,60);save();paint()}
-function setAgent(id,s){ui.agent[id]=s;paint()}
-async function agent(id,ms){setAgent(id,'work');await wait(ms);setAgent(id,'ok')}
-function agentsHTML(){
-  return `<h2 class="panel-title">${I('sparkle','sm')}AI Agent Team</h2><p class="bm-note" style="margin-top:4px">Not a login. The agents work between every role.</p>
-  ${AGENTS.map(([id,n,d])=>{const s=ui.agent[id];return `<div class="bm-ag ${s||''}"><span class="id">${id}</span><span>${esc(n)}<small>${esc(d)}</small></span><span class="bm-st">${s==='work'?'WORKING':s==='ok'?'DONE':'IDLE'}</span></div>`}).join('')}
-  <h3 style="font-size:14px;margin-top:16px">Agent runs</h3><ol class="bm-log">${D.runs.length?D.runs.slice(0,10).map(r=>`<li><span class="id">${esc(r.id)}</span><span>${esc(r.text)}<small>${esc(r.at)}${r.sub?' · '+esc(r.sub):''}</small></span></li>`).join('')
-    :'<li><span class="id">A0</span><span>Waiting for a problem.<small>Every agent run shows up here.</small></span></li>'}</ol>`;
-}
-function paint(){document.querySelectorAll('.bm-agents').forEach(a=>a.innerHTML=agentsHTML())}
-
-/* ---------- what to do next in the demo story */
-function guide(){
-  const c=D.challenges.find(x=>!x.seed),R=role;let t='';
-  if(!c)t=R==='client'?'Post the factory problem and tap <b>Write the brief</b>.':'Sign in as <b>Client</b> and post a problem first.';
-  else if(c.status==='Briefed')t=R==='client'?`Check the brief of <b>${c.id}</b>, then tap <b>Find solvers</b>.`:'Switch to <b>Client</b> to find solvers.';
-  else if(c.status==='Shortlisted')t=R==='client'?'Tap <b>Invite</b> on Dr. Choo, one more expert and Nusantara Vision, then send.':'Switch to <b>Client</b> to send invitations.';
-  else if(c.status==='Invited'||(c.status==='Receiving'&&c.replies.length<2))t=(R==='expert'||R==='partner')?`Open the invitation and reply as ${esc(PEOPLE[R].name)}.`:'Replies are pending: switch to <b>Research Expert</b>, then <b>Solution Partner</b>, and reply.';
-  else if(c.status==='Receiving')t=R==='client'?`Open <b>${c.id}</b> and tap <b>Compare proposals</b>.`:R==='student'?'Dr. Choo offered FYP spots: apply below.':'Switch to <b>Client</b> to compare the proposals.';
-  else if(c.status==='Selecting')t=R==='client'?'Read the comparison and <b>Select</b> the best proposal.':'Switch to <b>Client</b> to select a proposal.';
-  else t=R==='admin'?'The whole run is logged here.':'Done. Show <b>Student Talent</b> (Industry projects) or <b>Bridge Admin</b>.';
-  return `<div class="bm-guide"><span class="k" title="Preview only: this run is not saved and starts fresh on every load">Preview · next</span><span>${t}</span><button class="btn ghost sm" type="button" data-bm="reset" style="margin-left:auto">Reset demo</button></div>`;
-}
-
-/* ---------- shared pieces */
-function chCard(c){
-  const st=STEP_OF[c.status]||0,b=c.brief;
-  return `<button class="bm-ch" type="button" data-bm="open" data-id="${c.id}"><div class="l"><span style="color:var(--moss-pale)">CHALLENGE</span><span>${esc(c.status.toUpperCase())}</span>
-    <div class="t">${[['RESEARCH',b.research],['PARTNER',b.partner],['OPEN',b.open]].map(([n,v])=>`<span>${n}</span><b>${v}</b><div class="bar"><i style="width:${cl(v,100)}%"></i></div>`).join('')}</div></div>
-    <div class="r"><div class="dom">${esc(b.domain)}</div><h3>${esc(c.title)}</h3><div class="bm-note">${esc(c.state)} · ${esc(c.budget)} · ${(c.cands||[]).length} matches · ${c.replies.length} proposals</div>
-    <div class="bm-dots">${STEPS.map((s,i)=>`<span class="${st>i?'on':''}"><i></i>${s.toUpperCase()}</span>`).join('')}</div></div></button>`;
-}
-function sCard(x,c){
-  const sent=c.emails.length>0,on=c.invited.includes(x.id);let act='';
-  if(!sent)act=`<button class="btn ${on?'primary':'ghost'} sm" type="button" data-bm="inv" data-id="${esc(x.id)}" aria-pressed="${on}">${on?'Invited ✓':'Invite'}</button>`;
-  else if(c.emails.some(m=>m.id===x.id)){act=c.replies.some(r=>r.id===x.id)?'<span class="badge ok">Replied</span>':(c.declined||[]).includes(x.id)?'<span class="badge bad">Declined</span>':D.optout.includes(x.id)?'<span class="badge bad">Opted out</span>':'<span class="badge">Waiting</span>'}
-  else if((c.blocked||[]).some(b=>b[0]===x.id))act='<span class="badge warn">Held by Guardian</span>';
-  return `<article class="bm-card ${x.type==='Partner'?'partner':''} ${on&&!sent?'on':''}"><div class="sc"><small>${x.type==='Expert'?'RESEARCH':'PARTNER'}</small><b>${x.score}</b><small>MATCH / 100</small></div>
-  <div class="bd"><h4>${esc(x.name)}</h4><div class="org">${esc(x.org)}</div><p class="bm-ev">${esc(x.evidence)}</p>
-  <div class="bm-fits">${['TOPIC','INDUSTRY','IMPACT'].map((l,i)=>`<div class="bm-fit">${l}<div class="bar"><i style="width:${Math.min(100,100*(x.fit[i]||0)/x.max[i])}%"></i></div></div>`).join('')}<span class="act">${act}</span></div></div></article>`;
-}
-function briefHTML(c,edit){
-  const b=c.brief;
-  return `<div class="bm-brief"><div><p>${esc(b.summary)}</p><dl class="bm-dl"><dt>Readiness</dt><dd>${esc(b.readiness)}</dd><dt>Success KPI</dt><dd>${esc(b.success_kpi)}</dd><dt>Data needed</dt><dd>${esc(b.data_needed)}</dd>
-    <dt>Funding hint</dt><dd>${esc(b.funding_hint)}</dd><dt>Deliverables</dt><dd>${esc([].concat(b.deliverables).join('; '))}</dd><dt>Search terms</dt><dd class="bm-kw">${[].concat(b.keywords).map(k=>`<span>${esc(k)}</span>`).join('')}</dd></dl></div>
-  <div class="bm-router"><span class="eyebrow">A2 Router · ${edit?'pick tracks':'tracks'}</span>
-    ${[['Research','research'],['Partner','partner'],['Open','open']].map(([n,k])=>`<div class="bm-tr"><label><input type="checkbox" ${c.tracks.includes(k)?'checked':''} ${edit?`data-bm="track" data-k="${k}"`:'disabled'}>${n}</label><div class="bar"><i style="width:${cl(b[k],100)}%"></i></div><b>${cl(b[k],100)}</b></div>`).join('')}
-    <p class="bm-note">${esc(b.reason)}</p>${c.tracks.includes('open')?'<p class="bm-note" style="margin-top:6px">Open track: student teams see this in Industry projects.</p>':''}</div></div>`;
-}
-const sec=(title,who,body)=>`<section class="card panel bm-sec"><div class="bm-sec-h"><h2 class="panel-title">${title}</h2>${who?`<span class="badge">${who}</span>`:''}</div>${body}</section>`;
-
-/* ---------- Client */
-function postForm(){
-  return `<form class="card panel" id="bm-post"><h2 class="panel-title">${I('sparkle','sm')}Describe your problem</h2><p class="bm-note" style="margin-top:4px">Write it the way you would tell a colleague. The Scoper and Router agents turn it into a project brief.</p>
-  <div class="field" style="margin-top:16px"><label for="bm-title">Title</label><input class="text-input" id="bm-title" value="${esc(CHIP.title)}"></div>
-  <div class="field" style="margin-top:12px"><label for="bm-problem">The problem in your own words</label><textarea class="textarea" id="bm-problem">${esc(CHIP.problem)}</textarea></div>
-  <div class="bm-grid4"><div class="field"><label for="bm-budget">Budget</label><select class="field-select" id="bm-budget">${BUDGETS.map(b=>`<option ${b===CHIP.budget?'selected':''}>${b}</option>`).join('')}</select></div>
-    <div class="field"><label for="bm-state">Location</label><input class="text-input" id="bm-state" value="${CHIP.state}"></div>
-    <div class="field"><label for="bm-deadline">Needed by</label><input class="text-input" type="date" id="bm-deadline" value="${CHIP.deadline}"></div>
-    <div class="field"><label for="bm-conf">Confidentiality</label><select class="field-select" id="bm-conf"><option>Public</option><option selected>Invited only</option><option>NDA first</option></select></div></div>
-  <div class="bm-actions"><button class="btn primary lg" type="submit" id="bm-go">${I('sparkle')}Write the brief</button><span class="bm-note">Example from the demo story. Edit it or write your own.</span></div></form>`;
-}
-function detail(c){
-  if(!c)return '<div class="empty">Challenge not found.</div>';
-  const ex=(c.cands||[]).filter(x=>x.type==='Expert'),pt=(c.cands||[]).filter(x=>x.type==='Partner'),sent=c.emails.length>0,st=STEP_OF[c.status]||0;
-  let h=`<button class="btn ghost sm" type="button" data-bm="back">← My challenges</button>
-  <section class="card panel bm-sec"><span class="eyebrow">${c.id} · ${esc(c.org)}</span><h2 style="font-size:26px;letter-spacing:-.03em;margin-top:10px">${esc(c.title)}</h2>
-    <p class="bm-note" style="margin-top:6px">${esc(c.state)} · ${esc(c.budget)} · needed by ${esc(c.deadline)} · ${esc(c.conf)} · <span class="badge accent">${esc(c.status)}</span></p>
-    <div class="bm-dots" style="max-width:560px">${STEPS.map((s,i)=>`<span class="${st>i?'on':''}"><i></i>${s.toUpperCase()}</span>`).join('')}</div></section>`;
-  h+=sec('AI brief','A1 Scoper · A2 Router',briefHTML(c,c.status==='Briefed')+(c.status==='Briefed'?`<div class="bm-actions"><button class="btn primary" type="button" data-bm="scout">${I('search','sm')}Find solvers</button><span class="bm-note">Nothing is sent yet. You choose who to invite.</span></div>`:''));
-  if(c.cands){
-    let b='<p class="bm-note">Ranked with evidence. A grant counts only if it matches this problem; unknown capacity scores a neutral 5.</p>';
-    if(ex.length)b+=`<h3 class="bm-gh"><span class="badge accent">Research Match</span>${ex.length} UTeM experts</h3>${ex.map(x=>sCard(x,c)).join('')}`;
-    if(pt.length)b+=`<h3 class="bm-gh"><span class="badge ok">Partner Match</span>${pt.length} Malaysian companies</h3>${pt.map(x=>sCard(x,c)).join('')}`;
-    if(!sent)b+=ui.confirm?`<div class="bm-confirm"><b>Send ${c.invited.length} invitation${c.invited.length===1?'':'s'}?</b> The Guardian checks the rules first, then the Messenger writes one personal email each.<div class="bm-actions"><button class="btn primary" type="button" data-bm="send">Yes, send</button><button class="btn ghost" type="button" data-bm="nosend">Cancel</button></div></div>`
-      :`<div class="bm-actions"><button class="btn primary" type="button" data-bm="ask" ${c.invited.length?'':'disabled'}>Send ${c.invited.length||''} invitation${c.invited.length===1?'':'s'}</button><span class="bm-note">Approval gate: nothing goes out until you confirm.</span></div>`;
-    h+=sec('Shortlist','S1 Matchmaker',b);
-  }
-  if(sent)h+=sec('Invitations','S3 Guardian · S2 Messenger',`<p class="bm-note">${c.emails.length} sent${(c.blocked||[]).length?`, ${c.blocked.length} held back (${c.blocked.map(x=>x[1]).join(', ')})`:''}. Demo: emails are shown here, not sent.</p>
-    <details style="margin-top:8px"><summary>Show the emails</summary>${c.emails.map(m=>`<div class="bm-mail"><div class="h">To: ${esc(m.name)} · Subject: ${esc(m.subject)}</div><p>${esc(m.body)}</p></div>`).join('')}</details>`);
-  if(sent){
-    let b='';
-    if(!c.replies.length)b='<p class="bm-note">No replies yet. In the demo, switch to Research Expert or Solution Partner and reply.</p>';
-    else if(!c.analysis)b=`<div class="table-scroll"><table class="lb-table bm-table"><thead><tr><th>Solver</th><th>Plan</th><th>Time and cost</th><th>Team</th></tr></thead><tbody>${c.replies.map(r=>`<tr><td><b>${esc(r.name)}</b><br><span class="bm-note">${r.type}</span></td><td>${esc(r.approach)}</td><td>${r.weeks} weeks<br>${rm(r.cost)}</td><td>${esc(r.team)}${r.students?'<br>'+esc(r.students):''}</td></tr>`).join('')}</tbody></table></div>
-      <div class="bm-actions"><button class="btn primary" type="button" data-bm="compare">${I('sparkle','sm')}Compare proposals</button><span class="bm-note">${c.replies.length} of ${c.emails.length} replied.</span></div>`;
-    else{
-      const a=c.analysis,rows=c.replies.map(r=>({r,x:(a.rows||[]).find(y=>y.id===r.id)||{}})).sort((p,q)=>(q.x.score||0)-(p.x.score||0));
-      b=`<p>${esc(a.summary)}</p><div class="table-scroll" style="margin-top:12px"><table class="lb-table bm-table"><thead><tr><th>Score</th><th>Solver</th><th>Plan</th><th>Strengths</th><th>Gaps</th><th>Cross-track note</th><th>Ask in the meeting</th><th></th></tr></thead><tbody>
-      ${rows.map(({r,x})=>`<tr class="${r.id===a.recommended?'best':''}"><td><b style="font-size:20px">${x.score??'–'}</b></td><td><b>${esc(r.name)}</b><br><span class="bm-note">${r.type}${r.students?' · '+esc(r.students):''}</span>${r.id===a.recommended?'<br><span class="badge ok">Recommended</span>':''}</td>
-        <td>${esc(r.approach)}<br><span class="bm-note">${r.weeks} weeks · ${rm(r.cost)}</span></td><td>${esc(x.strengths)}</td><td>${esc(x.gaps)}</td><td>${esc(x.track_note)}</td><td>${esc(x.questions)}</td>
-        <td>${c.selected?(c.selected===r.id?'<span class="badge ok">Selected</span>':''):`<button class="btn ${r.id===a.recommended?'primary':'ghost'} sm" type="button" data-bm="select" data-id="${esc(r.id)}">Select</button>`}</td></tr>`).join('')}</tbody></table></div>`;
-      if(c.selected){const r=c.replies.find(x=>x.id===c.selected),ap=D.apps.some(x=>x.ch===c.id);
-        b+=`<div class="bm-done"><b>Engaged with ${esc(r.name)}.</b> A project workspace opens with milestones from the brief’s KPIs.${r.students?` ${esc(r.students)} join the team${ap?' (Xin Yi Neoh has applied)':''}.`:''} Both sides rate each other at the end, and the ratings make the next match better.</div>`}
-    }
-    h+=sec('Replies and comparison','S4 Proposal Analyst',b);
-  }
-  return h;
-}
-function clientView(){
-  const t=ui.tab.bridge;
-  if(t==='post')return postForm();
-  if(t==='list')return ui.sel?detail(ch(ui.sel)):`<div class="bm-chs">${D.challenges.map(chCard).join('')}</div>`;
-  const rows=D.challenges.flatMap(c=>c.replies.map(r=>({c,r,x:(c.analysis?.rows||[]).find(y=>y.id===r.id)})));
-  return rows.length?`<div class="card table-scroll"><table class="lb-table bm-table"><thead><tr><th>Challenge</th><th>Solver</th><th>Plan</th><th>Time and cost</th><th>AI score</th><th>Status</th></tr></thead><tbody>${rows.map(({c,r,x})=>`<tr><td><button class="btn ghost sm" type="button" data-bm="open" data-id="${c.id}">${c.id}</button></td><td><b>${esc(r.name)}</b><br><span class="bm-note">${r.type}</span></td><td>${esc(r.approach)}</td><td>${r.weeks} weeks<br>${rm(r.cost)}</td><td><b>${x?x.score:'–'}</b></td><td>${c.selected===r.id?'<span class="badge ok">Selected</span>':c.analysis&&c.analysis.recommended===r.id?'<span class="badge ok">Recommended</span>':'<span class="badge">Received</span>'}</td></tr>`).join('')}</tbody></table></div>`
-    :'<div class="card empty">No proposals yet. Send invitations from a challenge first.</div>';
-}
-
-/* ---------- Solvers: Research Expert and Solution Partner */
-function inboxView(){
-  const id=mine(),t=ui.tab['bridge-inbox'];
-  if(t==='profile')return profileView();
-  if(ui.reply)return replyView(ch(ui.reply));
-  const list=D.challenges.filter(c=>c.emails.some(m=>m.id===id));
-  return (D.optout.includes(id)?`<div class="bm-confirm" style="margin-top:0">You stopped all invitations, so the Guardian will not send you more. <button class="btn ghost sm" type="button" data-bm="optin">Turn invitations back on</button></div>`:'')+
-  (list.length?list.map(c=>{const m=c.emails.find(x=>x.id===id),r=c.replies.find(x=>x.id===id),dec=(c.declined||[]).includes(id);
-    return `<section class="card panel bm-sec"><div class="bm-sec-h"><h2 class="panel-title">${esc(m.subject)}</h2><span class="badge ${r?'ok':dec?'bad':'warn'}">${r?'Replied':dec?'Declined':'New'}</span></div>
-    <div class="bm-mail"><div class="h">From: IndustryBridge Bridge Match · ${esc(c.created)}</div><p>${esc(m.body)}</p></div>
-    <div class="bm-actions"><button class="btn primary" type="button" data-bm="reply" data-id="${c.id}">${r?'See my reply':'View the challenge and reply'}</button></div></section>`}).join('')
-  :`<div class="card empty">No invitations yet.<br><span class="bm-note">In the demo, the Client invites ${role==='partner'?'Nusantara Vision':'Dr. Choo'} first.</span></div>`);
-}
-function replyView(c){
-  if(!c)return '';
-  const id=mine(),r=c.replies.find(x=>x.id===id),P=role==='partner',hide=c.conf!=='Public';
-  const d=r||(P?{approach:'Install an inline camera cell at the end of the line with our inspection software, tune it on your three defect types, then support it for 12 months.',weeks:14,cost:128000,team:'Project manager, 2 vision engineers',students:''}
-    :{approach:'Re-use our object-detection pipeline from the 2026 industry project on double mounting and package cracks: collect and label your line images, train and validate an explainable model, then hand over an inline prototype.',weeks:26,cost:85000,team:'1 PI, 1 research assistant',students:'2 FYP students (FAIX)'});
-  return `<button class="btn ghost sm" type="button" data-bm="inbox">← Invitations</button>
-  <section class="card panel bm-sec"><span class="eyebrow">${c.id} · ${hide?'A '+esc(c.state)+' manufacturer (name shared after you reply)':esc(c.org)}</span><h2 style="font-size:24px;letter-spacing:-.03em;margin-top:10px">${esc(c.title)}</h2>
-    <p class="bm-note" style="margin-top:6px">${esc(c.state)} · ${esc(c.budget)} · needed by ${esc(c.deadline)}</p><p style="margin-top:12px">${esc(c.brief.summary)}</p>
-    <dl class="bm-dl"><dt>Success KPI</dt><dd>${esc(c.brief.success_kpi)}</dd><dt>Data available</dt><dd>${esc(c.brief.data_needed)}</dd><dt>Deliverables</dt><dd>${esc([].concat(c.brief.deliverables).join('; '))}</dd></dl></section>
-  <form class="card panel bm-sec" id="bm-reply" data-id="${c.id}"><div class="bm-sec-h"><h2 class="panel-title">${r?'Your reply':'Reply in 2 minutes, no login'}</h2><span class="badge">${P?'Solution Partner':'Research Expert'}</span></div>
-    ${r?'<div class="bm-done" style="margin:8px 0 4px"><b>Reply sent.</b> The client sees it next to the other proposals. You can still edit and send again.</div>':'<p class="bm-note">Demo: this reply is typed by the presenter, not sent by the real person.</p>'}
-    <div class="field" style="margin-top:12px"><label for="bm-approach">Your approach</label><textarea class="textarea" id="bm-approach">${esc(d.approach)}</textarea></div>
-    <div class="bm-grid4"><div class="field"><label for="bm-weeks">Weeks</label><input class="text-input" type="number" min="1" id="bm-weeks" value="${d.weeks}"></div>
-      <div class="field"><label for="bm-cost">Cost (RM)</label><input class="text-input" type="number" min="0" step="1000" id="bm-cost" value="${d.cost}"></div>
-      <div class="field"><label for="bm-team">Team</label><input class="text-input" id="bm-team" value="${esc(d.team)}"></div>
-      ${P?'':`<div class="field"><label for="bm-students">Students</label><input class="text-input" id="bm-students" value="${esc(d.students)}"></div>`}</div>
-    <div class="bm-actions"><button class="btn primary" type="submit">${r?'Update reply':'Send reply'}</button>${r?'':`<button class="btn ghost" type="button" data-bm="decline" data-id="${c.id}">Not interested</button>`}<button class="btn ghost" type="button" data-bm="optout">Stop all invitations</button></div></form>`;
-}
-function profileView(){
-  if(role==='partner'){const p=PARTNERS[0];
-    return `<section class="card panel"><span class="eyebrow">Solution Partner · demo company</span><h2 style="font-size:24px;margin-top:10px">Nusantara Vision Sdn Bhd</h2><p class="bm-note" style="margin-top:6px">${esc(p.state)} · <span class="badge ok">Profile claimed</span></p>
-      <p style="margin-top:14px">${esc(p.past)}.</p><p class="bm-note" style="margin-top:14px">How Partner Match works: the Vendor Scout finds Malaysian companies with Google Search. When the search quota runs out it picks only from a verified list (SEMI directory, Bursa listings), and never invents company names.</p></section>`}
-  const e=(EX||[]).find(x=>x.id==='EXP008');if(!e)return '<div class="card empty">Loading the Expert Index…</div>';
-  return `<section class="card panel"><span class="eyebrow">Research Expert · UTeM public directory</span><h2 style="font-size:24px;margin-top:10px">${esc(e.n)}</h2><p class="bm-note" style="margin-top:6px">${esc(e.t)} · ${esc(e.f)}, UTeM · <span class="badge ok">Profile claimed</span></p>
-    <div class="statrow"><div class="stat-c"><b>${e.h}</b><span>h-index</span></div><div class="stat-c"><b>${e.c}</b><span>Citations</span></div><div class="stat-c"><b>${e.s}</b><span>Students supervised</span></div><div class="stat-c"><b>${e.g.length}</b><span>Grants</span></div></div>
-    <p class="bm-note" style="margin-top:14px">${esc(e.fl)}</p></section>
-  ${sec('Grants','',`<div class="table-scroll"><table class="lb-table"><thead><tr><th>Year</th><th>Project</th><th>Type</th><th>Amount</th><th>Role</th></tr></thead><tbody>${e.g.map(g=>`<tr><td>${g[0]}</td><td>${esc(g[1])}</td><td>${esc(g[2])}</td><td>${rm(g[3])}</td><td>${esc(g[4])}</td></tr>`).join('')}</tbody></table></div>`)}
-  ${sec('Recent papers','OpenAlex',e.p.map(p=>`<p style="margin-top:6px">${p[0]} · ${esc(p[1])}</p>`).join(''))}`;
-}
-
-/* ---------- Solver: Student Talent */
-function spots(){const o=[];D.challenges.forEach(c=>{c.replies.filter(r=>r.students&&r.type==='Expert').forEach(r=>o.push({c,kind:'fyp',with:r.name,text:`Join ${short(r.name)}’s team on a real industry project: ${r.students}.`}));
-  if(c.tracks.includes('open'))o.push({c,kind:'open',with:'Open Challenge',text:'Open Challenge: student teams can pitch ideas and early prototypes.'})});return o}
-function oppsView(){const list=spots();
-  return list.length?list.map(o=>{const ap=D.apps.find(a=>a.ch===o.c.id);
-    return `<section class="card panel bm-sec"><div class="bm-sec-h"><h2 class="panel-title">${esc(o.c.title)}</h2><span class="badge ${o.kind==='fyp'?'accent':'warn'}">${o.kind==='fyp'?'FYP spot':'Open Challenge'}</span></div>
-    <p>${esc(o.text)}</p><p class="bm-note" style="margin-top:6px">${esc(o.c.brief.domain)} · skills: ${esc([].concat(o.c.brief.skills).join(', '))}</p>
-    <div class="bm-actions">${ap?'<span class="badge ok">Applied · waiting for the expert</span>':`<button class="btn primary" type="button" data-bm="apply" data-id="${o.c.id}" data-with="${esc(o.with)}">${o.kind==='fyp'?'Apply to join':'Join with my team'}</button>`}</div></section>`}).join('')
-  :'<div class="card empty">No industry projects yet.<br><span class="bm-note">They appear when an expert’s proposal includes FYP students, or when a challenge goes to the Open track.</span></div>';
-}
-
-/* ---------- Bridge Admin */
-function adminView(){
-  const t=ui.tab['bridge-admin'],cs=D.challenges,inv=cs.reduce((n,c)=>n+c.emails.length,0),rep=cs.reduce((n,c)=>n+c.replies.length,0);
-  const nm=id=>((EX||[]).find(e=>e.id===id)||{}).n||(PARTNERS.find(p=>p.id===id)||{}).name||id;
-  if(t==='runs')return D.runs.length?`<div class="card table-scroll"><table class="lb-table"><thead><tr><th>Time</th><th>Agent</th><th>What happened</th><th>Detail</th></tr></thead><tbody>${D.runs.map(r=>`<tr><td>${esc(r.at)}</td><td>${esc(r.id)} ${esc((AGENTS.find(a=>a[0]===r.id)||[,''])[1])}</td><td>${esc(r.text)}</td><td>${esc(r.sub)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card empty">No agent runs yet.</div>';
-  if(t==='guardian')return sec('Rules in force','S3 Guardian',`<ul style="padding-left:18px;margin:0;line-height:1.9"><li>Never invite someone who opted out.</li><li>At most one invitation per person per week.</li><li>Only use a work email from a public profile or a claimed account.</li><li>Confidential challenges hide the client’s name until the solver replies.</li><li>Demo mode: every email goes to the team demo inbox, never to the real person.</li></ul>`)
-    +sec('Opt-outs','',D.optout.length?D.optout.map(id=>`<span class="badge bad">${esc(short(nm(id)))}</span> `).join(''):'<p class="bm-note">Nobody has opted out.</p>')
-    +sec('Invitations this week','',D.sent.length?`<div class="table-scroll"><table class="lb-table"><thead><tr><th>Solver</th><th>Challenge</th></tr></thead><tbody>${D.sent.map(s=>`<tr><td>${esc(nm(s.id))}</td><td>${esc(s.ch)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="bm-note">None yet.</p>');
-  if(t==='all')return `<div class="card table-scroll"><table class="lb-table"><thead><tr><th>ID</th><th>Title</th><th>Client</th><th>Status</th><th>Matches</th><th>Invites</th><th>Proposals</th></tr></thead><tbody>${cs.map(c=>`<tr><td>${c.id}</td><td>${esc(c.title)}</td><td>${esc(c.org)}</td><td><span class="badge accent">${esc(c.status)}</span></td><td>${(c.cands||[]).length}</td><td>${c.emails.length}</td><td>${c.replies.length}</td></tr>`).join('')}</tbody></table></div>`;
-  const fun=[['Posted',cs.length],['Shortlisted',cs.filter(c=>c.cands).length],['Invited',cs.filter(c=>c.emails.length).length],['Proposals in',cs.filter(c=>c.replies.length).length],['Engaged',cs.filter(c=>c.selected).length]];
-  return `<div class="statrow" style="margin-top:0"><div class="stat-c"><b>${(EX||[]).length||99}</b><span>UTeM experts indexed</span></div><div class="stat-c"><b>${PARTNERS.length-1}</b><span>Verified companies</span></div><div class="stat-c"><b>${inv}</b><span>Invitations sent</span></div><div class="stat-c"><b>${inv?Math.round(100*rep/inv):0}<small>%</small></b><span>Reply rate</span></div></div>
-  <p class="statnote">Router benchmark: 10/10 on 10 labelled problems (a small set)</p>
-  ${sec('Challenge funnel','',fun.map(([n,v])=>`<div class="bm-tr" style="grid-template-columns:110px minmax(0,1fr) 30px"><span>${n}</span><div class="bar"><i style="width:${cs.length?100*v/cs.length:0}%"></i></div><b>${v}</b></div>`).join(''))}`;
-}
-
-/* ---------- render */
-const TABS={bridge:[['post','Post a problem'],['list','My challenges'],['props','Proposals']],'bridge-inbox':[['inbox','Invitations'],['profile','My profile']],'bridge-admin':[['overview','Overview'],['all','All challenges'],['guardian','Guardian rules'],['runs','Agent runs']]};
-async function render(v){
-  v=v||ui.view;if(!v)return;ui.view=v;
-  const root=document.querySelector(`#view-${v} .bm-root`);if(!root)return;
-  const tabs=document.querySelector(`#view-${v} .bm-tabs`);
-  if(tabs&&TABS[v])tabs.innerHTML=TABS[v].map(([k,l])=>`<button type="button" role="tab" class="${ui.tab[v]===k?'on':''}" aria-selected="${ui.tab[v]===k}" data-bm="tab" data-v="${v}" data-k="${k}">${l}</button>`).join('');
-  document.querySelectorAll(`#view-${v} .bm-guide-slot`).forEach(g=>g.innerHTML=guide());
-  root.innerHTML=v==='bridge'?clientView():v==='bridge-inbox'?inboxView():v==='bridge-opps'?oppsView():adminView();
-  paint();
-  if(!EX){await experts();render(v)}
-}
-
-/* ---------- actions */
-const A={};
-A.tab=d=>{ui.tab[d.v]=d.k;ui.sel=null;ui.reply=null;ui.confirm=false;render()};
-A.open=d=>{ui.tab.bridge='list';ui.sel=d.id;ui.confirm=false;render();scrollTo(0,0)};
-A.back=()=>{ui.sel=null;render()};
-A.inbox=()=>{ui.reply=null;render()};
-A.reply=d=>{ui.reply=d.id;render();scrollTo(0,0)};
-A.reset=()=>{if(!confirm('Reset the Bridge Match demo to the start?'))return;D=seed();save();Object.assign(ui,{sel:null,reply:null,confirm:false,agent:{}});ui.tab={bridge:'post','bridge-inbox':'inbox','bridge-admin':'overview'};render();toast('Bridge Match demo reset')};
-A.track=d=>{const c=ch(ui.sel);c.tracks=c.tracks.includes(d.k)?c.tracks.filter(x=>x!==d.k):[...c.tracks,d.k];save();render()};
-A.inv=d=>{const c=ch(ui.sel);c.invited=c.invited.includes(d.id)?c.invited.filter(x=>x!==d.id):[...c.invited,d.id];save();render()};
-A.ask=()=>{ui.confirm=true;render()};
-A.nosend=()=>{ui.confirm=false;render()};
-A.scout=async(d,b)=>{
-  const c=ch(ui.sel);if(!c.tracks.length){toast('Pick at least one track');return}
-  b.disabled=true;b.innerHTML=I('search','sm')+' Matchmaker is searching…';
-  let cands=[];
-  if(c.tracks.includes('research')){const list=await experts();await agent('S1',1400);cands=matchExperts(c,list);
-    logRun('S1',`Matchmaker ranked ${list.length} UTeM experts`,cands[0]?`top: ${short(cands[0].name)} (${cands[0].score})`:'')}
-  if(c.tracks.includes('partner')){await agent('S1',900);const p=matchPartners(c);cands=cands.concat(p);
-    logRun('S1',p.length?`Matchmaker ranked ${p.length} Malaysian companies`:'No verified companies fit this problem','verified list · Google Search when quota allows')}
-  c.cands=cands;c.status='Shortlisted';logRun('A0',`Conductor: ${c.id} is Shortlisted`);save();render();
-};
-A.send=async(d,b)=>{
-  const c=ch(ui.sel);ui.confirm=false;b.disabled=true;b.textContent='Guardian is checking…';
-  await agent('S3',1100);
-  const ok=[],blocked=[];
-  c.invited.forEach(id=>{if(D.optout.includes(id))blocked.push([id,'opted out']);else if(D.sent.some(s=>s.id===id&&s.ch!==c.id&&Date.now()-s.t<6048e5))blocked.push([id,'already invited this week']);else ok.push(id)});
-  logRun('S3','Guardian checked opt-outs and the weekly limit',`${ok.length} passed${blocked.length?', '+blocked.length+' held back':''}`);
-  b.textContent='Messenger is writing…';await agent('S2',1300);
-  const hide=c.conf!=='Public',who=hide?'A '+c.state+' manufacturer':c.org;
-  c.emails=ok.map(id=>{const x=c.cands.find(k=>k.id===id);
-    return{id,name:x.name,type:x.type,subject:`${who} needs help: ${c.brief.domain.toLowerCase()}`,
-      body:`${x.type==='Partner'?`Hello ${short(x.name)} team,`:`Dear ${x.name.replace(/^((Profesor|Prof\.) Madya |Ts\. )+/,'')},`}\n\n${who} has a problem that matches your work. ${c.brief.summary}\n\nWhy we thought of you: ${x.evidence}\n\nBudget band ${c.budget}, needed by ${c.deadline}. If it interests you, the reply takes about 2 minutes and needs no login.\n\n[View the challenge and reply]   [Stop all invitations]`}});
-  ok.forEach(id=>D.sent.push({id,ch:c.id,t:Date.now()}));
-  c.blocked=blocked;c.status='Invited';
-  logRun('S2',`Messenger wrote ${c.emails.length} personal emails`,'demo: shown, not sent');logRun('A0',`Conductor: ${c.id} is Invited`);save();render();
-};
-A.decline=d=>{const c=ch(d.id),id=mine();c.declined=[...new Set([...(c.declined||[]),id])];logRun('A0',`A solver declined ${c.id}`);save();render()};
-A.optout=()=>{const id=mine();if(!D.optout.includes(id))D.optout.push(id);logRun('S3','Guardian recorded an opt-out','no more invitations to this person');save();render()};
-A.optin=()=>{D.optout=D.optout.filter(x=>x!==mine());save();render()};
-A.compare=async(d,b)=>{
-  const c=ch(ui.sel);b.disabled=true;b.textContent='Proposal Analyst is comparing…';c.status='Comparing';setAgent('S4','work');
-  let a=null,isLive=false;
-  if(!a){await wait(1800);a=analyse(c)}
-  setAgent('S4','ok');c.analysis=a;c.status='Selecting';
-  const best=c.replies.find(r=>r.id===a.recommended);
-  logRun('S4',`Proposal Analyst compared ${c.replies.length} proposals`,(isLive?'live Gemini · ':'')+'recommends '+(best?short(best.name):'–'));save();render();
-};
-function analyse(c){
-  const mid=MID[c.budget]||95000,left=Math.max(4,(new Date(c.deadline)-new Date())/6048e5);
-  const rows=c.replies.map(r=>{const m=(c.cands||[]).find(x=>x.id===r.id)||{score:70},ex=r.type==='Expert';
-    const score=Math.min(97,Math.round(m.score*.55)+(r.cost<=mid*1.1?15:r.cost<=mid*1.5?8:3)+(r.weeks<=left?15:6)+(r.students?8:3)+(r.team?5:0));
-    return{id:r.id,score,
-      strengths:ex?'Already built a detector for these exact defects (industry grant); brings FYP students.':'Fast to install; proven camera cells on similar lines.',
-      gaps:ex?'Longer timeline; needs your line images before a model can be trained.':(r.cost>mid*1.1?'Above your budget band; ':'')+'a generic model may miss hairline cracks.',
-      questions:ex?'Can a pilot model be ready in 10 weeks? Who owns the trained model?':'What crack size can you detect today? What does yearly support cost?',
-      track_note:ex?'Research prototype · UTeM owns IP, licence to you · value in ~6 months · risk: accuracy on your data':'Commercial product · vendor owns software, you own data · value in ~3 months · risk: limited tuning'}}).sort((a,b)=>b.score-a.score);
-  const best=c.replies.find(r=>r.id===rows[0].id),other=rows[1]&&c.replies.find(r=>r.id===rows[1].id);
-  return{rows,recommended:rows[0].id,summary:`${short(best.name)} fits best: the plan targets your exact defects and stays inside the budget band.`+(other?` ${short(other.name)} is faster to deploy, a good choice if speed matters more than accuracy on hairline cracks.`:'')};
-}
-A.select=d=>{const c=ch(ui.sel);c.selected=d.id;c.status='Engaged';logRun('A0','Conductor opened the project workspace',short(c.replies.find(x=>x.id===d.id).name));save();render();toast('Project workspace created')};
-A.apply=d=>{if(!D.apps.some(a=>a.ch===d.id))D.apps.push({ch:d.id,with:d.with,at:today()});logRun('A0',`Student Talent applied to join ${d.id}`,PEOPLE.student.name);save();render();toast('Application sent')};
-
-function guessBrief(c){
-  const t=(c.title+' '+c.problem).toLowerCase();
-  if(/crack|misalign|inspection|chip|package|defect/.test(t))return BRIEF_CHIP;
-  if(/compressor|predict|failure|maintenance|vibration|breakdown/.test(t))return BRIEF_COMP;
-  const f={};t.split(/[^a-z]+/).filter(w=>w.length>5&&!STOP.includes(w.slice(0,5))).forEach(w=>f[w]=(f[w]||0)+1);
-  return{summary:c.problem.split(/(?<=\.)\s/).slice(0,2).join(' '),domain:'Industry problem',keywords:Object.keys(f).sort((a,b)=>f[b]-f[a]).slice(0,10),skills:['To confirm with the client'],deliverables:['Scoping report','Prototype','Hand-over plan'],
-    readiness:'Research needed',research:65,partner:50,open:45,reason:'Prepared answer for this sample: a mixed problem, so Research is suggested first.',success_kpi:'Agree 2-3 measurable targets in the first meeting',data_needed:'Process data and site access for the solver',funding_hint:'University industry grant (Geran Industri)'};
-}
-async function post(f){
-  const c={title:f.querySelector('#bm-title').value.trim(),problem:f.querySelector('#bm-problem').value.trim(),budget:f.querySelector('#bm-budget').value,state:f.querySelector('#bm-state').value.trim()||'Melaka',deadline:f.querySelector('#bm-deadline').value,conf:f.querySelector('#bm-conf').value};
-  if(!c.title||!c.problem){toast('Add a title and the problem first');return}
-  const b=f.querySelector('#bm-go');b.disabled=true;b.textContent='Agents are writing the brief…';
-  let n=1;while(ch('CH'+String(n).padStart(3,'0')))n++;const id='CH'+String(n).padStart(3,'0');
-  let brief=null,isLive=false;setAgent('A1','work');
-  if(!brief){await wait(1600);brief=guessBrief(c)}
-  setAgent('A1','ok');logRun('A1','Scoper wrote the brief',(isLive?'live Gemini · ':'')+brief.domain);
-  await agent('A2',900);logRun('A2','Router scored the tracks',`Research ${brief.research} · Partner ${brief.partner} · Open ${brief.open}`);
-  D.challenges.unshift({id,...c,org:'Melaka Semicon Assembly Sdn Bhd (demo)',status:'Briefed',brief,tracks:['research','partner','open'].filter(k=>brief[k]>=60),cands:null,invited:[],emails:[],replies:[],analysis:null,selected:null,created:today()});
-  logRun('A0',`Conductor opened ${id}`,'status: Briefed');save();
-  ui.tab.bridge='list';ui.sel=id;render();scrollTo(0,0);
-}
-function sendReply(f){
-  const c=ch(f.dataset.id),id=mine(),P=role==='partner';
-  const r={id,type:P?'Partner':'Expert',name:P?PARTNERS[0].name:((EX||[]).find(e=>e.id===id)||{n:'Profesor Madya Ts. Dr. Choo Yun Huoy'}).n,answer:'Interested',
-    approach:f.querySelector('#bm-approach').value.trim(),weeks:+f.querySelector('#bm-weeks').value||0,cost:+f.querySelector('#bm-cost').value||0,team:f.querySelector('#bm-team').value.trim(),students:f.querySelector('#bm-students')?.value.trim()||'',at:today()};
-  c.replies=c.replies.filter(x=>x.id!==id).concat(r);if(['Invited','Shortlisted'].includes(c.status))c.status='Receiving';
-  logRun('A0',`Reply from ${short(r.name)} on ${c.id}`,`${r.weeks} weeks · ${rm(r.cost)}`);save();render();toast('Reply sent to the client');
-}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-bm]');if(!b||!b.closest('.view'))return;if(b.type==='checkbox'&&b.dataset.bm!=='live'&&b.dataset.bm!=='track')return;
-  if(b.dataset.bm==='live'){A.live(b.dataset,b);return}const fn=A[b.dataset.bm];if(fn){if(b.tagName!=='INPUT')e.preventDefault();fn(b.dataset,b)}});
-document.addEventListener('submit',e=>{if(e.target.id==='bm-post'){e.preventDefault();post(e.target)}else if(e.target.id==='bm-reply'){e.preventDefault();sendReply(e.target)}});
-return{render,reset:()=>{ui.sel=null;ui.reply=null;ui.confirm=false}};
-})();
-
 hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState();renderThread();renderBoard();renderPlan();renderManage();renderManageExtras();renderSponsors();renderHall();startAuth();
 
 /* Front page: static render + looping walking-students layer; role cards rise with scroll */
@@ -6017,4 +5569,12 @@ hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState
 <script src="agents/launcher.js" defer></script>
 <script src="organiser.js"></script>
 <script src="jira-bridge.js"></script>
+<script src="offers-room.js"></script>
+<script src="desk.js"></script>
+<script src="solver.js"></script>
+<script src="requests.js"></script>
+<script src="host-tools.js"></script>
+<script src="team-help.js"></script>
+<script src="bridge-admin.js"></script>
+<script>if(window.IB&&IB.desk)IB.desk.start()</script>
 <script src="notices.js"></script>

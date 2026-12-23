@@ -144,13 +144,10 @@
     hall.ev = 'all'; hall.chat = hall.chat.map(([n, m]) => [n, m.replace(' for a fintech room', '').replace(', bus sensors', '')]);
   }
 
-  // "Industry projects": problems that a company posted as public. The old in-memory demo page is not used here, and the
-  // menu shows the page only when there is something on it.
+  // "Industry projects": problems that a company posted as public. The menu shows the page only when there is something on it.
   function industryProjects() {
-    const view = $('#view-bridge-opps'), link = $('a[data-nav="bridge-opps"]'); if (!view) return;
+    const box = $('#st-open'), link = $('a[data-nav="bridge-opps"]');
     if (link) link.style.display = S.open.length ? '' : 'none';
-    let box = $('#st-open');
-    if (!box) { box = document.createElement('div'); box.id = 'st-open'; $('.bm-grid', view).before(box); $('.bm-grid', view).style.display = 'none'; $('.bm-guide-slot', view).style.display = 'none'; }
     box.innerHTML = S.open.length ? S.open.map(c => {
       const p = S.byDb[c.program_id], b = c.brief;
       return `<section class="card panel bm-sec"><div class="bm-sec-h"><h2 class="panel-title">${esc(c.title)}</h2>${c.code ? `<span class="badge">${esc(c.code)}</span>` : ''}</div>
@@ -403,7 +400,7 @@
       <section class="card" style="padding:22px"><h3 class="panel-title">Key dates</h3>
         ${[['Sign-ups close', p.closes], ['Submission due', p.endsAt]].map(([k, d]) => `<div class="d" style="display:flex;justify-content:space-between;padding:6px 0"><span>${k}</span><b>${fmtDate(d)}</b></div>`).join('')}
         <a class="btn ghost sm" href="#planner" style="margin-top:10px">${I('calendar', 'sm')}Plan tasks in the Planner</a></section></div>`;
-    $('#ws-discussions').innerHTML = `<div class="empty">Teams have no chat of their own here yet.<br><a class="btn ghost sm" href="#hall" style="margin-top:10px">Meet people in the Meetup Hall</a></div>`;
+    if (IB.teamHelp) IB.teamHelp($('#ws-discussions'), p);   // a team from the agents, and time with a mentor (team-help.js)
     $('#ws-learning').innerHTML = $('#ws-resources').innerHTML = $('#ws-submissions').innerHTML = $('#ws-feedback').innerHTML = `<p class="muted">Loading…</p>`;
     const [mods, res, subs] = await Promise.all([
       soft(db().from('modules').select('*').eq('program_id', p.dbId).order('order_num')),

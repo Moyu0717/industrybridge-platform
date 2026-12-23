@@ -1,4 +1,4 @@
-// Builds trial/data.json: the demo seed as each of the three demo people may read it.
+// Builds trial/data.json: the demo seed, and the rows of extra.sql, as each of the seven demo people may read them.
 // The rows come out of the real schema with Row Level Security switched on (an in-memory Postgres), so a trial visitor
 // sees exactly what that person would see after signing in. Column types, defaults, keys and foreign keys come from the
 // same database.
@@ -13,6 +13,7 @@ const { freshDb } = await import(path.join(root, 'supabase/tests/_setup.mjs'));
 execFileSync(process.execPath, [path.join(root, 'supabase/seed/build-seed.mjs')], { stdio: 'inherit' });
 const db = await freshDb(path.join(root, 'supabase/migrations'));
 await db.exec(fs.readFileSync(path.join(root, 'supabase/seed/seed.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(root, 'trial/tools/extra.sql'), 'utf8'));
 const q = async (sql, p = []) => (await db.query(sql, p)).rows;
 
 // secrets, vectors and server logs never go into the page
@@ -54,7 +55,8 @@ for (const r of await q(`select c.conrelid::regclass::text t, c.contype k, c.con
 }
 const fks = tables.__fks; delete tables.__fks;
 
-const PEOPLE = { company: 'c01', student: 's01', organiser: 'o01' };
+const PEOPLE = { company: 'c01', student: 's01', organiser: 'o01', expert: 'dx01', partner: 'dp01', mentor: 'm01', admin: 'admin' };
+const added = new Set((await q(`select id from profiles where id::text like '00000000-0000-4000-8000-%'`)).map(r => r.id));   // the accounts of extra.sql
 const seen = {};
 for (const [kind, code] of Object.entries(PEOPLE)) {
   const [user] = await q(`select id, email, full_name from profiles where email = $1`, [`${code}@demo.industrybridge.test`]);
@@ -64,29 +66,37 @@ for (const [kind, code] of Object.entries(PEOPLE)) {
     if (EMPTY.has(n)) continue;
     let r = [];
     try { r = (await q(`select to_jsonb(t) j from public."${n}" t`)).map(x => x.j); } catch (e) { r = []; }
+    // only the admin meets the added accounts by name; on the other sides they would be strangers in the lists of students
+    if (n === 'profile_cards' && kind !== 'admin') r = r.filter(c => !added.has(c.id) || c.id === user.id);
     if (r.length) rows[n] = r;
   }
   await db.exec('reset role');
   seen[kind] = { user, tables: rows };
 }
-// what all three can read is stored once
-const common = {};
+// a row that everybody can read is stored once
+const common = {}, kinds = Object.values(seen);
 for (const n of names) {
-  const all = Object.values(seen).map(s => JSON.stringify(s.tables[n] || []));
-  if (all[0] !== '[]' && all.every(x => x === all[0])) { common[n] = seen.company.tables[n]; for (const s of Object.values(seen)) delete s.tables[n]; }
+  const sets = kinds.map(s => new Set((s.tables[n] || []).map(r => JSON.stringify(r))));
+  const all = (kinds[0].tables[n] || []).filter(r => sets.every(x => x.has(JSON.stringify(r)))), shared = new Set(all.map(r => JSON.stringify(r)));
+  if (!all.length) continue;
+  common[n] = all;
+  for (const s of kinds) { s.tables[n] = s.tables[n].filter(r => !shared.has(JSON.stringify(r))); if (!s.tables[n].length) delete s.tables[n]; }
 }
 
-// The agents work with a few rows no page may read: the made-up addresses (.test) of the fictional solvers and the opt-out list.
-const demo = `(select id from experts where is_demo)`;
-seen.company.tables.expert_contacts = (await q(`select to_jsonb(t) j from expert_contacts t where expert_id in ${demo}`)).map(x => x.j);
-seen.company.tables.optouts = (await q(`select to_jsonb(t) j from optouts t where email like '%.test'`)).map(x => x.j);
-
-// The fictional companies have claimed their profile, so the Messenger has an address (.test) for them too.
-seen.company.tables.profiles.push(...common.partners.filter(p => /^DP/.test(p.code)).map((p, i) => {
-  const id = `00000000-0000-4000-8000-00000000d00${i + 1}`;
-  p.claimed_by = id;
-  return { id, email: `${p.code.toLowerCase()}@demo.industrybridge.test`, full_name: p.company, is_demo: true };
-}));
+// The agents work with rows that no page may read. All of them belong to made-up people (addresses end in .test).
+const service = async (kind, table, sql) => { const rows = (await q(sql)).map(x => x.j), t = seen[kind].tables; t[table] = [...(t[table] || []), ...rows.filter(r => !(t[table] || []).some(x => JSON.stringify(x) === JSON.stringify(r)))]; };
+const solvers = `(select claimed_by from experts where code like 'DX%' union select claimed_by from partners where code like 'DP%')`;
+await service('company', 'expert_contacts', `select to_jsonb(t) j from expert_contacts t where expert_id in (select id from experts where is_demo)`);
+await service('company', 'optouts', `select to_jsonb(t) j from optouts t where email like '%.test'`);
+await service('company', 'profiles', `select to_jsonb(t) j from profiles t where id in ${solvers}`);
+for (const kind of ['company', 'expert', 'partner']) {   // price talks: whose agent may speak, and the lowest price it may not go under
+  await service(kind, 'agent_settings', `select to_jsonb(t) j from agent_settings t where owner_id in ${solvers}`);
+  await service(kind, 'offer_floors', `select to_jsonb(t) j from offer_floors t where owner_id in ${solvers}`);
+}
+await service('student', 'hall_consents', `select to_jsonb(t) j from hall_consents t`);
+await service('student', 'profiles', `select to_jsonb(t) j from profiles t where id in (select user_id from hall_consents)`);
+await service('student', 'mentor_slots', `select to_jsonb(t) j from mentor_slots t where status = 'open'`);
+await service('admin', 'optouts', `select to_jsonb(t) j from optouts t where email like '%.test'`);
 
 const ch = JSON.parse(fs.readFileSync(path.join(root, 'seed/challenge.json'), 'utf8'));
 const rules = Object.fromEntries([...ch.experts, ...ch.partners].filter(x => x._agent_rules).map(x => [x.code, x._agent_rules]));
