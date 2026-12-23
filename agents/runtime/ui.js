@@ -870,13 +870,16 @@ export function mountApp(root, { engine, trace, manifest }) {
     const el = document.createElement("div");
     el.className = "ns-msg bot ns-consent";
     el.innerHTML =
-      `<div class="ns-consent-title">🔗 Contact <b>${escapeHtml(info.peerLabel)}</b> on your behalf?</div>` +
-      `<div class="ns-consent-sub">${escapeHtml(info.peerOrigin)}${tokens ? " · est. " + escapeHtml(tokens) + escapeHtml(cost) : ""}</div>` +
-      (info.requestText ? `<div class="ns-consent-req">“${escapeHtml(info.requestText.slice(0, 140))}”</div>` : "") +
+      // IndustryBridge change: the page's own title and reason when it gives one (describePeer).
+      `<div class="ns-consent-title">${info.title ? escapeHtml(info.title) : `🔗 Contact <b>${escapeHtml(info.peerLabel)}</b> on your behalf?`}</div>` +
+      (info.why ? `<div class="ns-consent-why">${escapeHtml(info.why)}</div>` : "") +
+      `<div class="ns-consent-sub">${escapeHtml(info.peerOrigin)}${tokens && !info.title ? " · est. " + escapeHtml(tokens) + escapeHtml(cost) : ""}</div>` +
+      (info.requestText && info.phase !== "discover" ? `<div class="ns-consent-req">“${escapeHtml(info.requestText.slice(0, 140))}”</div>` : "") +
       (trust?.html || "") +
       `<div class="ns-consent-actions">` +
-        `<button data-d="allow">Allow</button>` +
-        `<button data-d="always">Always allow</button>` +
+        // IndustryBridge change: say how long the answer lasts ("always" is kept until the page is closed).
+        `<button data-d="allow"${info.kind === "network" ? ' class="main"' : ""}>Allow once</button>` +
+        `<button data-d="always"${info.kind === "network" ? "" : ' class="main"'}>Allow for this visit</button>` +
         `<button data-d="decline" class="ghost">Decline</button>` +
       `</div>`;
     msgs.appendChild(el);

@@ -34,6 +34,6 @@
     ]
   },
   "actions": { "version": 1, "module": "./actions.js" },
-  "theme": { "primary": "#1f4fd8" },
+  "theme": { "primary": "#5c7a2c" },
   "deployment": { "mode": "static", "self_contained_runtime": true, "direct_mcp_requires_cors": true, "public_mcp_facade": false }
 }

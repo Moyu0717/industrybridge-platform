@@ -5,23 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Trust card · IndustryBridge agents</title>
   <meta name="description" content="Check another site's agent network before your agents contact it: HTTPS, file changes since first seen, our history." />
+  <link rel="stylesheet" href="./agents.css" />
   <style>
-    :root { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; }
-    body { margin: 0; background: #f5f7fb; color: #14213d; }
-    .ib-top { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: #fff; border-bottom: 1px solid #e3e8f2; }
-    .ib-top a { color: #1f4fd8; text-decoration: none; font-weight: 600; }
-    main { max-width: 760px; margin: 24px auto; padding: 0 16px; }
+    main { font-size: 15px; max-width: 760px; margin: 24px auto; padding: 0 16px; }
     form { display: flex; gap: 8px; margin: 12px 0; }
-    input { flex: 1; padding: 8px 10px; border: 1px solid #c8d1e3; border-radius: 8px; font: inherit; }
-    button { padding: 8px 14px; border: 0; border-radius: 8px; background: #1f4fd8; color: #fff; font-weight: 600; cursor: pointer; }
-    .samples button { background: #e8eefc; color: #1f4fd8; margin: 0 6px 6px 0; font-weight: 500; }
-    .muted { color: #5b6b86; font-size: 13px; }
+    input { flex: 1; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 8px; font: inherit; }
+    button { padding: 8px 14px; border: 0; border-radius: 8px; background: var(--moss-deep); color: #fff; font-weight: 600; cursor: pointer; }
+    .samples button { background: var(--moss-soft); color: var(--moss-deep); margin: 0 6px 6px 0; font-weight: 500; }
+    .muted { color: var(--muted); font-size: 13px; }
     #out .ib-trust { font-size: 14px; padding: 12px 14px; }
   </style>
 </head>
 <body>
-  <header class="ib-top"><a href="./">← Agent network</a><b>Trust card</b></header>
+  <header class="ib-bar">
+    <a class="ib-brand" href="../index.html" aria-label="IndustryBridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17c3-6.5 7-9.5 10-9.5s7 3 10 9.5"/><path d="M6.5 16.5v-4M10 16.5V10M14 16.5V10M17.5 16.5v-4"/></svg><span>IndustryBridge</span></a>
+    <nav aria-label="Agent pages">
+      <a href="./">Agents</a>
+      <a href="./trust.html" aria-current="page">Trust card</a>
+      <a href="./spec-checks.html">Spec checks</a>
+      <a href="./agent-manifest.json">Published files</a>
+      <a href="./settings.html">AI model</a>
+    </nav>
+  </header>
   <main>
+    <h1 style="font:600 30px/1.1 var(--font-display);letter-spacing:-.03em;margin:8px 0 10px">Check an agent before you let it in</h1>
     <p>Before our agents contact another site's agent network, the trust card checks what we can check: the address is
       HTTPS, the site is not refused, the files load, and they are the <b>same files</b> we saw the first time (or that our
       team pinned). It also counts earlier red checks. It cannot prove an agent is honest.</p>

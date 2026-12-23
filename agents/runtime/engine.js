@@ -130,7 +130,8 @@ export class Engine {
     const decide = async () => {
       if (this.consent.get(info.peerOrigin) === "always") return "allow";
       if (typeof this.onConsent !== "function") return "allow";
-      const decision = await this.onConsent(info);
+      // IndustryBridge change: the page may put the destination in plain words for the prompt.
+      const decision = await this.onConsent({ ...info, ...(this.describePeer?.(info) || {}) });
       if (decision === "always") { this.consent.set(info.peerOrigin, "always"); return "allow"; }
       return decision || "allow";
     };

@@ -4,51 +4,38 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>IndustryBridge agents</title>
-  <meta name="description" content="Talk to the IndustryBridge agent network: find experts and partner companies for an industry problem, or find Malaysian hackathons." />
-  <style>
-    :root { --ns-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --ns-primary: #1f4fd8; }
-    html, body { margin: 0; height: 100%; font-family: var(--ns-font); background: #f5f7fb; color: #14213d; }
-    .ib-top { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: #fff; border-bottom: 1px solid #e3e8f2; }
-    .ib-top a { color: #1f4fd8; text-decoration: none; font-weight: 600; }
-    .ib-top .ib-title { font-weight: 700; font-size: 17px; }
-    .ib-top .ib-note { margin-left: auto; font-size: 12.5px; color: #5b6b86; max-width: 520px; text-align: right; }
-    #app { height: calc(100% - 53px); }
-    @media (max-width: 720px) { .ib-top .ib-note { display: none; } }
-  </style>
+  <meta name="description" content="Bring an industry problem. A team of AI agents writes the brief and finds the experts, companies, hackathons and sponsors that fit, in your own browser." />
+  <link rel="stylesheet" href="./agents.css" />
 </head>
 <body>
-  <header class="ib-top">
-    <a href="../index.html" aria-label="Back to IndustryBridge">← IndustryBridge</a>
-    <span class="ib-title">Agent network</span>
-    <span class="ib-note">Runs in your browser. Free to use without a key; actions that save or send anything ask you first.
-      <a href="./agent-manifest.json">Published network</a> · <a href="./settings.html">AI model settings</a> · <a href="./spec-checks.html">Spec checks</a> · <a href="./trust.html">Trust card</a></span>
+  <header class="ib-bar">
+    <a class="ib-brand" href="../index.html" aria-label="IndustryBridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17c3-6.5 7-9.5 10-9.5s7 3 10 9.5"/><path d="M6.5 16.5v-4M10 16.5V10M14 16.5V10M17.5 16.5v-4"/></svg><span>IndustryBridge</span></a>
+    <nav aria-label="Agent pages">
+      <a href="./" aria-current="page">Agents</a>
+      <a href="./trust.html">Trust card</a>
+      <a href="./spec-checks.html">Spec checks</a>
+      <a href="./agent-manifest.json">Published files</a>
+      <a href="./settings.html">AI model</a>
+    </nav>
   </header>
-  <div id="app">Loading the IndustryBridge agents…</div>
-  <script type="module">
-    import { boot } from "./runtime/index.js";
-    import { getSelectedByokProfile, loadTabByokSetup } from "./runtime/byok.js";
-    import { trustCheck } from "./trust-card.js";
-
-    const siteBase = new URL("./", window.location.href).href.replace(/\/$/, "");
-    // Visitors with no key of their own use the site's default router (agent-llm). The runtime needs a non-empty
-    // credential before it calls a real router, so we give it a fixed, public site token: it is not a secret, it only
-    // marks "site default". A visitor who saved their own router and key in AI model settings keeps using theirs.
-    const own = loadTabByokSetup(getSelectedByokProfile());
-    const opts = {
-      originUrl: siteBase,
-      sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase + "/").href,
-      // Before a partner site is contacted: its trust card (ib-trust verify_agent). A red card blocks it (#28).
-      trustCheck,
-    };
-    if (!own.key) {
-      opts.byokKey = "ib-site-default";
-      opts.router = "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/agent-llm";
-    }
-    boot("#app", opts).catch((e) => {
-      const a = document.querySelector("#app");
-      if (a) a.textContent = "Could not start the agents: " + e.message;
-      console.error(e);
-    });
-  </script>
+  <main id="app" class="ib-work" data-pane="chat">
+    <div class="ib-switch" role="group" aria-label="View">
+      <button type="button" data-pane="chat" aria-pressed="true">Chat</button>
+      <button type="button" data-pane="map" aria-pressed="false">Who is working</button>
+    </div>
+    <div data-ns-slot="header"></div>
+    <section data-ns-slot="chat" aria-label="Chat with the agents">Loading the IndustryBridge agents…</section>
+    <aside class="ib-side" aria-label="Agents at work">
+      <div class="ib-side-head"><h2>Who is working</h2><span id="ib-stats"></span></div>
+      <div id="ib-map"></div>
+      <h3>What they did</h3>
+      <p class="ib-hint" id="ib-nosteps">Each step appears here while the agents work.</p>
+      <ol id="ib-steps" class="am-steps"></ol>
+      <button type="button" class="ib-log-btn" id="ib-log">Show the technical log</button>
+      <div data-ns-slot="agents"></div>
+      <div data-ns-slot="settings"></div>
+    </aside>
+  </main>
+  <script type="module" src="./page.js"></script>
 </body>
 </html>

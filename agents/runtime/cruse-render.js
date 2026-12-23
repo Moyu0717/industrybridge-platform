@@ -91,7 +91,9 @@ export function renderMarkdown(container, text) {
     else if (item) {
       const tag = item[1] ? "ul" : "ol";
       if (!list || list.tagName.toLowerCase() !== tag) { list = node(tag); container.append(list); }
-      const li = node("li"); inline(li, item[2]); list.append(li); paragraph = null;
+      const li = node("li"); inline(li, item[2]);
+      // IndustryBridge change: keep the written number when other text splits a numbered list.
+      if (tag === "ol") li.value = parseInt(line.trim(), 10) || 1; list.append(li); paragraph = null;
     } else {
       list = null;
       if (!paragraph) { paragraph = node("p"); container.append(paragraph); }

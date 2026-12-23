@@ -5,14 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>AI model settings · IndustryBridge agents</title>
   <meta name="description" content="Choose how the IndustryBridge agents reach an AI model: the free site router, or your own provider key kept in this browser." />
+  <link rel="stylesheet" href="./agents.css" />
   <style>
-    :root { --primary: #1f4fd8; --fg: #14213d; --muted: #5b6b86; --line: #e3e8f2; --ok: #2f7d4f; --bad: #b4233c; --warn: #9a5b00; }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; background: #f5f7fb; color: var(--fg); }
-    .ib-top { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: #fff; border-bottom: 1px solid var(--line); }
-    .ib-top a { color: var(--primary); text-decoration: none; font-weight: 600; }
-    .ib-top .ib-title { font-weight: 700; font-size: 17px; }
-    main { max-width: 760px; margin: 0 auto; padding: 22px 18px 60px; display: flex; flex-direction: column; gap: 16px; }
+    :root { --primary: var(--moss-deep); }
+    main { font-size: 15px; max-width: 760px; margin: 0 auto; padding: 22px 18px 60px; display: flex; flex-direction: column; gap: 16px; }
     .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
     h2 { font-size: 16px; margin: 0 0 6px; }
     p { margin: 6px 0; line-height: 1.5; font-size: 14px; }
@@ -22,7 +18,7 @@
     .now.own .dot { background: var(--primary); }
     .now strong { font-size: 15px; }
     label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); margin-top: 10px; }
-    input, select { font: inherit; font-size: 14px; color: var(--fg); padding: 8px 10px; border: 1px solid #cdd5e3; border-radius: 8px; background: #fff; }
+    input, select { font: inherit; font-size: 14px; color: var(--fg); padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: #fff; }
     .keyrow { display: flex; gap: 8px; }
     .keyrow input { flex: 1; }
     .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
@@ -35,18 +31,25 @@
     .msg.ok { color: var(--ok); } .msg.bad { color: var(--bad); } .msg.warn { color: var(--warn); }
     .saved { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
     .saved .row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
-    .saved .row.sel { border-color: var(--primary); background: #f3f6fe; }
+    .saved .row.sel { border-color: var(--primary); background: var(--moss-soft); }
     .saved .row .grow { flex: 1; min-width: 0; font-size: 13.5px; }
     .saved .row button { padding: 5px 10px; font-size: 13px; }
     a { color: var(--primary); }
   </style>
 </head>
 <body>
-  <header class="ib-top">
-    <a href="./index.html">← Agents</a>
-    <span class="ib-title">AI model settings</span>
+  <header class="ib-bar">
+    <a class="ib-brand" href="../index.html" aria-label="IndustryBridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17c3-6.5 7-9.5 10-9.5s7 3 10 9.5"/><path d="M6.5 16.5v-4M10 16.5V10M14 16.5V10M17.5 16.5v-4"/></svg><span>IndustryBridge</span></a>
+    <nav aria-label="Agent pages">
+      <a href="./">Agents</a>
+      <a href="./trust.html">Trust card</a>
+      <a href="./spec-checks.html">Spec checks</a>
+      <a href="./agent-manifest.json">Published files</a>
+      <a href="./settings.html" aria-current="page">AI model</a>
+    </nav>
   </header>
   <main>
+    <h1 style="font:600 30px/1.1 var(--font-display);letter-spacing:-.03em;margin:8px 0 0">Which AI the agents use</h1>
     <section class="card" aria-live="polite">
       <div class="now" id="now"><span class="dot"></span><div><strong id="now-title">…</strong><p class="muted" id="now-sub"></p></div></div>
     </section>
