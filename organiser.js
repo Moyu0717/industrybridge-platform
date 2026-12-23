@@ -539,7 +539,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       <table class="og-tbl"><tr><th>Route</th><th>Fit</th><th>Why</th></tr>${tr.map(t => `<tr><td><b>${t[1]}</b>${b.recommended_track === t[0] ? ' ' + pill('recommended', 'ok') : ''}</td><td>${t[2] ?? '–'}/100</td><td>${esc(t[3] || '')}${t[4] ? `<br><span class="og-note">${esc(t[4])}</span>` : ''}</td></tr>`).join('')}</table>
       ${b.recommend_reason ? `<p class="og-note">${esc(b.recommend_reason)}</p>` : ''}
       <div class="og-acts">${canScout ? `<button class="btn primary" data-step="scout">${c.status === 'shortlisted' ? 'Find solvers again' : 'Find solvers'}</button>` : ''}${canBrief ? '<button class="btn ghost" data-step="brief">Rewrite the brief</button>' : ''}
-        ${b.recommended_track === 'open' ? '<span class="og-note">The Open route is a student hackathon. Start it below.</span>' : ''}</div>
+        ${b.recommended_track === 'open' ? '<span class="og-note">The Open route is a student hackathon. You start it on this page.</span>' : ''}</div>
     </section>`;
   }
   /** With the hackathon open, the brief and the shortlist are only there to look back at. */
