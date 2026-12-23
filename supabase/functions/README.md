@@ -22,10 +22,14 @@ PLAN.md 8 and 8.8. Every agent calls `llm()` with a **job class** (`ib:fast`, `i
 | `llm-ping/` | one test call per provider, both embedding models, and a Brevo key check (the #4 test) |
 | `agent-llm/` | default router for the browser agent network (`/agents/`): OpenAI-compatible, no key for visitors, non-training providers only, per-visitor limits (T2.1, #23) |
 | `_shared/agents/embed_experts.ts` | `embed.experts` job (#11): embeds new or changed experts through `llm.embed` (ib:embed: Gemini 768 → ILMU bge-m3 1024 in `embedding_bge`) |
+| `jira-bridge/` + `_shared/jira_bridge.ts` | a Jira Automation rule sends one work item here (header `x-ib-jira-token`) → an invite-only challenge, the Scoper starts; also the shortlist and invitations behind the signed client link. With `challenge` in the body it links a work item that Jira made from a website challenge (`jira.create` job). Rules: migrations `20261223100100_jira_bridge.sql`, `20261223100200_jira_send.sql`, tests `jira_bridge.test.ts` and `jira_bridge_sql.test.mjs` |
+| `_shared/agents/jira_notify.ts` | `jira.notify` job: brief, shortlist, invitations, bids, questions, comparison, choice and plan go to the client's "Incoming webhook" rule in Jira as a comment and a stage label. No AI call; text from others is stripped of links and smart values |
 
 ## Secrets (Dashboard → Edge Functions → Secrets)
 
 `GROQ_API_KEY`, `GEMINI_API_KEY`, `CF_API_TOKEN` and `CF_ACCOUNT_ID` (or `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`), `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`, `ILMU_API_KEY`, `BREVO_API_KEY`, `WORKER_SECRET` (any long random string). Email (`sendEmail()`, DEMO_MODE / DEMO_INBOX) is Kai Li's #14 code. A missing key just removes that provider from every chain.
+
+Nebius Token Factory (Nebius AI Builder Hackathon): `NEBIUS_API_KEY`, plus two switches. `NEBIUS_PRIMARY=on` puts Nebius first in the website's chains (`NEBIUS_LEAD` in `_shared/llm/config.ts`; the Jira app's agent-llm calls keep the old chain, ILMU keeps Malay work). `NEBIUS_ZDR=on` lets Nebius take confidential work (briefs, agent chats): set it only after Zero Data Retention is turned on in the Token Factory console, because Nebius stores prompts otherwise. With the key but no switches, nothing changes. Check the model ids with llm-ping `{"list":true}`.
 
 ## Deploy and run
 
@@ -60,3 +64,13 @@ Try it: `insert into jobs (kind, payload) values ('dummy.echo', '{"text":"hello"
 deno test supabase/functions/tests/                 # router + worker, fetch mocked (36 tests)
 cd supabase/tests && node llm_router_sql.test.mjs ../migrations   # claim_jobs, ai_calls, ai_cache
 ```
+
+## voice (phone line, Twilio Voice AI Hackathon)
+
+`voice` answers calls to the IndustryBridge phone number with Twilio ConversationRelay. Logic: `_shared/voice.ts`, tests: `tests/voice.test.ts`.
+
+- Twilio number → Voice configuration → "A call comes in": Webhook, `https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/voice`, HTTP POST.
+- Secret `TWILIO_AUTH_TOKEN` (Twilio console → Account info). Every webhook is checked with `X-Twilio-Signature`; the WebSocket only starts a session with the per-call token from that TwiML.
+- Answers go through agent-llm's code in process (Nebius first when `NEBIUS_PRIMARY=on`, then the free non-training models), with five read-only MCP tools: search_programs, get_program, search_library, search_experts, search_partners. The phone line never writes.
+- `voice_calls` (migration `20261223400100_voice_calls.sql`) keeps each call's conversation so a dropped socket reconnects into the same call. The phone number is stored only as a one-way hash. Limits: 40 turns per call, 10 calls per number per day.
+- Optional `VOICE_LANGUAGE` (default `en-US`), set with the setup workflow's `switches` input. Pressing 0 ends the call.
