@@ -28,13 +28,13 @@
 
   // ---------- find a public profile (an expert or a company) ----------
   /** Draws a search box into el. chosen(id, row) is called when one is picked, or with null when it is let go. */
-  function finder(el, kind, chosen, start) {
+  function finder(el, kind, chosen, start, none = 'You can still send the request.') {
     const ex = kind === 'expert';
     el.innerHTML = `<div class="field"><label for="rq-find">${ex ? 'Your public profile' : 'Your company in the directory'} <small class="muted">(optional)</small></label>
       <input class="text-input" id="rq-find" type="search" autocomplete="off" placeholder="${ex ? 'Search your name' : 'Search the company name'}"></div><div class="rq-found" id="rq-found" aria-live="polite"></div>`;
     const box = $('#rq-found', el), input = $('#rq-find', el); let timer, rows = [], on = null;
     const paint = () => { box.innerHTML = rows.map(r => `<button type="button" data-find="${r.id}" class="${on === r.id ? 'on' : ''}" aria-pressed="${on === r.id}" ${r.claimed_by ? 'disabled' : ''}>${esc(ex ? r.name : r.company)}<small>${esc(ex ? [r.title, r.university].filter(Boolean).join(' · ') : r.state || '')}${r.claimed_by ? ' · already linked to an account' : ''}</small></button>`).join('')
-      || (input.value.trim().length > 1 ? '<span class="muted" style="font-size:13px">Nobody found with this name. You can still send the request.</span>' : ''); };
+      || (input.value.trim().length > 1 ? '<span class="muted" style="font-size:13px">Nobody found with this name. ' + none + '</span>' : ''); };
     const cols = ex ? 'id,name,title,university,claimed_by' : 'id,company,state,claimed_by';
     const look = async () => {
       const v = input.value.trim().replace(/[%*,()]/g, ' ');
@@ -72,7 +72,7 @@
     const free = Object.keys(ROLES).filter(k => !block(k));
     if (!free.includes(want)) want = free[0];
     const refused = Object.keys(ROLES).filter(k => last(k) && last(k).status === 'rejected' && !block(k));
-    openModal(`<h2 id="modal-title">Ask for a role</h2><p class="muted" style="margin:0;font-size:13.5px">Every account is a student. An admin checks a request for another role and answers it.</p>
+    openModal(`<h2 id="modal-title">Ask for a role</h2><p class="muted" style="margin:0;font-size:13.5px">Your account keeps the roles it has. An admin checks a request for another one and answers it.</p>
       ${refused.map(k => `<p class="og-warn" style="margin:0">Your last request (${ROLES[k][0].toLowerCase()}) was turned down${last(k).review_note ? `: ${esc(last(k).review_note)}` : ''}. You can ask again.</p>`).join('')}
       <form class="st-form" id="rq-form" novalidate>
         <div class="rq-pick" role="radiogroup" aria-label="Role">${Object.entries(ROLES).map(([k, [name, line]]) => `<label><input type="radio" name="rq-role" value="${k}" ${k === want ? 'checked' : ''} ${block(k) ? 'disabled' : ''}><b>${name}</b><small>${block(k) || line}</small></label>`).join('')}</div>
@@ -108,7 +108,7 @@
       } catch (x) { say('#rq-msg', x.message, 'bad'); busy(b, false, 'Send the request'); }
     });
   }
-  R.askRole = askRole;
+  R.askRole = askRole; R.finder = finder;
 
   // ---------- competition emails ----------
   async function emails() {

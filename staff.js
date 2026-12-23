@@ -554,7 +554,7 @@ body = '<div id="rq-roles"></div>';
     $('#gr-count').textContent = `${list.length} ${list.length === 1 ? 'person' : 'people'}${list.length > 100 ? ' · showing the first 100, search to narrow' : ''}`;
     $('#gr-list').innerHTML = shown.length ? `<div class="st-list">${shown.map(p => { const rs = T.roleMap[p.id] || new Set();
       return `<div class="st-row"><div><b>${esc(p.full_name || 'No name yet')}${p.id === meId() ? ' (you)' : ''}${p.is_demo ? ' <span class="mtag">demo</span>' : ''}</b><small>${esc([p.title, p.university].filter(Boolean).join(' · ') || '–')}</small></div>
-        <div class="st-roles"><span class="st-role on" title="Every account is a student">Student</span>${GRANTABLE.map(r => `<button type="button" class="st-role${rs.has(r) ? ' on' : ''}" data-gr-user="${p.id}" data-gr-role="${r}" aria-pressed="${rs.has(r)}" ${r === 'admin' && p.id === meId() ? 'disabled title="You cannot remove your own admin role"' : ''}>${LABEL[r]}</button>`).join('')}</div></div>`; }).join('')}</div>`
+        <div class="st-roles"><span class="st-role${rs.has('student') ? ' on' : ''}" title="Chosen in the registration form">Student</span>${GRANTABLE.map(r => `<button type="button" class="st-role${rs.has(r) ? ' on' : ''}" data-gr-user="${p.id}" data-gr-role="${r}" aria-pressed="${rs.has(r)}" ${r === 'admin' && p.id === meId() ? 'disabled title="You cannot remove your own admin role"' : ''}>${LABEL[r]}</button>`).join('')}</div></div>`; }).join('')}</div>`
       : empty('Nobody matches this search.');
   }
   const gr = $('#view-admin-roles');

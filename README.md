@@ -118,6 +118,7 @@ We enter the **Open Innovation** track: the project joins industry, research and
 - The agents page with a live map of who is working, and permission questions in plain words
 - Publishing: a program made from one line gets its dates and prize, goes live and shows up on Discover
 - Pages for the server's older jobs that had none: price talks between agents and what your own agent may do, teams suggested by the agents, posters, booking a mentor
+- **One sign-in and a registration form**: a new account says who it is and picks a role before the site opens. Nobody can pick admin, and the database enforces that
 - Invitations and an admin overview from real rows, asking an admin for a role, applying as a mentor, claiming a competition, and an email when a new competition opens
 - Search by meaning for confidential problems, quotas for Jira sites, notifications worked out from real rows, and repairs to the student, mentor and organiser pages and the phone layout
 
@@ -137,6 +138,7 @@ Every push runs all of this ([workflow](.github/workflows/tests.yml)):
 - more than 500 checks of the migrations and access rules on an in-memory Postgres
 - 75 tests of the Jira app
 - 79 checks of the trial, plus a browser test that plays all seven sides, the Jira comments, and a phone
+- a browser test of signing in and registering, against a stand-in server
 - browser tests of the agents page, including a hostile partner that must get nothing
 
 ## Limits we know about
@@ -176,7 +178,7 @@ Never put an API key in a page or in this repository. The server keeps its keys 
 | Path | What |
 | --- | --- |
 | `index.html`, `student.js`, `organiser.js`, `staff.js`, `notices.js` | the website; its pictures are in `art/` and `landing/` |
-| `solver.js`, `offers-room.js`, `team-help.js`, `host-tools.js`, `requests.js`, `bridge-admin.js` | invitations and price talks, team and mentor time, posters, asking for a role, the admin overview (`desk.js` holds what they share) |
+| `solver.js`, `offers-room.js`, `team-help.js`, `host-tools.js`, `register.js`, `requests.js`, `bridge-admin.js` | invitations and price talks, team and mentor time, posters, registering, asking for a role, the admin overview (`desk.js` holds what they share) |
 | `jira-bridge.js`, `challenge.html` | the Jira bridge page, and the page behind the signed links |
 | `trial.js`, `trial/` | the trial: stand-in database, stand-in Jira, bundled agents, recorded answers |
 | `agents/` | the chat agents and their map. `agents/runtime/` comes from nsDeploy (Apache-2.0) |

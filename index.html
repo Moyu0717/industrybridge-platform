@@ -102,7 +102,7 @@ main{position:relative;z-index:1}
 .starting :is(main,.mainnav,.top-actions,.role-pill){visibility:hidden}
 .starting body::after{content:"Loading…";position:fixed;left:0;right:0;top:42%;text-align:center;color:var(--muted);font-size:14px;opacity:0;animation:starting .2s .5s forwards}
 @keyframes starting{to{opacity:1}}
-body[data-view=signin] .mainnav,body[data-view=signin] .top-actions,body[data-view=signin] .role-pill{display:none}
+body:is([data-view=signin],[data-view=register]) :is(.mainnav,.top-actions,.role-pill){display:none}
 .dd-menu .dd-item{display:flex;flex-direction:column;padding:9px 12px;border-radius:7px;font-weight:600;font-size:13.5px;width:100%;background:none;border:0;text-align:left}
 .dd-menu .dd-item small{font-weight:400;color:var(--muted);font-size:12px}
 .dd-menu .dd-item:hover{background:var(--accent-soft)}
@@ -769,7 +769,7 @@ body[data-view=signin] .mainnav,body[data-view=signin] .top-actions,body[data-vi
 .cal-toolbar h2{font-size:19px;font-weight:700;flex:1;min-width:200px}
 .pager{display:flex;gap:6px}
 .pager .icon-btn{width:32px;height:32px}
-body[data-view=hall] #ib-agents-launcher{display:none!important}
+body:is([data-view=hall],[data-view=register]) #ib-agents-launcher{display:none!important}
 @media (max-width:640px){#ib-agents-launcher{font-size:0!important;width:46px;height:46px;padding:0!important;display:grid!important;place-items:center;bottom:max(14px,env(safe-area-inset-bottom,0px))!important;right:14px!important}#ib-agents-launcher::before{content:"\2726";font-size:20px}}
 .cal-scroll{overflow-x:auto;border-top:1px solid var(--line)}
 .planner-grid>*{min-width:0}
@@ -2038,8 +2038,11 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
 .signin-row{display:flex;gap:8px}.signin-row .text-input{flex:1;min-width:0;color:var(--ink);background:#fff}
 .signin-msg{margin:0;min-height:1.3em;font-size:13px;color:#fff}.signin-msg.bad{color:#ffd0c4}
 .dd-note{font-size:11px;color:var(--dim);padding:2px 12px 8px;margin:0}
-#view-signin .role-grid{max-width:1140px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
-.signin-agents{max-width:1140px;margin:16px auto 0;text-align:center;font-size:13px;color:var(--muted)}
+#view-signin .role-grid{max-width:470px;grid-template-columns:minmax(0,1fr)}
+.signin-top{display:flex;gap:14px;align-items:center}
+@media (max-width:480px){#view-signin .signin-top h2{font-size:22px}}
+.signin-msg:empty{display:none}
+.signin-new{margin:0;font-size:13px;line-height:1.5;color:rgba(255,255,255,.85)}
 .dd-roles{display:grid;padding:2px 0}
 .dd-roles .dd-item.on{background:var(--accent-soft)}
 .bm-sec{margin-top:16px}
@@ -2141,7 +2144,7 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
   <button class="dd-item" id="my-char">My character<small>Unique to your account</small></button>
   <button class="dd-item" id="all-chars">Character gallery<small>No two accounts look the same</small></button>
   <div class="dd-roles" id="role-switch" role="group" aria-label="Switch role"></div>
-  <p class="dd-note" id="role-note">Other roles are given by an admin.</p>
+  <p class="dd-note" id="role-note">An admin answers requests for another role.</p>
   <a class="dd-item" href="#signin" id="sign-out">Sign out</a>
 </div>
 
@@ -2160,27 +2163,18 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
       <div class="lp-cards" id="lp-cards">
     <div class="role-grid">
       <div class="role-card org signin-card">
-        <span class="role-ico"><svg class="i"><use href="#i-user"/></svg></span>
-        <div><div class="eyebrow">One account for every role</div><h2>Sign in to IndustryBridge</h2></div>
+        <div class="signin-top"><span class="role-ico"><svg class="i"><use href="#i-user"/></svg></span>
+          <div><div class="eyebrow">One account for every role</div><h2>Sign in to IndustryBridge</h2></div></div>
         <button class="btn light block lg" type="button" id="signin-google">Continue with Google <svg class="i sm"><use href="#i-arrow"/></svg></button>
         <form class="signin-email" id="signin-email" novalidate>
           <label class="field-label" for="signin-addr">Or get a sign-in link by email</label>
           <div class="signin-row"><input class="text-input" id="signin-addr" type="email" autocomplete="email" placeholder="you@example.com" required><button class="btn light" type="submit">Email me a link</button></div>
         </form>
+        <p class="signin-new">New here? Sign in the same way, then choose your role.</p>
         <div id="trial-slot"></div>
         <p class="signin-msg" id="signin-msg" role="status" aria-live="polite"></p>
       </div>
-      <div class="role-card solver">
-        <span class="role-ico"><svg class="i"><use href="#i-users"/></svg></span>
-        <div><div class="eyebrow">Roles</div><h2>Start as a student</h2></div>
-        <ul>
-          <li><svg class="i"><use href="#i-check"/></svg>Every new account is a student: find programs, team up, submit</li>
-          <li><svg class="i"><use href="#i-check"/></svg>Client, mentor, expert, partner and admin access is given by an admin</li>
-          <li><svg class="i"><use href="#i-check"/></svg>Hold several roles? Switch between them from your profile menu</li>
-        </ul>
-      </div>
     </div>
-    <p class="signin-agents">The <b>AI Agent Team</b> (Scoper, Router, Matchmaker, Guardian, Messenger, Proposal Analyst) is not a login: it works between every role.</p>
       </div>
     </div>
   </div>
@@ -2967,7 +2961,7 @@ function isOrg(){return role==='client'||role==='admin'}
 /* Mentors don't register teams: they see the event without the Register button */
 function isMentor(){return role==='mentor'}
 /* Login (T1.8): who you are comes from Supabase Auth, your roles from user_roles (read only).
-   A new account is a student; an admin gives every other role. localStorage only remembers which of
+   A new account chooses its role once, in the registration form (register.js); an admin gives any other. localStorage only remembers which of
    your own roles was active last time. Meetup mode (?meetup=1) keeps its old behaviour until T2.3. */
 const MEETUP=new URLSearchParams(location.search).get('meetup')==='1';
 let ME=null,MY_ROLES=[],role=null,savedRole=null;
@@ -2982,7 +2976,7 @@ function setRole(r){
   $('#me-btn').innerHTML=avatar(nm,34,true);$('#acct-av').innerHTML=avatar(nm,40,true);$('#acct-name').textContent=nm;$('#acct-sub').textContent=ME?p.label+(ME.university?' · '+ME.university:''):p.sub;
   $('#me-btn').classList.toggle('org',org);$('#acct-av').classList.toggle('org',org);
   $('#role-switch').innerHTML=mine.length>1?mine.map(k=>`<button class="dd-item${k===r?' on':''}" type="button" data-switch-role="${k}" ${k===r?'aria-current="true"':''}>${k===r?'Signed in as ':'Switch to '}${PEOPLE[k].label}</button>`).join(''):'';
-  $('#role-note').textContent=mine.length>1?'Other roles are given by an admin.':'Need another role? An admin can give it to you.';
+  $('#role-note').textContent=mine.length>1?'An admin answers requests for another role.':'Need another role? Ask an admin.';
   $('#role-pill').textContent=p.label;$('a[data-nav="discover"]').textContent=org?'Library':'Discover';$('#role-pill').className='role-pill '+(org?'organizer':'student');
   const tags=ROLE_TAGS[r];
   $$('[data-role]').forEach(el=>el.hidden=!el.dataset.role.split(' ').some(t=>tags.includes(t)));
@@ -2991,7 +2985,7 @@ function setRole(r){
 }
 /* A shared link (e.g. #p-P001) opened while signed out: remember it, and open it after sign-in.
    localStorage, not sessionStorage, because the email link opens in a new tab. Kept for one hour. */
-function keepAfter(h){if(!h||h==='signin')return;try{localStorage.setItem('ib-after',JSON.stringify({h,t:Date.now()}))}catch(e){}}
+function keepAfter(h){if(!h||h==='signin'||h==='register')return;try{localStorage.setItem('ib-after',JSON.stringify({h,t:Date.now()}))}catch(e){}}
 function takeAfter(){try{const a=JSON.parse(localStorage.getItem('ib-after')||'null');localStorage.removeItem('ib-after');return a&&Date.now()-a.t<36e5?a.h:null}catch(e){return null}}
 /* The address printed on a poster, /?program=P001, opens that program. */
 try{const c=new URLSearchParams(location.search).get('program');if(c)history.replaceState(null,'',location.pathname+'#p-'+c.toLowerCase())}catch(e){}
@@ -2999,12 +2993,15 @@ function go(v){route(v);try{if(location.hash.slice(1)!==v)location.hash=v}catch(
 function route(v=location.hash.slice(1)){
   if(!v)v=role?HOME[role]:'signin';
   let evp=null;
+  const form=mustRegister();
+  if(form){keepAfter(location.hash.slice(1));v='register'}
+  else if(v==='register')v=role?HOME[role]:'signin';
   if(v.startsWith('p-')){evp=ALL.find(p=>p.id===v.slice(2));v=evp?'event':'discover'}
   if(!VIEWS.includes(v)||(v==='event'&&!evp))v='discover';
-  if(v!=='signin'&&!role){if(MEETUP)setRole('student');else{keepAfter(location.hash.slice(1));v='signin';evp=null}}
+  if(v!=='signin'&&!role&&!form){if(MEETUP)setRole('student');else{keepAfter(location.hash.slice(1));v='signin';evp=null}}
   if(v==='signin'&&role&&!MEETUP){v=HOME[role];try{history.replaceState(null,'','#'+v)}catch(e){}}
   // a page the active role can't use: switch to another role you hold that can, else open your home page
-  if(v!=='signin'&&VIEW_ROLES[v]&&!VIEW_ROLES[v].includes(role)){
+  if(v!=='signin'&&!form&&VIEW_ROLES[v]&&!VIEW_ROLES[v].includes(role)){
     const other=MY_ROLES.find(r=>VIEW_ROLES[v].includes(r));
     if(other){setRole(other);toast(`Now viewing as ${PEOPLE[other].label}`)}
     else{if(ME)toast('That page needs another role. Ask an admin for access.');v=HOME[role];evp=null;try{history.replaceState(null,'','#'+v)}catch(e){}}
@@ -3048,8 +3045,14 @@ async function loadMe(){
   ME=await IB.api.me();MY_ROLES=ME?await IB.api.roles():[];
   if(ME&&ME.avatar_id&&SPRITES[ME.avatar_id])CAST[myName()]=ME.avatar_id;
 }
+// A new account fills in the registration form (register.js) before anything else opens. A database without that form has no such column.
+function mustRegister(){return !!ME&&'registered_at' in ME&&!ME.registered_at&&MY_ROLES.every(r=>r==='student')}
+async function registered(r){
+  await loadMe();savedRole=r;document.documentElement.classList.add('starting');enterAs(false);
+  go(takeAfter()||(r==='mentor'?'mentor':HOME[r]));shown();toast(`Welcome, ${myName()}`);
+}
 function enterAs(first){
-  if(!ME){role=null;return}
+  if(!ME||mustRegister()){role=null;return}
   if(!MY_ROLES.length){signinMsg('Your account has no role yet. Ask an admin to add one.',true);role=null;return}
   setRole(MY_ROLES.includes(savedRole)?savedRole:MY_ROLES[0]);
   if(first)toast(`Signed in as ${myName()}`);
@@ -5585,6 +5588,7 @@ document.addEventListener('DOMContentLoaded',startAuth);
 <script src="desk.js"></script>
 <script src="solver.js"></script>
 <script src="requests.js"></script>
+<script src="register.js"></script>
 <script src="host-tools.js"></script>
 <script src="team-help.js"></script>
 <script src="bridge-admin.js"></script>
