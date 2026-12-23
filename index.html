@@ -1987,7 +1987,15 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
 #view-signin .signin-note{margin-top:12px}
 .lp-cue{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:6px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#55554f;background:rgba(255,255,255,.8);border:1px solid var(--line);border-radius:999px;padding:7px 14px;animation:lpbob 1.8s ease-in-out infinite}
 @keyframes lpbob{50%{transform:translate(-50%,5px)}}
-@media (max-width:760px){#view-signin .lp{height:240vh}#view-signin .role-card ul{display:none}}
+/* Phones: no rising cards (they ended on top of the headline); headline, bridge, then the sign-in cards in normal flow */
+@media (max-width:760px){
+  #view-signin .lp{height:auto}
+  #view-signin .lp-st{position:relative;top:0;height:auto;overflow:visible;padding-bottom:28px}
+  #lp-canvas{position:relative;display:block;height:clamp(190px,56vw,300px)}
+  #view-signin .lp-cards{position:relative;left:auto;bottom:auto;width:auto;margin:0 14px;transform:none!important}
+  .lp-cue{display:none}
+  #view-signin .role-card ul{display:none}
+}
 @media (prefers-reduced-motion:reduce){.lp-cue{animation:none}}
 
 /* ===== Bridge Match + roles (Client · Solvers · Bridge Admin · AI Agent Team) ===== */
@@ -2195,6 +2203,7 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
           <label class="field-label" for="signin-addr">Or get a sign-in link by email</label>
           <div class="signin-row"><input class="text-input" id="signin-addr" type="email" autocomplete="email" placeholder="you@example.com" required><button class="btn light" type="submit">Email me a link</button></div>
         </form>
+        <div id="trial-slot"></div>
         <p class="signin-msg" id="signin-msg" role="status" aria-live="polite"></p>
       </div>
       <div class="role-card solver">
@@ -3009,6 +3018,8 @@ const VIEW_ROLES={discover:['student','client','admin','mentor'],event:['student
   bridge:['client'],'bridge-inbox':['expert','partner'],'bridge-opps':['student'],'bridge-admin':['admin']};
 const HOME={client:'bridge',student:'discover',expert:'bridge-inbox',partner:'bridge-inbox',admin:'bridge-admin',mentor:'discover'};
 function isOrg(){return role==='client'||role==='admin'}
+/* Mentors don't register teams: they see the event without the Register button */
+function isMentor(){return role==='mentor'}
 /* Login (T1.8): who you are comes from Supabase Auth, your roles from user_roles (read only).
    A new account is a student; an admin gives every other role. localStorage only remembers which of
    your own roles was active last time. Meetup mode (?meetup=1) keeps its old behaviour until T2.3. */
@@ -3032,13 +3043,17 @@ function setRole(r){
   renderCards();
   fitTopbar();
 }
+/* A shared link (e.g. #p-P001) opened while signed out: remember it, and open it after sign-in.
+   localStorage, not sessionStorage, because the email link opens in a new tab. Kept for one hour. */
+function keepAfter(h){if(!h||h==='signin')return;try{localStorage.setItem('ib-after',JSON.stringify({h,t:Date.now()}))}catch(e){}}
+function takeAfter(){try{const a=JSON.parse(localStorage.getItem('ib-after')||'null');localStorage.removeItem('ib-after');return a&&Date.now()-a.t<36e5?a.h:null}catch(e){return null}}
 function go(v){route(v);try{if(location.hash.slice(1)!==v)location.hash=v}catch(e){}}
 function route(v=location.hash.slice(1)){
   if(!v)v=role?HOME[role]:'signin';
   let evp=null;
   if(v.startsWith('p-')){evp=ALL.find(p=>p.id===v.slice(2));v=evp?'event':'discover'}
   if(!VIEWS.includes(v)||(v==='event'&&!evp))v='discover';
-  if(v!=='signin'&&!role){if(MEETUP)setRole('student');else{v='signin';evp=null}}
+  if(v!=='signin'&&!role){if(MEETUP)setRole('student');else{keepAfter(location.hash.slice(1));v='signin';evp=null}}
   if(v==='signin'&&role&&!MEETUP){v=HOME[role];try{history.replaceState(null,'','#'+v)}catch(e){}}
   // a page the active role can't use: switch to another role you hold that can, else open your home page
   if(v!=='signin'&&VIEW_ROLES[v]&&!VIEW_ROLES[v].includes(role)){
@@ -3093,10 +3108,12 @@ async function startAuth(){
   if(MEETUP){route();return}
   try{if(!window.IB?.api)throw new Error('Could not load the sign-in service. Check your connection and refresh.');await loadMe()}
   catch(e){ME=null;MY_ROLES=[];signinMsg(e.message,true)}
-  enterAs(false);route();
+  enterAs(false);
+  if(role){const a=takeAfter();if(a)try{history.replaceState(null,'','#'+a)}catch(e){}}
+  route();
   if(!window.IB?.api)return;
   IB.api.onAuth(async ev=>{
-    if(ev==='SIGNED_IN'&&!ME){try{await loadMe();enterAs(true);go(HOME[role]||'signin')}catch(e){signinMsg(e.message,true)}}
+    if(ev==='SIGNED_IN'&&!ME){try{await loadMe();enterAs(true);go(role&&takeAfter()||HOME[role]||'signin')}catch(e){signinMsg(e.message,true)}}
     else if(ev==='SIGNED_OUT'){ME=null;MY_ROLES=[];role=null;BM.reset();go('signin')}
   });
 }
@@ -3597,7 +3614,7 @@ function nextTarget(){
   if(!c)return null;
   return{id:c.id,at:c.closes,label:'Next registration deadline',title:c.title,
     meta:`Registration closes ${fmtDate(c.closes)}, 11:59 PM MYT · ${c.format} · ${c.prize}`,
-    actions:`<button class="btn primary" type="button" data-register="${c.id}">Register team ${I('arrow','sm')}</button><button class="btn ghost" type="button" data-view-program="${c.id}">View program</button>${share(c.id)}`};
+    actions:(isMentor()?'':`<button class="btn primary" type="button" data-register="${c.id}">Register team ${I('arrow','sm')}</button>`)+`<button class="btn ghost" type="button" data-view-program="${c.id}">View program</button>${share(c.id)}`};
 }
 function renderNextUp(){
   const t=nextTarget();disc.nextAt=t?t.at:null;disc.nextId=t?.id||null;
@@ -3657,7 +3674,7 @@ function advItems(){
   return[...hot.slice(0,3),...soon.slice(0,2),...rest].slice(0,ADV_MAX);
 }
 function advCTA(p){
-  if(isOrg())return '';
+  if(isOrg()||isMentor())return '';
   if(p.status==='soon')return `<button class="btn ${p.notify?'ghost':'primary'}" type="button" data-register="${p.id}">${p.notify?`${I('check','sm')} Reminder set`:`Remind me ${I('bell','sm')}`}</button>`;
   if(isWS(p))return `<button class="btn ${p.rsvp?'ghost':'primary'}" type="button" data-register="${p.id}">${p.rsvp?`${I('check','sm')} Seat saved`:`Save my seat ${I('arrow','sm')}`}</button>`;
   if(p.enrolled)return `<a class="btn primary" href="#programs" data-set-tab="programs:learning">Open workspace ${I('arrow','sm')}</a>`;
@@ -4003,7 +4020,8 @@ function eventXP(p){
 function renderEvent(){
   const p=ALL.find(x=>x.id===curEvent);if(!p)return;
   const ws=isWS(p),org=isOrg(),xp=eventXP(p),host=ws?p.host:HOSTS[p.id]||'IndustryBridge',teams=p.id==='smart'?40:(p.teamsIn??p.teams??0);
-  const dates=ws?`${fmtDate(p.starts)}, ${fmtTime(p.starts)} – ${fmtTime(p.endsAt)}`:`${shortDate(p.opensAt||new Date(p.closes.getTime()-28*864e5))} – ${fmtDate(p.endsAt)}`;
+  // no opening date: start the range at kick-off (the day after registration closes, as in Key dates)
+  const dates=ws?`${fmtDate(p.starts)}, ${fmtTime(p.starts)} – ${fmtTime(p.endsAt)}`:`${shortDate(p.opensAt||new Date(p.closes.getTime()+864e5))} – ${fmtDate(p.endsAt)}`;
   const hb=HERO_BG[p.poster]||HERO_BG['p-smart'];
   $('#ev-hero').innerHTML=`<div class="ev-hero scene-hero" style="background:${hb[1]}">${sceneSVG(p,'xMaxYMid')}
     <div class="ev-pills"><span class="ev-pill">${eventStatus(p)}</span>${isHot(p)?`<span class="ev-pill hot">Hot</span>`:''}<span class="ev-pill xp">+${xp[0][1]} XP</span></div>
@@ -4028,6 +4046,7 @@ function renderEvent(){
   const total=xp.reduce((a,r)=>a+r[1],0);
   let cta,note;
   if(org){cta=p.id==='smart'?`<a class="btn primary" href="#studio-manage">Manage program ${I('arrow','sm')}</a>`:`<button class="btn primary" type="button" disabled>Students register here</button>`;note='You’re viewing this page as students see it.'}
+  else if(isMentor()&&!ws){cta=`<button class="btn primary" type="button" disabled>Students register here</button>`;note='You’re viewing this as a mentor. Organisers invite mentors to a program.'}
   else if(ws){cta=p.status==='past'?`<button class="btn primary" type="button" data-toast="Recording opens in a new tab">Watch recording</button>`:p.status==='live'?`<button class="btn primary" type="button" data-toast="Joining the live session">Join now ${I('arrow','sm')}</button>`:`<button class="btn ${p.rsvp?'ghost':'primary'}" type="button" data-register="${p.id}">${p.rsvp?`${I('check','sm')} Seat saved`:`Save my seat ${I('arrow','sm')}`}</button>`;note=p.rsvp?'We’ll remind you an hour before it starts.':'Attend live to earn +50 XP.'}
   else if(p.status==='soon'){cta=`<button class="btn ${p.notify?'ghost':'primary'}" type="button" data-register="${p.id}">${p.notify?`${I('check','sm')} Reminder set`:`Remind me when it opens ${I('bell','sm')}`}</button>`;note=`Registration opens ${fmtDate(p.opensAt)}.`}
   else if(p.enrolled&&p.status!=='past'){cta=`<a class="btn primary" href="#programs" data-set-tab="programs:learning">Open workspace ${I('arrow','sm')}</a>`;note='Team AI Forge is registered. +200 XP earned.'}
@@ -4209,7 +4228,7 @@ function openProgramModal(id){
     actions=close+`<button class="btn primary" type="button" data-toast="Showcase opens in a new tab">View showcase ${I('arrow','sm')}</button>`;
   }else{
     facts=[['Cash prizes',p.prize],['Registration deadline',p.deadline],['Team size',p.team],['Format',p.format]];
-    actions=isOrg()?note('Students register their teams from this page.')+`<button class="btn primary" type="button" data-close autofocus>Close</button>`
+    actions=isOrg()||isMentor()?note('Students register their teams from this page.')+`<button class="btn primary" type="button" data-close autofocus>Close</button>`
       :p.enrolled?close+`<a class="btn primary" href="#programs" data-set-tab="programs:learning" data-close>Open workspace ${I('arrow','sm')}</a>`
       :p.open?close+`<button class="btn primary" type="button" data-register="${p.id}" autofocus>Register team ${I('arrow','sm')}</button>`
       :note(`Registration closed on ${p.deadline}. Final demo on ${shortDate(p.endsAt)}.`)+`<button class="btn ghost" type="button" data-close autofocus>Close</button><button class="btn primary" type="button" disabled>Registration closed</button>`;
@@ -5831,7 +5850,11 @@ hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState
   const base=new Image(); base.decoding='async'; base.src='landing/base.webp';
   const pp=[]; let loaded=false;
   function load(){ if(loaded) return; loaded=true; for(let i=0;i<PPN;i++){ const im=new Image(); im.decoding='async'; im.src='landing/pp'+String(i).padStart(2,'0')+'.webp'; pp.push(im); } }
-  function size(){ const top=copy.offsetTop+copy.offsetHeight+6, H=Math.max(200,st.clientHeight-top); cv.style.top=top+'px'; cv.style.height=H+'px'; const d=Math.min(devicePixelRatio||1,2); cv.width=cv.clientWidth*d; cv.height=H*d; cv._d=d; }
+  const phone=matchMedia('(max-width:760px)');
+  function size(){ const d=Math.min(devicePixelRatio||1,2); let H;
+    if(phone.matches){ cv.style.top=''; cv.style.height=''; H=cv.clientHeight; }
+    else { const top=copy.offsetTop+copy.offsetHeight+6; H=Math.max(200,st.clientHeight-top); cv.style.top=top+'px'; cv.style.height=H+'px'; }
+    cv.width=cv.clientWidth*d; cv.height=H*d; cv._d=d; }
   addEventListener('resize',size); addEventListener('load',size); if(document.fonts) document.fonts.ready.then(size);
   const ss=x=>x<=0?0:x>=1?1:x*x*(3-2*x); let last=0, wasHidden=true;
   function tick(t){
@@ -5839,7 +5862,7 @@ hydrateAvatars();renderCards();renderPlanner();renderModules();renderAssignState
     if(view.hidden){ wasHidden=true; return; }
     if(wasHidden){ wasHidden=false; load(); size(); }
     const r=lp.getBoundingClientRect(), p=Math.min(1,Math.max(0,-r.top/Math.max(1,lp.offsetHeight-st.clientHeight))), e=ss(p*1.25);
-    cards.style.transform='translate(-50%,calc('+((1-e)*100).toFixed(2)+'% + '+((1-e)*60).toFixed(1)+'px))';
+    if(!phone.matches) cards.style.transform='translate(-50%,calc('+((1-e)*100).toFixed(2)+'% + '+((1-e)*60).toFixed(1)+'px))';
     cue.style.opacity=(1-Math.min(1,p*4)).toFixed(2);
     const W=cv.clientWidth,H=cv.clientHeight,d=cv._d||1; cx.setTransform(d,0,0,d,0,0); cx.clearRect(0,0,W,H);
     if(!(base.complete&&base.naturalWidth)) return;
