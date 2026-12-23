@@ -1,0 +1,193 @@
+{
+ "id": "student",
+ "title": "a student looks for a hackathon",
+ "question": "Find AI hackathons in Malaysia I can join as a student.",
+ "recorded_at": "2026-12-23T06:44:29.922Z",
+ "answer": "Here are the AI‑focused hackathons in Malaysia that are open for student participants:\n\n| Hackathon | Organizer | Dates (if known) | Location | Team size |\n|---|---|---|---|---|\n| **Melaka Smart Factory AI Sprint 2027** | Melaka Factory Futures Network | – (upcoming) | Melaka (hybrid) | 3‑4 members |\n| **Agentic AI for SMEs Challenge** | Melaka Factory Futures Network | – (upcoming) | Online | 2‑4 members |\n\nYou can register for either event through the IndustryBridge portal (look for the program codes **P001** and **P004**). Good luck!",
+ "events": [
+  {
+   "t": 240,
+   "phase": "start",
+   "kind": "run",
+   "id": "s3",
+   "origin": "127.0.0.1:8099",
+   "status": "running"
+  },
+  {
+   "t": 244,
+   "phase": "start",
+   "kind": "agent",
+   "id": "s4",
+   "parent": "s3",
+   "origin": "127.0.0.1:8099",
+   "agent": "concierge",
+   "status": "running",
+   "network": "industrybridge"
+  },
+  {
+   "t": 248,
+   "phase": "start",
+   "kind": "model_call",
+   "id": "s5",
+   "parent": "s4",
+   "origin": "127.0.0.1:8099",
+   "status": "running"
+  },
+  {
+   "t": 4104,
+   "phase": "end",
+   "kind": "model_call",
+   "id": "s5",
+   "parent": "s4",
+   "origin": "127.0.0.1:8099",
+   "status": "ok",
+   "durationMs": 3856,
+   "respModel": "openai/gpt-oss-120b"
+  },
+  {
+   "t": 4106,
+   "phase": "start",
+   "kind": "agent",
+   "id": "s8",
+   "parent": "s7",
+   "origin": "127.0.0.1:8099",
+   "agent": "program_scout",
+   "status": "running",
+   "network": "industrybridge"
+  },
+  {
+   "t": 4624,
+   "phase": "start",
+   "kind": "model_call",
+   "id": "s15",
+   "parent": "s8",
+   "origin": "127.0.0.1:8099",
+   "status": "running"
+  },
+  {
+   "t": 8305,
+   "phase": "end",
+   "kind": "model_call",
+   "id": "s15",
+   "parent": "s8",
+   "origin": "127.0.0.1:8099",
+   "status": "ok",
+   "durationMs": 3681,
+   "respModel": "openai/gpt-oss-120b"
+  },
+  {
+   "t": 8308,
+   "phase": "start",
+   "kind": "mcp_call",
+   "id": "s18",
+   "parent": "s17",
+   "peerOrigin": "iobdfmahakcpimtktvbv.supabase.co",
+   "method": "tools/call",
+   "url": "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/ib-data",
+   "status": "running",
+   "args": {
+    "name": "search_programs",
+    "arguments": {
+     "kind": "hackathon",
+     "limit": 6,
+     "query": "AI",
+     "status": "open"
+    }
+   }
+  },
+  {
+   "t": 9355,
+   "phase": "end",
+   "kind": "mcp_call",
+   "id": "s18",
+   "parent": "s17",
+   "peerOrigin": "iobdfmahakcpimtktvbv.supabase.co",
+   "method": "tools/call",
+   "url": "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/ib-data",
+   "status": "ok",
+   "durationMs": 1048,
+   "args": {
+    "name": "search_programs",
+    "arguments": {
+     "kind": "hackathon",
+     "limit": 6,
+     "query": "AI",
+     "status": "open"
+    }
+   }
+  },
+  {
+   "t": 9359,
+   "phase": "start",
+   "kind": "model_call",
+   "id": "s22",
+   "parent": "s8",
+   "origin": "127.0.0.1:8099",
+   "status": "running"
+  },
+  {
+   "t": 12503,
+   "phase": "end",
+   "kind": "model_call",
+   "id": "s22",
+   "parent": "s8",
+   "origin": "127.0.0.1:8099",
+   "status": "ok",
+   "durationMs": 3144,
+   "respModel": "openai/gpt-oss-120b"
+  },
+  {
+   "t": 12504,
+   "phase": "end",
+   "kind": "agent",
+   "id": "s8",
+   "parent": "s7",
+   "origin": "127.0.0.1:8099",
+   "agent": "program_scout",
+   "status": "ok",
+   "durationMs": 8398,
+   "network": "industrybridge"
+  },
+  {
+   "t": 12509,
+   "phase": "start",
+   "kind": "model_call",
+   "id": "s149",
+   "parent": "s4",
+   "origin": "127.0.0.1:8099",
+   "status": "running"
+  },
+  {
+   "t": 14878,
+   "phase": "end",
+   "kind": "model_call",
+   "id": "s149",
+   "parent": "s4",
+   "origin": "127.0.0.1:8099",
+   "status": "ok",
+   "durationMs": 2370,
+   "respModel": "openai/gpt-oss-120b"
+  },
+  {
+   "t": 14879,
+   "phase": "end",
+   "kind": "agent",
+   "id": "s4",
+   "parent": "s3",
+   "origin": "127.0.0.1:8099",
+   "agent": "concierge",
+   "status": "ok",
+   "durationMs": 14634,
+   "network": "industrybridge"
+  },
+  {
+   "t": 14881,
+   "phase": "end",
+   "kind": "run",
+   "id": "s3",
+   "origin": "127.0.0.1:8099",
+   "status": "ok",
+   "durationMs": 14641
+  }
+ ]
+}

@@ -3,5 +3,15 @@
   "id": "pcb",
   "title": "a factory looks for experts",
   "file": "pcb.json"
+ },
+ {
+  "id": "sponsors",
+  "title": "an organiser looks for sponsors",
+  "file": "sponsors.json"
+ },
+ {
+  "id": "student",
+  "title": "a student looks for a hackathon",
+  "file": "student.json"
  }
 ]
