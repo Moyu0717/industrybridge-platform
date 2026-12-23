@@ -1,8 +1,13 @@
 # Posts one new problem in the one-click trial and lets the real public model router answer it. Run by hand.
+# With an address it also plays the whole trial on the published site.
 name: Trial against the live router
 
 on:
   workflow_dispatch:
+    inputs:
+      url:
+        description: Address of the published site, ending in / (empty = the files of this branch)
+        default: ''
 
 permissions:
   contents: read
@@ -22,6 +27,16 @@ jobs:
       - name: A new problem gets a live brief
         env:
           NODE_PATH: /tmp/pw/node_modules
+          SITE: ${{ inputs.url }}
         run: |
-          (python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &) ; sleep 1
-          node trial/test/trial.e2e.mjs http://127.0.0.1:8099/ live
+          if [ -z "$SITE" ]; then
+            (python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &) ; sleep 1
+            node trial/test/trial.e2e.mjs http://127.0.0.1:8099/ live
+          else
+            curl -fsS "$SITE" >/dev/null
+            for f in trial/recorded.json trial/agents.js jira-bridge.js challenge.html docs/pictures/architecture.webp; do
+              curl -fsS "$SITE$f" | cmp - "$f" && echo "same as this branch: $f"
+            done
+            node trial/test/trial.e2e.mjs "$SITE"
+            node trial/test/trial.e2e.mjs "$SITE" live
+          fi
