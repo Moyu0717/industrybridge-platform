@@ -35,7 +35,19 @@ async function visitor(viewport = { width: 1280, height: 800 }) {
     await page.goto(BASE + 'index.html'); await page.click('#trial-slot button'); await page.click(`dialog.tr-dlg .tr-pick button:nth-child(${n})`);
     await page.waitForSelector('.tr-bar'); await page.waitForSelector(sel, { timeout: 20000 });
   };
-  return { ctx, page, seen, shot, go, wide, pick, done: () => ctx.close() };
+  /** Opens every page in the menu: none may say that a button is missing, and none may have a button that only pretends. */
+  const menu = async () => {
+    const bad = [];
+    for (const h of await page.$$eval('.mainnav a[data-nav]', l => l.filter(a => a.offsetParent).map(a => a.dataset.nav))) {
+      await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(700);
+      const x = await page.evaluate(() => ({ view: document.body.dataset.view, text: document.querySelector('.view:not([hidden])').innerText, fake: [...document.querySelectorAll('[data-toast]')].filter(b => b.offsetParent).map(b => b.dataset.toast) }));
+      if (x.view !== h) bad.push(`${h} opens ${x.view}`);
+      if (/not part of the trial|undefined|\[object/.test(x.text)) bad.push(`${h}: ${x.text.match(/.{0,60}(not part of the trial|undefined|\[object).{0,30}/)[0]}`);
+      if (x.fake.length) bad.push(`${h}: ${x.fake.join()}`);
+    }
+    return bad.join('\n');
+  };
+  return { ctx, page, seen, shot, go, wide, pick, menu, done: () => ctx.close() };
 }
 const post = async page => {
   await page.click('#og-ch-new');
@@ -91,6 +103,7 @@ if (LIVE) {
   await post(page);
   await page.waitForSelector('text=by the Scoper', { timeout: 40000 });
   ok('company: a new problem is answered by the model router', v.seen.model > 0);
+  let bad = await v.menu(); ok('company: every page in the menu works', !bad, bad);
   ok('company: nothing else left the page', !v.seen.other.length, v.seen.other.join('\n'));
   ok('company: no page error', !v.seen.errors.length, v.seen.errors.join('\n'));
   await page.click('[data-t=leave]'); await page.waitForSelector('#trial-slot button');
@@ -124,6 +137,9 @@ if (LIVE) {
   await page.click('#og-ask');
   ok('organiser: five judges and a chair read an entry', await page.waitForSelector('h3:has-text("Consensus")', { timeout: 90000 }).then(async () => await page.locator('.og-tbl tr:has(td)').count() >= 5, () => false));
   ok('organiser: the sample story needs no model call', v.seen.model === 0, String(v.seen.model));
+  const bad = await v.menu(); ok('organiser: every page in the menu works', !bad, bad);
+  await v.go('jira', '#jb-company'); await page.click('#jb-company');
+  ok('organiser: the Jira bridge leads to the company side', await page.waitForSelector('#jb-standin', { timeout: 20000 }).then(() => true, () => false));
   ok('organiser: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
   await v.shot('organiser'); await v.done();
 
@@ -140,7 +156,24 @@ if (LIVE) {
   ok('student: a room in the hall belongs to a program that is open', await page.waitForSelector('#room-view >> text=/Sprint|Datathon|Hack|Challenge/', { timeout: 8000 }).then(() => true, () => false));
   await v.go('planner', '#st-pdue:has-text("in ")');
   ok('student: a dialog closes with its page', await page.locator('#modal').isHidden());
+  const bad = await v.menu(); ok('student: every page in the menu works', !bad, bad);
+  await page.click('#linkedin-btn');
+  ok('student: sharing opens LinkedIn with the address of this site', await page.getAttribute('#confirm-li', 'href') === 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(BASE));
+  await page.click('#modal [data-close] >> visible=true');
+  ok('student: no public problem yet, so no Industry projects in the menu', await page.locator('a[data-nav=bridge-opps]').isHidden());
+  await v.go('bridge-opps', '#st-open >> text=No company has opened a problem');
   ok('student: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.done();
+  // a company posts a problem as public: students see its brief
+  v = await visitor(); page = v.page;
+  await v.ctx.route('**/trial/data.json', async route => {
+    const d = await (await route.fetch()).json(), id = '00000000-0000-4000-8000-0000000000aa';
+    Object.assign(d.people.student.tables, { challenges: [{ id, code: 'CH900', title: 'Count returned trays', problem_text: 'By hand today.', confidentiality: 'public', status: 'briefed', location_state: 'Melaka', program_id: d.common.programs.find(p => p.code === 'P001').id, created_at: '2026-12-20T00:00:00Z' }],
+      challenge_briefs: [{ challenge_id: id, brief_summary: 'A camera counts the trays <b>and</b> what is left.', success_kpi: '98% counted', skills: ['Python'] }] });
+    await route.fulfill({ json: d });
+  });
+  await v.pick(2, 'a[data-nav=bridge-opps] >> visible=true'); await v.go('bridge-opps', '#st-open >> text=CH900');
+  ok('student: a public problem shows its brief and leads to its hackathon', /<b>and<\/b> what is left[\s\S]*98% counted[\s\S]*Python/.test(await page.textContent('#st-open')) && await page.locator('#st-open a[href="#p-p001"]').count() === 1 && !v.seen.errors.length, await page.textContent('#st-open'));
   await v.done();
 
   }

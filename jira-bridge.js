@@ -69,7 +69,8 @@
   VIEWS.push('jira'); VIEW_ROLES.jira = ['client'];
   const nav = $('.mainnav'), a = document.createElement('a');
   a.href = '#jira'; a.dataset.nav = 'jira'; a.dataset.role = 'client'; a.hidden = true; a.textContent = 'Jira bridge';
-  $('a[data-nav="challenges"]', nav).after(a);
+  const elsewhere = () => trial() && IB.trial.kind !== 'company';   // the sample Jira belongs to the company side of the trial
+  if (!elsewhere()) $('a[data-nav="challenges"]', nav).after(a);
   const stop = () => { clearTimeout(S.timer); S.timer = null; };
   const later = ms => { stop(); S.timer = setTimeout(() => { if (document.body.dataset.view === 'jira') render(true); }, ms); };
   const route0 = route;
@@ -82,6 +83,10 @@
   async function render(quiet) {
     const box = $('#jb');
     if (!ME) { box.innerHTML = '<div class="empty">Sign in to use this page.</div>'; return; }
+    if (elsewhere()) {
+      box.innerHTML = '<section class="card panel og-sec"><h3>The sample Jira is on the company side</h3><p class="og-note">In the trial, the factory’s Jira belongs to the company. Switch sides to add the label and watch the comments come back.</p><div class="og-acts"><button type="button" class="btn primary" id="jb-company">Open the company side</button></div></section>';
+      $('#jb-company').onclick = () => IB.trial.start('company', 'jira'); return;
+    }
     try {
       const cons = (await q(db().rpc('my_jira'))) || [];
       S.con = cons.find(c => c.id === S.tokenFor) || cons[0] || null;

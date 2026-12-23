@@ -118,8 +118,8 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   // clients start on their real challenges; the old in-memory Bridge Match page stays as the demo
   HOME.client = 'challenges';
   const demoLink = $('a[data-nav="bridge"]', nav); if (demoLink) { demoLink.textContent = 'Bridge Match demo'; }
-  // the trial runs the real flow in My challenges, so the two pages of the old in-memory demo stay out of its menu
-  if (IB.trial && IB.trial.on) $$('a[data-nav="bridge"], a[data-nav="bridge-opps"]', nav).forEach(a => a.remove());
+  // the trial runs the real flow in My challenges, so the page of the old in-memory demo stays out of its menu
+  if (demoLink && IB.trial && IB.trial.on) demoLink.remove();
   IB.api.onAuth(ev => {
     if (ev === 'SIGNED_OUT') { stop(); S.plan = null; S.planId = null; S.jury = { prog: null, open: null, waiting: {}, late: null }; S.ch = { id: null, ticks: {} }; D.id = D.row = null; }
   });

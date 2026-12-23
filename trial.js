@@ -167,9 +167,10 @@
     },
     tell(a) {
       if (!this.el || a.how === 'note') return;
-      this.hold = Date.now() + 6000;
+      const ms = a.how === 'busy' ? 15000 : 6000;   // long enough to read what to do instead
+      this.hold = Date.now() + ms;
       this.el.querySelector('.tr-next').innerHTML = `<b>${esc(nameOf(a))}:</b> ${esc(a.text)}`;
-      clearTimeout(this.t); this.t = setTimeout(() => this.next(), 6100);
+      clearTimeout(this.t); this.t = setTimeout(() => this.next(), ms + 100);
     },
   };
   const link = (href, text, tab) => `<a href="${href}"${tab ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;

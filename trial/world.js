@@ -442,7 +442,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     async rpc(fn, args = {}) { return (await rest.handle('POST', `rpc/${fn}`, {}, args)).body; },
   };
   const BACK = { 'challenge.brief': 'draft', 'challenge.scout': 'briefed', 'challenge.invite': 'shortlisted', 'challenge.compare': 'receiving' };
-  const BUSY = 'The free AI models are busy right now. Try again in a minute.';
+  const BUSY = 'The free AI models are busy right now. Try again in a minute. The sample problems work meanwhile: their answers are recorded.';
   async function work(job) {
     const p = job.payload || {};
     if (job.kind === 'trial.answer_counter') return answerCounter(p);

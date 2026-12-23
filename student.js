@@ -89,6 +89,9 @@
     S.records = await soft(db().from('hall_records').select('*').eq('user_id', me));
     S.certs = await soft(db().from('certificates').select('*').eq('user_id', me));
     S.tasks = myTeamIds.length ? await soft(db().from('tasks').select('*').in('team_id', myTeamIds)) : [];
+    S.open = await soft(db().from('challenges').select('id,code,title,problem_text,budget_band,deadline,location_state,program_id').eq('confidentiality', 'public').neq('status', 'draft').neq('status', 'briefing').order('created_at', { ascending: false }).limit(30));
+    const briefs = S.open.length ? await soft(db().from('challenge_briefs').select('challenge_id,brief_summary,success_kpi,skills').in('challenge_id', S.open.map(c => c.id))) : [];
+    S.open.forEach(c => { c.brief = briefs.find(b => b.challenge_id === c.id) || {}; });
 
     // swap the demo arrays for real rows (they are `const`, so change them in place)
     S.progs = progs.map(r => toPage(r, count[r.id] || 0));
@@ -118,7 +121,7 @@
     try { await load(); }
     catch (e) { toast(e.message); return; }
     if (S.cur && !ALL.some(p => p.id === S.cur && p.enrolled)) S.cur = null;
-    renderCards(); renderBoard(); renderPlanner(); hallRooms(); resumeCard();
+    renderCards(); renderBoard(); renderPlanner(); hallRooms(); resumeCard(); industryProjects();
     const el = $('#archive'); if (el) { delete el.dataset.ready; renderArchive(); }
     if (S.cur) renderWorkspace();
     route();
@@ -139,6 +142,22 @@
     });
     HALL.forEach((h, i) => { h.ev = evs.filter((e, k) => (i + k) % 3 !== 2).map(e => e.id); });
     hall.ev = 'all'; hall.chat = hall.chat.map(([n, m]) => [n, m.replace(' for a fintech room', '').replace(', bus sensors', '')]);
+  }
+
+  // "Industry projects": problems that a company posted as public. The old in-memory demo page is not used here, and the
+  // menu shows the page only when there is something on it.
+  function industryProjects() {
+    const view = $('#view-bridge-opps'), link = $('a[data-nav="bridge-opps"]'); if (!view) return;
+    if (link) link.style.display = S.open.length ? '' : 'none';
+    let box = $('#st-open');
+    if (!box) { box = document.createElement('div'); box.id = 'st-open'; $('.bm-grid', view).before(box); $('.bm-grid', view).style.display = 'none'; $('.bm-guide-slot', view).style.display = 'none'; }
+    box.innerHTML = S.open.length ? S.open.map(c => {
+      const p = S.byDb[c.program_id], b = c.brief;
+      return `<section class="card panel bm-sec"><div class="bm-sec-h"><h2 class="panel-title">${esc(c.title)}</h2>${c.code ? `<span class="badge">${esc(c.code)}</span>` : ''}</div>
+        <p>${esc(b.brief_summary || c.problem_text)}</p>${b.success_kpi ? `<p style="margin-top:6px"><b>Goal:</b> ${esc(b.success_kpi)}</p>` : ''}
+        <p class="bm-note" style="margin-top:6px">${[(b.skills || []).length && 'Skills: ' + b.skills.join(', '), c.location_state, c.deadline && 'needed by ' + ds(c.deadline)].filter(Boolean).map(esc).join(' · ')}</p>
+        <div class="bm-actions">${p ? `<a class="btn primary" href="#p-${p.id}">Open the hackathon</a>` : '<a class="btn primary" href="#hall">Find a team in the Meetup Hall</a>'}</div></section>`; }).join('')
+      : '<div class="card empty">No company has opened a problem to everyone yet.<br><span class="bm-note">Hackathons with industry themes are in <a href="#discover">Discover</a>.</span></div>';
   }
 
   // "Continue where you left off" on Discover: my own next program, or no card

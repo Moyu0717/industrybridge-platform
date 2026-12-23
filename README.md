@@ -15,6 +15,11 @@ Small and mid-size factories in Malaysia have problems that a nearby university 
 solve. They rarely meet. The factory writes the problem in its own issue tracker and it stays there. Researchers look
 for real cases, and students look for something worth building, but neither can see that tracker.
 
+The numbers say the same. Malaysia is 8th of 139 economies for its share of science and engineering graduates (35.1%), but
+79th for research papers that public researchers and companies write together (1.1%) [[1]](#sources). Micro, small and medium
+firms make 39.7% of the country's GDP and employ 8.09 million people [[2]](#sources). The talent is there, and so are the
+problems. What is thin is the connection.
+
 IndustryBridge is the bridge between them:
 
 - **Companies** describe a problem once, where they already work, and get a shortlist with reasons.
@@ -58,7 +63,7 @@ The trial needs no sign-up. It uses made-up people and sample data, stays in you
 | Scoper, Router | Turn a rough description into a brief with a measurable goal, list what is missing, suggest research, solution company or open hackathon |
 | Matchmaker | Searches experts by meaning, companies by keywords, scores each on five parts and says why, from their own record |
 | Guardian, Messenger | The Guardian is plain code: opt-outs, one invitation a week, contact address. The Messenger writes the email |
-| Proposal Analyst | Scores bids against the brief without knowing who sent them |
+| Proposal Analyst | Scores the sealed bids against the brief, lists strengths, gaps and questions to ask, and recommends one |
 | Project Planner | Milestones for the bid that was accepted |
 | Program Designer | One line to a hackathon: plan, milestones, rubric, poster text and outreach in English and Malay |
 | Jury | Five judges score alone, debate one round, and a chair writes the consensus and keeps the dissent |
@@ -74,7 +79,7 @@ AI, and ILMU, a Malaysian model. Gemini and OpenRouter see public text only.
 
 - The model scores people taken from the database. It cannot add a name.
 - Nobody is contacted until a person ticks them. Opted-out people and anyone invited in the last seven days are held back.
-- Price floors and budget ceilings are applied by code and are never in a prompt.
+- A solver's price floor and a company's private target and ceiling are applied by code and are never in a prompt.
 - Row-level security: a solver sees only its own bid; a visitor sees only the public library.
 - The chat agents only propose changes; the visitor confirms each one, and the server checks the role again.
 - Agents from other websites are switched off in this version.
@@ -96,6 +101,8 @@ We would rather say this here than have you wonder.
 
 The building period of ForgeHacks started on 21 December 2026, 1:00 AM Malaysia time. The last commit before that is
 [`97a306a`](https://github.com/Moyu0717/industrybridge-platform/commit/97a306ae95ddb9a0b55ffc6aca0b2bd7caa8f1c8).
+
+We enter the **Open Innovation** track: the project joins industry, research and education.
 
 **Built during the hackathon**
 
@@ -129,8 +136,15 @@ Every push runs all of this ([workflow](.github/workflows/tests.yml)):
 - The AI runs on free model quotas. At a busy moment a live answer can take longer or fail; the page says so and you can try again.
 - Expert data is a small sample: 11 experts, 9 companies, 26 papers.
 - The AI's scores are a first reading. The page always says that a person decides.
+- The Proposal Analyst can see who sent a bid. It is told to judge only what the bid says, but the names are not hidden from it yet.
 - A signed link in Jira works for anyone who can read that work item, so use a space only the right people can see.
 - Jira Free includes 150 automation steps a month. We estimate 25 to 40 per problem.
+
+## Sources
+
+1. WIPO, [Global Innovation Index 2026, Malaysia](https://www.wipo.int/edocs/gii-ranking/2026/my.pdf), indicators 2.2.2 and 5.2.1. A
+   survey question in the same report puts the collaboration itself higher, at 19th (indicator 5.2.2).
+2. Department of Statistics Malaysia, [MSMEs Performance 2025](https://www.dosm.gov.my/portal-main/release-content/micro-small--medium-enterprises-msmes-performance-2025), released 30 July 2026.
 
 ## Run it yourself
 

@@ -2189,8 +2189,7 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
       <a href="#bridge-admin" data-nav="bridge-admin" data-role="admin" hidden>Bridge admin</a>
     </nav>
     <div class="top-actions">
-      <button class="icon-btn" title="Join Discord community" data-toast="Discord community opens in a new tab" aria-label="Discord community"><svg class="i"><use href="#i-game"/></svg></button>
-      <button class="icon-btn" title="Connect LinkedIn" id="linkedin-btn" aria-label="Connect LinkedIn profile"><svg class="i"><use href="#i-linkedin"/></svg></button>
+      <button class="icon-btn" title="Share on LinkedIn" id="linkedin-btn" aria-label="Share on LinkedIn"><svg class="i"><use href="#i-linkedin"/></svg></button>
       <span class="vsep"></span>
       <button class="icon-btn has-dot" id="bell" aria-label="Notifications"><svg class="i"><use href="#i-bell"/></svg></button>
       <button class="me" id="me-btn" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">XN</button>
@@ -2460,7 +2459,6 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
         <div class="tb-msg"><span class="js-av" data-seed="Celine" data-size="36"></span><div><b style="font-size:13px">Celine</b><div style="font-size:12.5px">Interview notes are ready for review.</div><div class="muted" style="font-size:11.5px">2 hours ago</div></div></div>
         <div class="unread"><b id="unread-count">2</b>unread</div>
         <button class="btn primary" data-goto-tab="programs:discussions">Open discussion <svg class="i sm"><use href="#i-external"/></svg></button>
-        <button class="link-btn" data-toast="Discord invite copied"><svg class="i"><use href="#i-game"/></svg>Join Discord</button>
       </div>
     </div>
 
@@ -2598,7 +2596,7 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
       <div class="lb-foot">
         <svg class="i"><use href="#i-info"/></svg><b>How XP works</b><span class="sep"></span>
         <span class="muted" style="flex:1;min-width:180px">XP from verified submissions, awards and pilots.</span>
-        <button class="link-btn" data-toast="Profile badge shared to LinkedIn"><svg class="i"><use href="#i-linkedin"/></svg>Share profile on LinkedIn <svg class="i sm"><use href="#i-arrow"/></svg></button>
+        <button class="link-btn" type="button" data-linkedin><svg class="i"><use href="#i-linkedin"/></svg>Share on LinkedIn <svg class="i sm"><use href="#i-arrow"/></svg></button>
       </div>
     </div>
   </div>
@@ -2909,8 +2907,8 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
     <header class="phead"><div class="phead-main">
       <span class="eyebrow"><span>Bridge Match / Student Talent</span></span>
       <h1 class="page-title"><span class="soft">Real</span> industry projects</h1>
-      <p class="page-sub">FYP spots on an expert’s proposal, and challenges the Router sent to the Open track for student teams.</p>
-    </div><div class="phead-aside"><span class="badge accent">From live challenges</span></div></header>
+      <p class="page-sub">Problems that a company opened to everyone. Read the brief, find a team and build on it.</p>
+    </div></header>
     
     <div class="bm-guide-slot"></div>
     <div class="bm-grid"><div class="bm-root"></div><aside class="card panel bm-agents" aria-label="AI Agent Team"></aside></div>
@@ -5496,12 +5494,13 @@ setInterval(()=>{
     el.classList.toggle('left',nx<q.x);el.classList.add('walk');clearTimeout(el._w);el._w=setTimeout(()=>el.classList.remove('walk'),2400);q.x=nx;q.y=ny;el.style.setProperty('--x',nx);el.style.setProperty('--y',ny);el.style.zIndex=10+Math.round(ny);
   });
 },2600);
-/* LinkedIn confirmation */
+/* Share on LinkedIn: LinkedIn's own share page, with the address of this site. Nothing is posted from here. */
 document.addEventListener('click',e=>{
-  if(!e.target.closest('#linkedin-btn'))return;
-  openModal('<h2 id="modal-title">Connect LinkedIn profile?</h2><p class="muted">IndustryBridge will be authorised to post your verified achievements to your LinkedIn profile. You can disconnect at any time from your profile settings.</p><div class="modal-actions"><button class="btn ghost" data-close>Not now</button><button class="btn primary" id="confirm-li" autofocus>Connect LinkedIn</button></div>');
+  if(!e.target.closest('#linkedin-btn,[data-linkedin]'))return;
+  const site=new URL('.',location.href).href;
+  openModal(`<h2 id="modal-title">Share IndustryBridge on LinkedIn?</h2><p class="muted">LinkedIn opens in a new tab with the link to this site. You write the post there, and nothing is posted until you press Post.</p><div class="modal-actions"><button class="btn ghost" data-close>Not now</button><a class="btn primary" id="confirm-li" target="_blank" rel="noopener" href="https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(site)}">Open LinkedIn</a></div>`);
 });
-document.getElementById('modal-body').addEventListener('click',e=>{if(e.target.id==='confirm-li'){closeModal();toast('LinkedIn connected · achievements ready to share')}},true);
+document.getElementById('modal-body').addEventListener('click',e=>{if(e.target.id==='confirm-li')closeModal()},true);
 
 /* ===== Boot ===== */
 /* ===== Bridge Match: a Client posts a problem → the AI Agent Team briefs, matches and invites → Solvers reply → the Client selects. Bridge Admin oversees. ===== */

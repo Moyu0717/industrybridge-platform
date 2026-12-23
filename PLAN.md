@@ -17,7 +17,7 @@ The rebuild is entered in two hackathons. Their rules set the dates and some of 
 | Must hand in | public demo video ≤ 3 min; GitHub repo with README; write-up (problem, users, AI use, impact, prior work) | public URL of the working agentic site; video < 2 min, your own voice, showing it in a browser; screenshots; description |
 | Tech rule | any stack, but AI use must be clear | the site must follow the [Open Agentic Web MVP spec](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md): `agent-manifest.json`, a data-only network JSON, `links.json`, a browser runtime, a UI, and agents that act on the site |
 | Judged on | impact, technical/AI use, innovation, completeness, presentation | technology, design, impact, quality of idea |
-| Track | AI + Education (students find, team up for and win industry challenges) | — |
+| Track | Open Innovation (industry, research and education in one flow; the first plan said AI + Education) | — |
 
 **What this changes in the plan**
 
