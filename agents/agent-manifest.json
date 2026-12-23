@@ -5,7 +5,7 @@
       "name": "industrybridge",
       "front_man": "concierge",
       "hocon": "./industrybridge.network.json",
-      "description": "IndustryBridge concierge: finds Malaysian programs and hackathons, turns a company problem into a brief, and shortlists experts and partner companies.",
+      "description": "IndustryBridge concierge: finds Malaysian programs and hackathons, turns a company problem into a brief, and shortlists experts, partner companies and sponsors.",
       "tags": ["industrybridge", "matchmaking", "hackathons", "malaysia"],
       "sample_queries": [
         "We are a Melaka factory and need help detecting defects on our PCB line with cameras. Who could help?",
@@ -22,9 +22,8 @@
   },
   "allowed_peers": ["https://iobdfmahakcpimtktvbv.supabase.co"],
   "peer_policy": {
-    "mode": "open",
-    "deny_origins": [],
-    "note": "Peer sites load only after the visitor approves each new origin. Keys and private context are never sent to peers."
+    "mode": "allowlist",
+    "note": "Agents from other websites are closed in this version. The agents only reach the IndustryBridge data services listed here."
   },
   "limits": { "max_depth": 3, "max_agent_calls": 12, "max_remote_calls": 6, "max_seconds": 120 },
   "agent_mcp": {

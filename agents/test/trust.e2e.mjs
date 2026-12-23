@@ -1,6 +1,6 @@
-// Trust card browser test (T2.6, #28). No network: the router, the trust service and the peer are faked.
-//   red   -> the consent prompt shows a red card, has no Allow button, and the peer site is never contacted
-//   green -> the card sits inside the normal prompt; the visitor still decides (here: Decline)
+// Agents from other websites are closed in this version. No network: the router, the trust service and the peer are faked.
+//   even when a partner is written into the published files and the AI wants to call it, the page refuses: no prompt,
+//   no request to that website, and the visitor still gets an answer
 //   trust.html renders a card from the trust service
 //   node agents/test/trust.e2e.mjs [http://127.0.0.1:8099/agents/]   (serve the repo root first)
 import { createRequire } from "node:module";
@@ -10,7 +10,7 @@ const BASE = process.argv[2] || "http://127.0.0.1:8099/agents/";
 const ROUTER = "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/agent-llm";
 const TRUST = "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/ib-trust";
 const PEER_HOST = "neohxy.github.io";
-const PEER_URL = `https://${PEER_HOST}/industrybridge-prototype/peers/sponsor-scout/sponsor_scout`; // agents/links.json
+const PEER_URL = `https://${PEER_HOST}/industrybridge-prototype/peers/sponsor-scout/sponsor_scout`; 
 const fails = [];
 const ok = (c, what) => { console.log(`${c ? "PASS" : "FAIL"} ${what}`); if (!c) fails.push(what); };
 
@@ -33,7 +33,7 @@ function card(verdict) {
 async function run(verdict) {
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  const errors = [], peerRequests = [], trustCalls = [];
+  const errors = [], peerRequests = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("request", (r) => { if (new URL(r.url()).host === PEER_HOST) peerRequests.push(r.url()); });
   const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
@@ -50,37 +50,31 @@ async function run(verdict) {
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const msg = JSON.parse(req.postData() || "{}");
-    trustCalls.push(msg.params?.arguments?.manifest_url);
     const c = card(verdict);
     route.fulfill({ status: 200, headers: { ...cors, "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: JSON.stringify(c) }], structuredContent: { result: c }, isError: false } }) });
   });
   await page.route(`https://${PEER_HOST}/**`, (route) => route.fulfill({ status: 404, headers: cors, body: "not in this test" }));
 
+  // a partner is written into the published files, as an attacker or a mistake might do
+  await page.route("**/agents/links.json", (route) => route.fulfill({ json: { version: 1, networks: { industrybridge: { sponsors: PEER_URL } } } }));
+  await page.route("**/agents/industrybridge.network.json", async (route) => {
+    const net = await (await route.fetch()).json();
+    net.link_slots = { sponsors: { description: "A partner on another website." } };
+    net.tools[0].tools.push("sponsors");
+    route.fulfill({ json: net });
+  });
   await page.goto(BASE);
   await page.waitForSelector("#ns-input", { timeout: 30000 });
   await page.fill("#ns-input", "Who could sponsor a fintech hackathon in Penang for 150 students?");
   await page.keyboard.press("Enter");
-  await page.waitForSelector(".ib-trust", { timeout: 20000 });
-  const cardEl = page.locator(".ib-trust").last();
-  const shown = await cardEl.getAttribute("data-verdict");
-  const box = page.locator(".ns-consent").last();
-  const hasAllow = await box.locator("button[data-d='allow']").count();
-  if (verdict === "green") {
-    ok(shown === "green" && hasAllow === 1, "green card inside the prompt; the visitor still decides");
-    await box.locator("button[data-d='decline']").click();
-  } else {
-    ok(shown === "red", "red card shown");
-    ok(hasAllow === 0, "a red card has no Allow button");
-    ok(/Blocked by the trust check/.test(await box.innerText()), "the prompt says it was blocked");
-  }
-  const t0 = Date.now();
-  while (Date.now() - t0 < 15000 && await page.locator(".ns-inputbar[data-turn-active='true']").count()) await page.waitForTimeout(300);
-  ok(trustCalls.length >= 1 && trustCalls[0] === PEER_URL, `trust service asked about the peer address (${trustCalls[0]})`);
-  ok(peerRequests.length === 0, `the peer site was never contacted (${peerRequests.length} request(s))`);
-  ok(/does not prove/.test(await cardEl.innerText()), "the card says it cannot prove honesty");
+  const answer = page.locator(".ns-msg.bot", { hasText: "Sponsor Scout result" });
+  await answer.waitFor({ timeout: 20000 });
+  ok(/declined|refus|Policy/i.test(await answer.innerText()), "the AI is told that the partner was not contacted");
+  ok(await page.locator(".ns-consent").count() === 0, "the visitor is not even asked to let another website in");
+  ok(peerRequests.length === 0, `the other website was never contacted (${peerRequests.length} request(s))`);
   ok(errors.length === 0, `no page errors ${errors.join(" | ")}`);
-  if (verdict === "red") {
+  {
     await page.goto(new URL("trust.html?url=" + encodeURIComponent(PEER_URL), BASE).href);
     await page.waitForSelector("#out .ib-trust", { timeout: 10000 });
     ok((await page.locator("#out .ib-trust").getAttribute("data-verdict")) === "red", "trust.html shows the card");
@@ -90,6 +84,5 @@ async function run(verdict) {
 }
 
 await run("red");
-await run("green");
 console.log(`\n${fails.length ? fails.length + " failed" : "all passed"}`);
 process.exit(fails.length ? 1 : 0);
