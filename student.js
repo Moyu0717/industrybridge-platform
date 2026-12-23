@@ -20,6 +20,8 @@
   const nice = e => /row-level security|permission denied|42501/i.test(e.message + ' ' + (e.code || '')) ? 'you do not have access to do this. Sign in again, or ask your team leader or an admin.' : e.message;
   const q = async (p, what) => { const { data, error } = await p; if (error) throw new Error((what ? what + ': ' : '') + nice(error)); return data; };
   const soft = async (p, fallback = []) => { try { return await q(p); } catch (e) { console.warn(e.message); return fallback; } };
+  // IB.api.* calls already return rows (not { data, error }), so they need their own soft wrapper.
+  const softRows = async (p, fallback = []) => { try { return (await p) || fallback; } catch (e) { console.warn(e.message); return fallback; } };
   const ds = iso => { if (!iso) return null; const [y, m, d] = iso.slice(0, 10).split('-'); return `${+d} ${MON_S[+m - 1]} ${y}`; };
   const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const rm = n => n ? 'RM' + Number(n).toLocaleString('en-MY') : 'No cash prize';
@@ -81,7 +83,7 @@
     const tm = myTeamIds.length ? await soft(db().from('team_members').select('team_id,user_id,role,position').in('team_id', myTeamIds)) : [];
     S.members = {}; tm.forEach(m => (S.members[m.team_id] = S.members[m.team_id] || []).push(m));
     const ids = [...new Set(tm.map(m => m.user_id))];
-    const cards = ids.length ? await soft(api.cards(ids)) : [];
+    const cards = ids.length ? await softRows(api.cards(ids)) : [];
     cards.forEach(c => { S.cards[c.id] = c; if (c.avatar_id && SPRITES[c.avatar_id] && c.full_name) CAST[c.full_name] = c.avatar_id; });
 
     S.records = await soft(db().from('hall_records').select('*').eq('user_id', me));
@@ -394,7 +396,7 @@
     ]) : [[], []];
     if (S.cur !== p.id) return;
     const authorIds = [...new Set(comments.map(c => c.author_id).filter(Boolean))].filter(x => !S.cards[x]);
-    if (authorIds.length) (await soft(api.cards(authorIds))).forEach(c => { S.cards[c.id] = c; });
+    if (authorIds.length) (await softRows(api.cards(authorIds))).forEach(c => { S.cards[c.id] = c; });
     const title = id => (subs.find(s => s.id === id) || {}).title || 'Submission';
     const ai = scores.filter(s => s.source === 'ai'), human = scores.filter(s => s.source === 'human');
     const scoreCard = s => `<div class="card" style="padding:16px"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(title(s.submission_id))}</b><span class="badge ${s.source === 'ai' ? 'accent' : 'ok'}">${s.source === 'ai' ? 'AI first pass' : 'Judge'}</span></div>
@@ -531,7 +533,7 @@
     if (prog !== 'all') tq = tq.eq('program_id', prog);
     const [tm, teams] = await Promise.all([soft(tq), soft(prog === 'all' ? db().from('teams').select('id,team_name,program_id') : db().from('teams').select('id,team_name,program_id').eq('program_id', prog))]);
     const ids = [...new Set(tm.map(m => m.user_id))];
-    const cards = ids.length ? await soft(api.cards(ids)) : [];
+    const cards = ids.length ? await softRows(api.cards(ids)) : [];
     cards.forEach(c => { S.cards[c.id] = c; if (c.avatar_id && SPRITES[c.avatar_id] && c.full_name) CAST[c.full_name] = c.avatar_id; });
     const xp = id => (S.cards[id] && S.cards[id].xp_points) || 0;
     const rows = who === 'teams'
