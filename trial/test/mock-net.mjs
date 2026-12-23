@@ -12,7 +12,7 @@ function make(s, name, prompt) {
       const ids = name === 'solvers' ? prompt.match(/^S\d+(?= \[)/gm) : name === 'bids' ? prompt.match(/^B\d+(?= by )/gm) : name === 'emails' ? prompt.match(/^M\d+(?=: )/gm) : null;
       const hard = name === 'solvers' && /safety notices/i.test(prompt);   // the sample problem that nobody fits
       const demo = id => name === 'solvers' && /\(demo/.test(prompt.split('\n').find(l => l.startsWith(id + ' ')) || '');
-      if (ids) return ids.map(id => ({ ...make(s.items, '', prompt), id, ...(demo(id) ? { fit_topic: 95, fit_industry: 95, fit_recent: 95, fit_impact: 95, fit_capacity: 95 } : {}), ...(hard ? { fit_topic: 45, fit_industry: 45, fit_recent: 45, fit_impact: 45, fit_capacity: 45 } : {}) }));
+      if (ids) return ids.map(id => ({ ...make(s.items, '', prompt), id, ...(demo(id) ? { fit_topic: 95, fit_industry: 95, fit_recent: 95, fit_impact: 95, fit_capacity: 95 } : {}), ...(hard ? { fit_topic: 20, fit_industry: 30, fit_recent: 20, fit_impact: 20, fit_capacity: 30 } : {}) }));
       return Array.from({ length: Math.max(3, s.minItems || 0) }, () => make(s.items || { type: 'string' }, name, prompt));
     }
     case 'integer': case 'number':

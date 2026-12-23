@@ -280,8 +280,8 @@ var matchmaker = {
       ...pool.filter((p) => p.type === "partner").sort((a, b2) => b2.pre - a.pre).slice(0, 5)
     ];
     if (!short.length) {
-      await ctx.db.update("challenges", `id=eq.${c.id}&status=eq.scouting`, { status: "briefed" });
-      await log(ctx, c.id, "Matchmaker", "No matching experts or partners found; back to Briefed");
+      await ctx.db.update("challenges", `id=eq.${c.id}&status=eq.scouting`, { status: "shortlisted" });
+      await log(ctx, c.id, "Matchmaker", "Shortlist: no matching experts or partners found");
       return { found: 0 };
     }
     const r = await ctx.llm({
@@ -334,7 +334,7 @@ ${short.map((p, i) => `S${i + 1} [${p.type}] ${p.facts}`).join("\n")}
     }
     if (rows.length) await ctx.db.insert("candidates", rows);
     const nE = rows.filter((x) => x.solver_type === "expert").length, nP = rows.length - nE;
-    await ctx.db.update("challenges", `id=eq.${c.id}&status=eq.scouting`, { status: rows.length || kept ? "shortlisted" : "briefed" });
+    await ctx.db.update("challenges", `id=eq.${c.id}&status=eq.scouting`, { status: "shortlisted" });
     const nVec = experts.filter((e) => e.method === "vector").length;
     await log(ctx, c.id, "Matchmaker", `Shortlist: ${nE} experts, ${nP} partners (searched ${nVec} by meaning, ${experts.length - nVec} by keywords)`);
     return { experts: nE, partners: nP, kept, method: vec ? "vector" : "keyword" };
@@ -2108,7 +2108,7 @@ async function compose(event, input, ctx, ch, link) {
         const rows = k.filter((x) => x.solver_type === type).slice(0, 3);
         return rows.length ? ["", title, ...rows.map((x, i) => `${i + 1}. ${plain(x.solver_name, 100)}, ${plain(x.org, 120)}${x.score != null ? ` (fit ${x.score}/100)` : ""}. ${plain(x.evidence, 260)}`)] : [];
       };
-      if (!k.length) return { link, text: `IndustryBridge expert shortlist
+      if (!k.length) return { link, label: "", text: `IndustryBridge expert shortlist
 Nobody on IndustryBridge fits this problem yet. Open it to students as a hackathon, or add detail to the work item and send it again: ${link}` };
       const best = Math.max(...k.map((x) => x.score ?? 0));
       return { link, text: [

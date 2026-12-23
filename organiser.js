@@ -53,6 +53,7 @@
 .og-row>div{min-width:0}.og-row b{display:block;font-size:13.5px}.og-row small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .og-row.on{border-color:var(--ok-line);background:var(--ok-soft)}
 button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit}
+@media (max-width:640px){.og-entry{flex-wrap:wrap}.og-entry>div:first-child{flex:1 0 100%}.og-entry .og-acts{margin:0}}
 .og-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .og-form{display:grid;gap:12px}.og-form .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .og-msg{font-size:12.5px;margin:0;color:var(--muted)}.og-msg.bad{color:var(--bad)}.og-msg.ok{color:var(--ok)}
@@ -533,7 +534,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       <table class="og-tbl"><tr><th>Route</th><th>Fit</th><th>Why</th></tr>${tr.map(t => `<tr><td><b>${t[1]}</b>${b.recommended_track === t[0] ? ' ' + pill('recommended', 'ok') : ''}</td><td>${t[2] ?? '–'}/100</td><td>${esc(t[3] || '')}${t[4] ? `<br><span class="og-note">${esc(t[4])}</span>` : ''}</td></tr>`).join('')}</table>
       ${b.recommend_reason ? `<p class="og-note">${esc(b.recommend_reason)}</p>` : ''}
       <div class="og-acts">${canScout ? `<button class="btn primary" data-step="scout">${c.status === 'shortlisted' ? 'Find solvers again' : 'Find solvers'}</button>` : ''}${canBrief ? '<button class="btn ghost" data-step="brief">Rewrite the brief</button>' : ''}
-        ${b.recommended_track === 'open' ? '<span class="og-note">The Open route is a student hackathon. Start it below.</span>' : ''}</div>
+        ${b.recommended_track === 'open' ? '<span class="og-note">The Open route is a student hackathon. You start it on this page.</span>' : ''}</div>
     </section>`;
   }
   /** With the hackathon open, the brief and the shortlist are only there to look back at. */
@@ -614,7 +615,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       return sec('Student hackathon', pill(g.status, g.status === 'open' ? 'ok' : ''), `
         <p><b>${esc(g.name)}</b></p>
         <dl class="og-kv"><dt>Shown as</dt><dd>${esc(g.host_org || '–')}</dd><dt>Sign-ups close</dt><dd>${day(g.deadline_registration)}</dd><dt>Entries close</dt><dd>${day(g.deadline_submission)}</dd><dt>Prize</dt><dd>${rm(g.prize_pool_rm)}</dd><dt>Teams</dt><dd>${o.teams}</dd></dl>
-        ${o.subs.length ? `<div class="og-list">${o.subs.map(s => `<div class="og-row"><div><b>${esc(s.title)}</b><small>${esc((s.teams && s.teams.team_name) || 'Team')} · ${when(s.submitted_at)}</small></div>
+        ${o.subs.length ? `<div class="og-list">${o.subs.map(s => `<div class="og-row og-entry"><div><b>${esc(s.title)}</b><small>${esc((s.teams && s.teams.team_name) || 'Team')} · ${when(s.submitted_at)}</small></div>
           <div class="og-acts" style="flex:none">${s.final ? pill(`your decision: ${s.final.recommendation || s.status} ${s.final.total}/30`, REC[s.final.recommendation] || 'ok') : s.ai ? pill(`AI jury ${s.ai.total}/30`, REC[s.ai.recommendation]) : S.jury.waiting[s.id] ? '<span class="og-note"><span class="og-spin"></span> the jury is reading</span>' : pill('not read yet')}
             ${s.ai ? `<button class="btn ghost sm" type="button" data-ojury="${s.id}">${s.final ? 'See why' : 'Read and decide'}</button>` : ''}</div></div>`).join('')}</div>`
           : `<p class="og-note">No entry yet. Teams find the hackathon on Discover, sign up and hand in there. Entries appear here by themselves.</p>`}
@@ -646,7 +647,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
         <p class="og-note">Everyone can read this, so check it: no names, no secrets. The rest of your problem stays private. The Program Designer gets only this text.</p>
         <div class="og-acts"><button class="btn primary" type="submit">Write the hackathon</button><button class="btn ghost" type="button" id="og-o-no">Cancel</button></div></form>`);
     return sec('Open it to students', o.weak ? pill('suggested', 'ok') : '', `
-        <p>${o.weak ? (o.best ? `Nobody on the shortlist fits well: the best match is ${o.best} out of 100. ` : 'Nobody on the shortlist fits. ') + 'Students can take the problem instead.' : 'Students can take the problem as a hackathon, instead of the experts and companies above.'} The agents write the plan and the judging rubric, teams hand in what they built, and an AI jury reads the entries.${back}</p>
+        <p>${o.weak ? (o.best ? `Nobody on the shortlist fits well: the best match is ${o.best} out of 100. ` : 'Nobody on IndustryBridge fits this problem. ') + 'Students can take the problem instead.' : 'Students can take the problem as a hackathon, instead of the experts and companies above.'} The agents write the plan and the judging rubric, teams hand in what they built, and an AI jury reads the entries.${back}</p>
         ${p && p.status === 'failed' ? `<p class="og-msg bad">The last plan failed: ${esc(p.error || 'unknown error')}</p>` : ''}
         <div class="og-acts"><button class="btn ${o.weak ? 'primary' : 'ghost'}" type="button" id="og-o-open">Open it to students</button><span class="og-note">You check the text before anyone sees it.</span></div>`);
   }

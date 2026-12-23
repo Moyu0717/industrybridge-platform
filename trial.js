@@ -214,7 +214,7 @@
     if (kind === 'company') {
       const own = t.challenges.filter(c => c.owner_id === w.me && c.code !== 'CH001'), c = t.challenges.find(x => x.code === 'CH001');
       const newest = own[own.length - 1], room = 'challenge.html?ch=CH001';
-      if (onIndex() && document.body.dataset.view === 'jira' && !t.jira_links.some(l => l.issue_key === 'FAC-15')) return 'This is the company’s side of Jira. Open FAC-15 and add the label industrybridge.';
+      if (onIndex() && document.body.dataset.view === 'jira' && !(newest && t.jira_links.some(l => l.issue_key === 'FAC-15' || l.challenge_id === newest.id))) return 'This is the company’s side of Jira. Open FAC-15 and add the label industrybridge.';
       const opened = newest && openHint(t, newest);
       if (opened) return opened;
       if (newest && newest.status !== 'draft') {
@@ -222,7 +222,7 @@
         const jira = t.jira_links.find(l => l.challenge_id === newest.id);
         if (/ing$/.test(s) && s !== 'receiving' && s !== 'negotiating' && s !== 'selecting') return jira ? `The agents are working on ${esc(jira.issue_key)}. Their answers come back as comments.` : 'The agents are working on your own problem, live. It takes up to a minute.';
         const fit = s === 'shortlisted' ? Math.max(0, ...t.candidates.filter(k => k.challenge_id === newest.id).map(k => k.score || 0)) : 100;
-        if (fit < 60) return `${jira ? 'The shortlist is a comment in Jira. ' : ''}Nobody fits this problem well: ${open.replace('Open', 'open')} and press Open it to students.`;
+        if (fit < 60) return `${jira ? 'The answer is a comment in Jira. ' : ''}Nobody fits this problem well: ${open.replace('Open', 'open')} and press Open it to students.`;
         if (jira && s === 'shortlisted') return `The shortlist is a comment on ${esc(jira.issue_key)} now. Its link opens the page where you tick whom to invite.`;
         if (onIndex() && document.body.dataset.view === 'jira' && !t.jira_links.some(l => l.issue_key === 'FAC-16')) return 'Next: FAC-16, a very different problem. Open it and add the label too.';
         if (s === 'briefed') return `${open} and press Find solvers.`;
@@ -267,15 +267,17 @@
   /** The links in the bar that do more than open a page. */
   async function run(what) {
     const w = await trial.ready, t = w.tables(), fac = t.programs.filter(p => p.challenge_id && p.status === 'open').pop();
+    if ((what === 'fill' || what === 'feedback') && onIndex()) await IB.refreshPrograms();   // right after signing up the page may still be loading the new team
     if (what === 'student') return start('student', fac && 'p-' + fac.id);
     if (what === 'company') return start('company', 'challenges');
     if (!onIndex()) { location.href = HERE + 'index.html#programs'; return; }
     if (what === 'team') { IB.openWorkspace('p001'); setTab('programs', 'discussions'); return; }
     IB.openWorkspace(fac.id);
     setTab('programs', what === 'fill' ? 'submissions' : 'feedback');
-    for (let i = 0; what === 'fill' && i < 40; i++) {
+    for (let i = 1; what === 'fill' && i < 60; i++) {
       const f = document.getElementById('ws-sub-form');
-      if (f) { f.querySelector('#ws-sub-title').value = w.sampleEntry.title; f.querySelector('#ws-sub-desc').value = w.sampleEntry.description; f.scrollIntoView({ block: 'center' }); return; }
+      if (f && f.offsetParent) { f.querySelector('#ws-sub-title').value = w.sampleEntry.title; f.querySelector('#ws-sub-desc').value = w.sampleEntry.description; f.scrollIntoView({ block: 'center' }); return; }
+      if (i % 10 === 0) { IB.openWorkspace(fac.id); setTab('programs', 'submissions'); }
       await new Promise(r => setTimeout(r, 100));
     }
   }

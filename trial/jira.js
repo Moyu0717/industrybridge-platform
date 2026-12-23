@@ -48,7 +48,9 @@ export function createJira({ rest, store, one, set, cand, me, agents, addJob, sa
 
   /* ---- the triggers ---- */
   function onWrite(table, op, row, before) {
-    if (table === 'challenges' && op === 'UPDATE' && before.status !== row.status && ['briefed', 'shortlisted', 'invited', 'selecting', 'engaged'].includes(row.status)) queue(row.id, row.status, `${row.status}:${row.id}:${stamp()}`);
+    if (table === 'challenges' && op === 'UPDATE' && before.status === 'scouting' && row.status === 'briefed') {   // the search was cut short: say so, and do not start it again by itself
+      if (link(row.id)) comment(link(row.id).issue_key, 'IndustryBridge expert shortlist\nThe free AI models are busy, so there is no shortlist yet. Open the problem in a minute and press Find solvers.', 'IndustryBridge');
+    } else if (table === 'challenges' && op === 'UPDATE' && before.status !== row.status && ['briefed', 'shortlisted', 'invited', 'selecting', 'engaged'].includes(row.status)) queue(row.id, row.status, `${row.status}:${row.id}:${stamp()}`);
     if (table === 'proposals') {
       const said = ['approach', 'cost_rm', 'weeks', 'support_months', 'ip_terms', 'payment_terms', 'team'];
       if (row.status === 'submitted' && (op === 'INSERT' || before.status === 'withdrawn' || said.some(k => before[k] !== row[k]))) queue(row.challenge_id, 'bid', `bid:${row.id}:${stamp()}`, { proposal_id: row.id });
