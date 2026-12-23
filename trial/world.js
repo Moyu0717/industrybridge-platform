@@ -31,7 +31,8 @@ export function keyOf(...parts) {
 
 /**
  * data:     { schema, common: {table: rows}, people: {company|student|organiser: {user, tables}}, bids, rules }
- * recorded: { at, llm: {key: {json, provider, model, ms, at}}, search: {key: rows}, story: {company|organiser: {table: rows}} }
+ * recorded: { at, llm: {key: {json, provider, model, ms, at}}, search: {key: rows}, story: {company|organiser: {table: rows}},
+ *             log: {company|organiser: [activity]} }
  * kv:       { get(k), set(k, v), del(k) } text storage shared by the tabs of this browser
  * net:      { url, key, fetch } the public addresses a trial may call: agent-llm and ib-match, nothing else
  */
@@ -51,6 +52,8 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     const r = kv.get(REV);
     if (tables && r === rev) return;
     fresh();
+    // the jury page opens on the newest program: here the one with entries to judge
+    if (kind === 'organiser') for (const g of tables.programs) if (!tables.submissions.some(s => s.program_id === g.id)) g.created_at = '2026-11-01T00:00:00+00:00';
     tables.app_settings = [{ key: 'site_url', value: site }];
     rev = r;
     const mine = JSON.parse(kv.get(DB) || '{}');
@@ -355,8 +358,16 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   }
 
   /* ---------------- the outside: the public model router and the expert search ---------------- */
-  const say = (agent, text, extra = {}) => { const a = { at: now(), agent, text, ...extra }; activity.push(a); onActivity(a); };
-  const activity = [];
+  const LOG = 'ib-trial-log';
+  const activity = [];   // what this tab saw; history() is what every tab of this trial saw
+  function say(agent, text, extra = {}) {
+    const a = { at: now(), agent, text, ...extra };
+    activity.push(a);
+    kv.set(LOG, JSON.stringify([...mineLog(), a].slice(-60)));
+    onActivity(a);
+  }
+  const mineLog = () => { try { return JSON.parse(kv.get(LOG) || '[]'); } catch (e) { return []; } };
+  const history = () => [...((recorded.log && recorded.log[kind]) || []), ...mineLog()];
   let active = 0; const line = [];
   async function gate(fn) {   // at most three model calls at a time, as on the server
     if (active >= 3) await new Promise(r => line.push(r));
@@ -433,6 +444,8 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       if (BACK[job.kind]) rest.update('challenges', c => c.id === p.challenge_id && STEP_JOB[c.status] === job.kind, { status: BACK[job.kind] });
       if (job.kind === 'project.start') {   // the planner's own fallback milestones
         await def.run(p, { ...ctx, llm: async () => ({ json: { milestones: [] } }) }).catch(() => {});
+        say(def.name, 'used its three standard milestones: the free AI models are busy right now', { how: 'busy' });
+        throw e;
       }
       const why = e.attempts ? BUSY : 'This step did not finish. Please try again.';
       if (job.kind === 'program.design') set('ai_plans', p.plan_id, { status: 'failed', error: why });
@@ -499,5 +512,5 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   }
 
   sync();
-  return { answer, session, person, me, rest, bridge, store, activity, wake, cand, isDemo, addJob, tables: () => { sync(); return tables; }, idle: async () => { while (busy || saving || store.get('jobs').some(j => ['queued', 'running'].includes(j.status))) await sleep(20); } };
+  return { answer, session, person, me, rest, bridge, store, activity, history, wake, cand, isDemo, addJob, tables: () => { sync(); return tables; }, idle: async () => { while (busy || saving || store.get('jobs').some(j => ['queued', 'running'].includes(j.status))) await sleep(20); } };
 }

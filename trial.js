@@ -1,0 +1,239 @@
+/* IndustryBridge · one-click trial: "Try it without an account".
+ *
+ * A visitor picks company, student or organiser and gets the site as that demo person would see it. The pages do not
+ * change: this file only answers their database requests from a sample kept in this browser (trial/world.js).
+ *  - Nothing is written to the server, no email is sent, a real sign-in stays untouched.
+ *  - The agents are the ones the server runs. The sample story replays recorded answers; whatever the visitor adds or
+ *    changes is answered live by the public model router.
+ *  - A bar at the bottom always says that this is a trial, what to try next and how to leave.
+ * Load it right after api.js. Links for the README: index.html?trial=company | student | organiser
+ */
+(function () {
+  const CFG = window.IB_SUPABASE || {};
+  if (!CFG.url || (window.IB && IB.trial)) return;
+  const HERE = new URL('.', document.currentScript.src).href;
+  const KEY = 'ib-trial', KEYS = ['ib-trial-db', 'ib-trial-rev', 'ib-trial-log'];
+  const PEOPLE = {
+    company: { label: 'Company', who: 'Nadia Ismail', home: 'challenges', role: 'client', icon: 'M4 21V9l6 4V9l6 4V5h4v16z',
+      line: 'Three bids are in for a factory problem. Compare them, bargain, pick one. Then post a problem of your own.' },
+    student: { label: 'Student', who: 'Aina Sofea', home: 'discover', role: 'student', icon: 'M2 9l10-5 10 5-10 5zM6 11.5V16c3 3 9 3 12 0v-4.5M22 9v6',
+      line: 'Find a hackathon, sign up, plan the work and walk into the Meetup Hall.' },
+    organiser: { label: 'Organiser', who: 'Melaka Factory Futures Network', home: 'studio-plan', role: 'client', icon: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8',
+      line: 'Turn one line into a full hackathon, and let five AI judges read the entries.' },
+  };
+  const kv = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const onIndex = () => /\/(index\.html)?$/.test(location.pathname);
+
+  /* ---------------- on, off ---------------- */
+  function start(kind) {
+    if (!PEOPLE[kind]) return;
+    if (!kv.get(KEY)) kv.set('ib-trial-role', kv.get('ib-role') || '');   // the real account's last role, put back when leaving
+    KEYS.forEach(kv.del);
+    kv.set(KEY, kind); kv.set('ib-role', PEOPLE[kind].role);
+    open(PEOPLE[kind].home);
+  }
+  function stop() {
+    KEYS.forEach(kv.del); kv.del(KEY);
+    const was = kv.get('ib-trial-role'); was ? kv.set('ib-role', was) : kv.del('ib-role');
+    kv.del('ib-trial-role');
+    open('signin');
+  }
+  function open(view) {
+    if (onIndex()) { history.replaceState(null, '', location.pathname + '#' + view); location.reload(); } else location.href = 'index.html#' + view;
+  }
+
+  // a link such as index.html?trial=company starts the trial
+  const ask = new URLSearchParams(location.search).get('trial');
+  if (PEOPLE[ask]) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    if (kv.get(KEY) !== ask) { window.IB = window.IB || {}; IB.trial = { on: false, kind: null, start, stop }; start(ask); return; }
+  }
+  const kind = PEOPLE[kv.get(KEY)] ? kv.get(KEY) : null;
+  window.IB = window.IB || {};
+  const trial = IB.trial = { on: !!kind, kind, start, stop, ready: null };
+
+  /* ---------------- the sample answers instead of the server ---------------- */
+  if (kind) {
+    const real = window.fetch.bind(window);
+    const json = f => real(HERE + 'trial/' + f).then(r => { if (!r.ok) throw new Error('Could not load the trial. Refresh the page.'); return r.json(); });
+    trial.ready = Promise.all([import(HERE + 'trial/world.js'), json('data.json'), json('recorded.json')]).then(([m, data, recorded]) => {
+      const w = m.createWorld({ data, recorded, kind, kv, net: { url: CFG.url.replace(/\/$/, ''), key: CFG.key, fetch: real }, locks: navigator.locks || null, site: HERE, onActivity: a => bar.tell(a) });
+      w.wake();
+      return w;
+    });
+    trial.ready.catch(e => { console.error('trial', e); bar.tell({ agent: 'Trial', text: 'could not load. Refresh the page.', how: 'busy' }); });
+
+    window.fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (!url.startsWith(CFG.url)) return real(input, init);
+      const w = await trial.ready, o = init || {}, from = typeof input === 'object' && input.headers ? input : {};
+      const headers = Object.fromEntries(new Headers(o.headers || from.headers || {}));
+      const method = (o.method || from.method || 'GET').toUpperCase();
+      let body = o.body ?? null;
+      if (body === null && from.text && method !== 'GET' && method !== 'HEAD') body = await from.text();
+      if (typeof body === 'string' && body) { try { body = JSON.parse(body); } catch (e) {} }
+      const r = await w.answer(method, url.slice(CFG.url.replace(/\/$/, '').length), headers, body);
+      return new Response(r.body == null || method === 'HEAD' ? null : JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json', ...(r.headers || {}) } });
+    };
+    // signed in as the demo person; the real session keeps its own storage key and is not read
+    if (window.supabase) {
+      const make = window.supabase.createClient;
+      const session = {
+        async getItem(k) { return /-user$|code-verifier/.test(k) ? null : JSON.stringify((await trial.ready).session()); },
+        async setItem() {},
+        async removeItem(k) { if (k === 'ib-trial-auth') stop(); },   // "Sign out" leaves the trial
+      };
+      window.supabase = Object.assign({}, window.supabase, { createClient: (url, key, o) => make(url, key, { ...o, auth: { persistSession: true, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'ib-trial-auth', storage: session } }) });
+    }
+  }
+
+  /* ---------------- look: the site's own colours ---------------- */
+  const css = `
+  .tr-open{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin-top:10px;padding:0 18px;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 14px/1.2 inherit;font-family:inherit;cursor:pointer;opacity:.92}
+  .tr-open:hover{opacity:1;background:rgba(255,255,255,.1)}
+  .tr-small{margin:7px 0 0;font-size:12.5px;line-height:1.45;opacity:.72;text-align:center}
+  dialog.tr-dlg{border:0;padding:0;border-radius:20px;width:min(760px,calc(100vw - 28px));max-height:calc(100dvh - 40px);overflow:auto;background:#fff;color:#121210;box-shadow:0 30px 80px rgba(20,20,15,.35);font-family:"Inter","Segoe UI",system-ui,sans-serif;font-size:14.5px;line-height:1.5}
+  dialog.tr-dlg::backdrop{background:rgba(18,18,16,.55)}
+  .tr-in{padding:26px 26px 24px}
+  .tr-in h2{font:700 24px/1.15 "Inter Tight","Inter",system-ui,sans-serif;letter-spacing:-.025em;margin:0 40px 6px 0;color:#121210}
+  .tr-in p{margin:0 0 14px;color:#55554f}
+  .tr-x{position:absolute;top:14px;right:14px;width:38px;height:38px;border:0;border-radius:50%;background:#efefea;font-size:20px;line-height:1;cursor:pointer;color:#121210}
+  .tr-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .tr-pick button{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;padding:18px;border:1px solid #d3d3cc;border-radius:14px;background:#fafaf8;color:#121210;font:inherit;cursor:pointer}
+  .tr-pick button:hover,.tr-pick button:focus-visible{border-color:#5c7a2c;background:#fff;box-shadow:0 0 0 3px rgba(111,138,58,.16);outline:0}
+  .tr-pick svg{width:26px;height:26px;fill:none;stroke:#5c7a2c;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+  .tr-pick b{font:650 17px/1.2 "Inter Tight","Inter",system-ui,sans-serif}
+  .tr-pick span{font-size:13px;line-height:1.45;color:#55554f}
+  .tr-bar{position:fixed;left:0;right:0;bottom:0;z-index:900;background:#0b0b0a;color:#f4f5f3;display:flex;align-items:center;gap:14px;padding:9px max(16px,env(safe-area-inset-right)) calc(9px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));font:500 13.5px/1.4 "Inter","Segoe UI",system-ui,sans-serif}
+  .tr-tag{flex:none;font-weight:600;color:#121210;background:#c3d697;border-radius:999px;padding:4px 11px;font-size:12.5px}
+  .tr-next{flex:1;min-width:0;color:#e9eae4}
+  .tr-next a{color:#c3d697;font-weight:600;text-underline-offset:3px}
+  .tr-next i{font-style:normal;color:#a9aba2}
+  .tr-bar button{flex:none;height:34px;padding:0 13px;border-radius:999px;border:1px solid #4a4c44;background:transparent;color:#f4f5f3;font:600 12.5px/1 inherit;font-family:inherit;cursor:pointer}
+  .tr-bar button:hover{border-color:#c3d697}
+  .tr-bar button:focus-visible,.tr-open:focus-visible,.tr-x:focus-visible{outline:2px solid #7d9a45;outline-offset:2px}
+  .tr-log{list-style:none;margin:0;padding:0}
+  .tr-log li{padding:11px 0;border-top:1px solid #e4e4df;color:#3b3b36}
+  .tr-log b{color:#121210}
+  .tr-how{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;margin-left:6px;background:#efefea;color:#55554f;white-space:nowrap}
+  .tr-how.live{background:rgba(111,138,58,.16);color:#48621f}.tr-how.busy{background:rgba(190,130,30,.16);color:#8a540a}
+  .tr-mail{white-space:pre-wrap;overflow-wrap:anywhere;background:#fafaf8;border:1px solid #e4e4df;border-radius:12px;padding:14px;margin-top:9px;color:#3b3b36;font-size:13.5px}
+  .tr-act{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .tr-act button,.tr-act a{min-height:40px;display:inline-flex;align-items:center;padding:0 16px;border-radius:999px;border:1px solid #d3d3cc;background:#fff;color:#121210;font:600 13.5px/1 inherit;font-family:inherit;cursor:pointer;text-decoration:none}
+  @media (max-width:640px){.tr-pick{grid-template-columns:1fr}.tr-pick button{display:grid;grid-template-columns:26px 1fr;column-gap:13px;row-gap:2px;padding:14px}.tr-pick svg{grid-row:1/3}.tr-in{padding:22px 18px 20px}
+    .tr-bar{flex-wrap:wrap;gap:7px 9px;padding-top:8px}.tr-tag{order:1}.tr-bar button{order:2;height:32px;padding:0 11px}.tr-tag{margin-right:auto}.tr-next{order:3;flex:1 0 100%;font-size:13px}}
+  #ib-agents-launcher{bottom:calc(18px + var(--trial-bar,0px))!important}
+  @media print{.tr-bar{display:none}}`;
+
+  function dialog(html, label) {
+    const d = document.createElement('dialog');
+    d.className = 'tr-dlg'; d.setAttribute('aria-label', label);
+    d.innerHTML = `<div class="tr-in"><button type="button" class="tr-x" aria-label="Close">×</button>${html}</div>`;
+    d.querySelector('.tr-x').onclick = () => d.close();
+    d.addEventListener('click', e => { if (e.target === d) d.close(); });
+    d.addEventListener('close', () => d.remove());
+    document.body.appendChild(d);
+    d.showModal();
+    return d;
+  }
+  function choose() {
+    const d = dialog(`<h2>${kind ? 'Switch to another side' : 'Who would you like to be?'}</h2>
+      <p>Made-up people and sample data, kept in this browser. No account, and no email is sent to anyone.${kind ? ' Switching starts that side from the beginning.' : ''}</p>
+      <div class="tr-pick">${Object.entries(PEOPLE).map(([k, p]) => `<button type="button" data-kind="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p.icon}"/></svg><b>${p.label}</b><span>${p.line}</span></button>`).join('')}</div>`, 'Choose a side for the trial');
+    d.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => start(b.dataset.kind));
+  }
+  trial.choose = choose;
+
+  /* ---------------- the bar: what this is, what to try next, what the agents just did ---------------- */
+  const HOW = { live: 'live answer', recorded: 'recorded answer', rule: 'demo rule', note: '', busy: 'busy' };
+  const NAMES = { scoper: 'Scoper', matchmaker: 'Matchmaker', guardian_messenger: 'Messenger', messenger: 'Messenger', proposal_analyst: 'Proposal Analyst', project_planner: 'Project Planner', program_designer: 'Program Designer', jury_panel: 'AI jury' };
+  const nameOf = a => NAMES[a.agent] || a.agent;
+  const bar = {
+    el: null, hold: 0,
+    async next() {
+      if (!this.el || Date.now() < this.hold) return;
+      const w = await trial.ready.catch(() => null);
+      if (!w) return;
+      const html = hint(w);
+      const box = this.el.querySelector('.tr-next');
+      if (box.innerHTML !== html) box.innerHTML = html;
+    },
+    tell(a) {
+      if (!this.el || a.how === 'note') return;
+      this.hold = Date.now() + 6000;
+      this.el.querySelector('.tr-next').innerHTML = `<b>${esc(nameOf(a))}:</b> ${esc(a.text)}`;
+      clearTimeout(this.t); this.t = setTimeout(() => this.next(), 6100);
+    },
+  };
+  const link = (href, text, tab) => `<a href="${href}"${tab ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
+  const at = v => (onIndex() ? '' : 'index.html') + '#' + v;
+  /** One line: the next thing worth trying, from the state of the sample. */
+  function hint(w) {
+    const t = w.tables();
+    if (kind === 'company') {
+      const own = t.challenges.filter(c => c.owner_id === w.me && c.code !== 'CH001'), c = t.challenges.find(x => x.code === 'CH001');
+      const newest = own[own.length - 1], room = 'challenge.html?ch=CH001';
+      if (newest && newest.status !== 'draft') {
+        const s = newest.status, open = link(at('challenges'), 'Open your problem');
+        if (/ing$/.test(s) && s !== 'receiving' && s !== 'negotiating' && s !== 'selecting') return 'The agents are working on your own problem, live. It takes up to a minute.';
+        if (s === 'briefed') return `${open} and press Find solvers.`;
+        if (s === 'shortlisted') return `${open}. Real experts are only shown here: just the ones marked “demo” can be invited.`;
+        if (s === 'invited') { const i = t.invitations.find(x => x.sent_at && (t.candidates.find(k => k.id === x.candidate_id) || {}).challenge_id === newest.id); return i ? `Invited. ${link(`challenge.html?inv=${i.candidate_id}&k=trial`, 'Answer as that solver', true)} and send a bid.` : 'Invited.'; }
+      }
+      if (c.status === 'receiving') return `Three bids are in for CH001. ${link(at('challenges'), 'Open it')} and press Compare the bids.`;
+      if (c.status === 'comparing') return 'The Proposal Analyst is reading the three bids.';
+      if (c.status === 'selecting') return `Now bargain or pick a bid in the ${link(room, 'Bid Room')}.`;
+      if (c.status === 'negotiating') return `The solver answers your counter-offer in the ${link(room, 'Bid Room')}. Then accept a bid.`;
+      if (c.status === 'engaged') return `Picked. The milestones are in ${link(at('challenges'), 'My challenges')}. Now post a problem of your own: the agents answer it live.`;
+      return `${link(at('challenges'), 'My challenges')} shows the sample problem.`;
+    }
+    if (kind === 'organiser') {
+      const mine = t.ai_plans.filter(p => p.brief && p.status === 'generating');
+      if (mine.length) return 'The agents are writing your program, live. It takes about a minute.';
+      if (t.jobs.some(j => j.kind === 'jury.panel' && ['queued', 'running'].includes(j.status))) return 'Five AI judges are scoring, then they debate one round.';
+      if (t.ai_plans.length <= 1 && !t.ai_plans.some(p => p.program_id)) return `Write one line in ${link(at('studio-plan'), 'Program plan')} and get a whole hackathon, or open the one already there.`;
+      if (t.ai_jury_reviews.length < 3) return `Next: the ${link(at('jury'), 'Jury panel')}. Ask the AI jury about an entry it has not read yet.`;
+      return `Seen the verdicts? The final call is yours in the ${link(at('jury'), 'Jury panel')}.`;
+    }
+    const mine = t.team_members.filter(m => m.user_id === w.me && t.programs.some(p => p.id === m.program_id && p.status === 'open'));
+    if (mine.length < 2) return `Open “Halal Supply Chain Hack” in ${link(at('discover'), 'Discover')} and sign up.`;
+    if (!t.tasks.length) return `You are in. Add a first task in the ${link(at('planner'), 'Planner')}.`;
+    return `Look for a team in the ${link(at('hall'), 'Meetup Hall')}.`;
+  }
+  async function log() {
+    const w = await trial.ready, list = w.history().slice().reverse();
+    const d = dialog(`<h2>What happened in this trial</h2>
+      <p>The agents are the ones that run on the live site. The sample story replays answers recorded from the same models; anything you add or change is answered live. Nothing is written to the server.</p>
+      ${list.length ? `<ul class="tr-log">${list.map((a, i) => `<li><b>${esc(nameOf(a))}</b> ${esc(a.text)}${HOW[a.how] ? `<span class="tr-how ${a.how}">${HOW[a.how]}</span>` : ''}${a.mail ? `<br><button type="button" class="tr-how" data-mail="${i}" style="margin:6px 0 0;border:0;cursor:pointer;padding:5px 11px">Read the email</button>` : ''}</li>`).join('')}</ul>` : '<p>Nothing yet.</p>'}
+      <div class="tr-act"><button type="button" data-a="again">Start this side over</button><button type="button" data-a="leave">Leave the trial</button></div>`, 'What happened in this trial');
+    d.querySelectorAll('[data-mail]').forEach(b => b.onclick = () => { const m = list[b.dataset.mail].mail; const x = document.createElement('div'); x.className = 'tr-mail'; x.textContent = `To: ${m.to}\nSubject: ${m.subject}\n\n${m.text}`; b.replaceWith(x); });
+    d.querySelector('[data-a=again]').onclick = () => start(kind);
+    d.querySelector('[data-a=leave]').onclick = stop;
+  }
+
+  function mount() {
+    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    const slot = document.getElementById('trial-slot');
+    if (slot && !kind) {
+      slot.innerHTML = '<button type="button" class="tr-open" id="trial-open">Try it without an account</button><p class="tr-small">Look around as a company, a student or an organiser. Sample data, no sign-up.</p>';
+      slot.firstElementChild.onclick = choose;
+    }
+    if (!kind) return;
+    const el = bar.el = document.createElement('div');
+    el.className = 'tr-bar'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Trial');
+    el.innerHTML = `<span class="tr-tag">Trial · ${PEOPLE[kind].label}</span><span class="tr-next" aria-live="polite">Loading the sample…</span><button type="button" data-t="log">What happened</button><button type="button" data-t="switch">Switch</button><button type="button" data-t="leave">Leave</button>`;
+    el.querySelector('[data-t=log]').onclick = log;
+    el.querySelector('[data-t=switch]').onclick = choose;
+    el.querySelector('[data-t=leave]').onclick = stop;
+    document.body.appendChild(el);
+    const room = () => { document.body.style.paddingBottom = el.offsetHeight + 'px'; document.documentElement.style.setProperty('--trial-bar', el.offsetHeight + 'px'); };
+    room(); addEventListener('resize', room);
+    bar.next(); setInterval(() => bar.next(), 1500);
+  }
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', mount) : mount();
+})();

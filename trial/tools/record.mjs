@@ -12,13 +12,15 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 export const memory = (m = new Map()) => ({ get: k => m.get(k) ?? null, set: (k, v) => m.set(k, v), del: k => m.delete(k), copy: () => memory(new Map(m)) });
 
-export async function recordAll({ data, net, pace = 1, say = console.log }) {
-  const out = { at: new Date().toISOString().slice(0, 16), llm: {}, search: {}, story: {} };
-  const onLive = (what, key, value) => { out[what][key] = value; };
+export async function recordAll({ data, net, pace = 1, say = console.log, keep = {}, onPart = () => {} }) {
+  const out = { at: new Date().toISOString().slice(0, 16), llm: { ...keep.llm }, search: { ...keep.search }, story: {}, log: {} };
+  const onLive = (what, key, value) => { out[what][key] = value; onPart(out); };
   // answers recorded a moment ago are replayed when the same question comes again
   const open = (kind, kv) => createWorld({ data, recorded: { ...out, at: undefined, story: {} }, kind, kv, net, onLive, pace,
     onActivity: a => say(`  ${a.agent}: ${a.text}${a.detail ? ' (' + a.detail + ')' : ''}`) });
   const must = (ok, what) => { if (!ok) throw new Error('the story broke: ' + what); };
+  // the visitor meets these lines as a recording, whatever they were when the story ran
+  const asRecorded = list => list.map(a => a.how === 'live' ? { ...a, how: 'recorded', text: `recorded answer from ${a.model}` } : a);
   const snapshot = (w, names) => Object.fromEntries(names.map(t => [t, structuredClone(w.tables()[t])]));
 
   /* ---- the company: CH001 up to three bids in ---- */
@@ -44,9 +46,10 @@ export async function recordAll({ data, net, pace = 1, say = console.log }) {
   await rpc('challenge_invite', { p_ch: ch.id, p_track: 'partner', p_candidates: ['DP01', 'DP02'].map(by).map(k => k.id) }); must(status() === 'invited', 'companies not invited');
   for (const b of data.bids) {
     w.bridge.submitBid({ inv: by(b.candidate_ref).id, approach: `${b.approach} Payment: ${b.payment_terms}.`, weeks: b.weeks, cost_rm: b.cost_rm, team: b.team, ip_terms: b.ip_terms,
-      support_months: b.support_months, payment_terms: /upfront/.test(b.payment_terms) ? 'one payment' : 'by milestone', students: b.students ? `${b.students} final-year students` : null });
+      support_months: b.support_months, payment_terms: /upfront/.test(b.payment_terms) ? 'one payment' : 'by milestone' });
   }
   await w.idle(); must(status() === 'receiving', 'no bids');
+  out.log.company = asRecorded(w.activity);
   out.story.company = snapshot(w, ['challenges', 'challenge_briefs', 'candidates', 'invitations', 'proposals', 'agent_runs']);
   say('compare'); await rpc('challenge_compare', { p_ch: ch.id }); must(status() === 'selecting', 'no comparison');
   for (const b of data.bids) {   // one plan per possible winner
@@ -66,7 +69,9 @@ export async function recordAll({ data, net, pace = 1, say = console.log }) {
     say('jury: ' + s.title); await rpc('request_jury', { p_submission: s.id });
     const r = w.store.get('ai_jury_reviews').find(x => x.submission_id === s.id);
     must(r && r.judges.length === 5, 'jury incomplete');
-    if (i === 0) out.story.organiser = snapshot(w, ['ai_plans', 'ai_jury_reviews', 'scores', 'agent_runs']);   // the first verdict is there already; the visitor asks for the others
+    if (i > 0) continue;
+    out.log.organiser = asRecorded(w.activity);
+    out.story.organiser = snapshot(w, ['ai_plans', 'ai_jury_reviews', 'scores', 'agent_runs']);   // the first verdict is there already; the visitor asks for the others
   }
   return out;
 }
@@ -75,7 +80,11 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   const data = JSON.parse(fs.readFileSync(path.join(root, 'trial/data.json'), 'utf8'));
   const win = {};
   vm.runInNewContext(fs.readFileSync(path.join(root, 'supabase-config.js'), 'utf8'), { window: win });
-  const out = await recordAll({ data, net: { url: win.IB_SUPABASE.url, key: win.IB_SUPABASE.key, fetch } });
+  // Every answer is written down at once: if a later step fails, the next run (PART=file) goes on from there.
+  const part = process.env.PART || path.join(root, 'trial/recorded.part.json');
+  const keep = fs.existsSync(part) ? JSON.parse(fs.readFileSync(part, 'utf8')) : {};
+  const out = await recordAll({ data, net: { url: win.IB_SUPABASE.url, key: win.IB_SUPABASE.key, fetch }, keep, onPart: o => fs.writeFileSync(part, JSON.stringify({ llm: o.llm, search: o.search })) });
   fs.writeFileSync(path.join(root, 'trial/recorded.json'), JSON.stringify(out));
+  fs.rmSync(part, { force: true });
   console.log(`recorded ${Object.keys(out.llm).length} model answers and ${Object.keys(out.search).length} searches`);
 }
