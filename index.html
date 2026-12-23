@@ -3041,13 +3041,17 @@ function setRole(r){
   renderCards();
   fitTopbar();
 }
+/* A shared link (e.g. #p-P001) opened while signed out: remember it, and open it after sign-in.
+   localStorage, not sessionStorage, because the email link opens in a new tab. Kept for one hour. */
+function keepAfter(h){if(!h||h==='signin')return;try{localStorage.setItem('ib-after',JSON.stringify({h,t:Date.now()}))}catch(e){}}
+function takeAfter(){try{const a=JSON.parse(localStorage.getItem('ib-after')||'null');localStorage.removeItem('ib-after');return a&&Date.now()-a.t<36e5?a.h:null}catch(e){return null}}
 function go(v){route(v);try{if(location.hash.slice(1)!==v)location.hash=v}catch(e){}}
 function route(v=location.hash.slice(1)){
   if(!v)v=role?HOME[role]:'signin';
   let evp=null;
   if(v.startsWith('p-')){evp=ALL.find(p=>p.id===v.slice(2));v=evp?'event':'discover'}
   if(!VIEWS.includes(v)||(v==='event'&&!evp))v='discover';
-  if(v!=='signin'&&!role){if(MEETUP)setRole('student');else{v='signin';evp=null}}
+  if(v!=='signin'&&!role){if(MEETUP)setRole('student');else{keepAfter(location.hash.slice(1));v='signin';evp=null}}
   if(v==='signin'&&role&&!MEETUP){v=HOME[role];try{history.replaceState(null,'','#'+v)}catch(e){}}
   // a page the active role can't use: switch to another role you hold that can, else open your home page
   if(v!=='signin'&&VIEW_ROLES[v]&&!VIEW_ROLES[v].includes(role)){
@@ -3102,10 +3106,12 @@ async function startAuth(){
   if(MEETUP){route();return}
   try{if(!window.IB?.api)throw new Error('Could not load the sign-in service. Check your connection and refresh.');await loadMe()}
   catch(e){ME=null;MY_ROLES=[];signinMsg(e.message,true)}
-  enterAs(false);route();
+  enterAs(false);
+  if(role){const a=takeAfter();if(a)try{history.replaceState(null,'','#'+a)}catch(e){}}
+  route();
   if(!window.IB?.api)return;
   IB.api.onAuth(async ev=>{
-    if(ev==='SIGNED_IN'&&!ME){try{await loadMe();enterAs(true);go(HOME[role]||'signin')}catch(e){signinMsg(e.message,true)}}
+    if(ev==='SIGNED_IN'&&!ME){try{await loadMe();enterAs(true);go(role&&takeAfter()||HOME[role]||'signin')}catch(e){signinMsg(e.message,true)}}
     else if(ev==='SIGNED_OUT'){ME=null;MY_ROLES=[];role=null;BM.reset();go('signin')}
   });
 }
