@@ -1458,14 +1458,11 @@ var LlmError = class extends Error {
     this.attempts = attempts;
     this.code = code;
   }
-  attempts;
-  code;
 };
 var Gate = class {
   constructor(n) {
     this.n = n;
   }
-  n;
   active = 0;
   waiting = [];
   async run(fn) {
@@ -2015,7 +2012,6 @@ var MemoryStore = class {
   constructor(now = Date.now) {
     this.now = now;
   }
-  now;
   calls = [];
   cache = /* @__PURE__ */ new Map();
   async logCall(row) {
