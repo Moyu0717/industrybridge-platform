@@ -17,7 +17,7 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   const used = { llm: new Set(), search: new Set() };
   const onLive = (what, key, value) => { out[what][key] = value; used[what].add(key); onPart(out); };
   // answers recorded a moment ago are replayed when the same question comes again
-  const open = (kind, kv) => createWorld({ data, recorded: { ...out, at: undefined, story: {} }, kind, kv, net, onLive, onReplay: (what, key) => used[what].add(key), pace,
+  const open = (kind, kv, story = {}) => createWorld({ data, recorded: { ...out, at: undefined, story }, kind, kv, net, onLive, onReplay: (what, key) => used[what].add(key), pace,
     onActivity: a => say(`  ${a.agent}: ${a.text}${a.detail ? ' (' + a.detail + ')' : ''}`) });
   const must = (ok, what) => { if (!ok) throw new Error('the story broke: ' + what); };
   // the visitor meets these lines as a recording, whatever they were when the story ran
@@ -57,12 +57,13 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   out.log.company = asRecorded(w.activity);
   out.story.company = earlier(snapshot(w, ['challenges', 'challenge_briefs', 'candidates', 'invitations', 'proposals', 'agent_runs', 'jira_connections', 'jira_links', 'jira_events', 'trial_jira']));
   say('a work item gets the label');
-  const w1 = open('company', kv.copy()), took = await w1.jira.addLabel('FAC-15'); await w1.idle();
+  const w1 = open('company', memory(), out.story), took = await w1.jira.addLabel('FAC-15'); await w1.idle();
   const fac = w1.store.get('challenges').find(c => c.title === w1.jira.items().find(i => i.key === 'FAC-15').title);
   must(took.ok && fac && fac.status === 'shortlisted', 'FAC-15: ' + (fac ? fac.status : took.message));
   const lim = w1.store.get('candidates').find(k => k.challenge_id === fac.id && code(k) === 'DX01');   // the visitor's likely next step
   must(lim, 'DX01 is not on the shortlist of FAC-15');
   await w1.answer('POST', '/rest/v1/rpc/challenge_invite', {}, { p_ch: fac.id, p_track: 'research', p_candidates: [lim.id] }); await w1.idle();
+  must(w1.store.get('challenges').find(c => c.id === fac.id).status === 'invited', 'nobody was invited for FAC-15');
   say('compare'); await rpc('challenge_compare', { p_ch: ch.id }); must(status() === 'selecting', 'no comparison');
   for (const b of data.bids) {   // one plan per possible winner
     say('plan for ' + b.candidate_ref);

@@ -6,7 +6,7 @@
  *  - The agents are the ones the server runs. The sample story replays recorded answers; whatever the visitor adds or
  *    changes is answered live by the public model router.
  *  - A bar at the bottom always says that this is a trial, what to try next and how to leave.
- * Load it right after api.js. Links for the README: index.html?trial=company | student | organiser
+ * Load it right after api.js. Links for the README: index.html?trial=company | student | organiser, and one page of it: ?trial=company#jira
  */
 (function () {
   const CFG = window.IB_SUPABASE || {};
@@ -30,12 +30,12 @@
   const onIndex = () => /\/(index\.html)?$/.test(location.pathname);
 
   /* ---------------- on, off ---------------- */
-  function start(kind) {
+  function start(kind, view) {
     if (!PEOPLE[kind]) return;
     if (!kv.get(KEY)) kv.set('ib-trial-role', kv.get('ib-role') || '');   // the real account's last role, put back when leaving
     KEYS.forEach(kv.del);
     kv.set(KEY, kind); kv.set('ib-role', PEOPLE[kind].role);
-    open(PEOPLE[kind].home);
+    open(/^[a-z-]+$/.test(view || '') ? view : PEOPLE[kind].home);
   }
   function stop() {
     KEYS.forEach(kv.del); kv.del(KEY);
@@ -51,7 +51,7 @@
   const ask = new URLSearchParams(location.search).get('trial');
   if (PEOPLE[ask]) {
     history.replaceState(null, '', location.pathname + location.hash);
-    if (kv.get(KEY) !== ask) { window.IB = window.IB || {}; IB.trial = { on: false, kind: null, start, stop }; start(ask); return; }
+    if (kv.get(KEY) !== ask) { window.IB = window.IB || {}; IB.trial = { on: false, kind: null, start, stop }; start(ask, location.hash.slice(1)); return; }
   }
   const kind = PEOPLE[kv.get(KEY)] ? kv.get(KEY) : null;
   window.IB = window.IB || {};
