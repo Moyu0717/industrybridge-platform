@@ -83,7 +83,7 @@ function footer(){
 }
 
 /* =====================================================================  SOLVER  */
-const sigOf=d=>JSON.stringify([d.decision,d.counterOpen,d.proposal&&d.proposal.counter_price,d.proposal&&d.proposal.counter_status,d.proposal&&d.proposal.cost_rm,d.optedOut,d.milestones&&d.milestones.text]);
+const sigOf=d=>JSON.stringify([d.decision,d.counterOpen,d.proposal&&d.proposal.counter_price,d.proposal&&d.proposal.counter_status,d.proposal&&d.proposal.cost_rm,d.optedOut,d.milestones&&d.milestones.text,(d.qna||[]).map(q=>q.answer)]);
 async function loadSolver(){
   D=await call('bid',P);lastSig=sigOf(D);
   const pr=D.proposal;
@@ -102,12 +102,11 @@ function sHero(){
 function whyYou(){
   const cd=D.cand;if(!cd)return '';
   const exp=cd.solver_type!=='Partner';
-  const parts=(exp?[['Topic',cd.fit_topic,40],['Industry',cd.fit_industry,20],['Recent work',cd.fit_recent,15],['Impact',cd.fit_impact,10],['Capacity',cd.fit_capacity,10]]
-    :[['Topic',cd.fit_topic,40],['Delivery',cd.fit_industry,25],['Proof',cd.fit_impact,15]]).filter(x=>x[1]!==''&&x[1]!=null);
+  const parts=[['Topic',cd.fit_topic],['Industry',cd.fit_industry],['Recent work',cd.fit_recent],['Impact',cd.fit_impact],['Capacity',cd.fit_capacity]].filter(x=>x[1]!==''&&x[1]!=null);   // each out of 100
   return `<section class="box"><h2>Why you</h2><div class="why"><div class="score" style="background:${COL(cd.solver_type)};color:${exp?'var(--bg)':'#fff'}"><small>MATCH</small><b>${esc(num(cd.score))}</b><small>/ 100</small></div>
   <div><p style="margin-top:0"><b>${esc(cd.solver_name)}</b><br><span class="note">${esc(cd.org)}</span></p><p>${esc(cd.evidence)}</p></div></div>
-  <div class="bars">${parts.map(([l,v,m])=>`<div class="fit">${l}<span>${num(v)}/${m}</span><div class="bar"><i style="width:${Math.min(100,100*num(v)/m)}%;background:${exp?'var(--ink)':'var(--lime)'}"></i></div></div>`).join('')}</div>
-  <p class="note" style="margin-top:12px">Scored by the Matchmaker agent from your public papers, grants and projects. A person at the company chose to invite you.</p></section>`;
+  <div class="bars">${parts.map(([l,v])=>`<div class="fit">${l}<span>${num(v)}/100</span><div class="bar"><i style="width:${Math.min(100,num(v))}%;background:${exp?'var(--ink)':'var(--lime)'}"></i></div></div>`).join('')}</div>
+  <p class="note" style="margin-top:12px">Scored by the Matchmaker agent from your public papers, grants and projects. Topic counts most in the match. A person at the company chose to invite you.</p></section>`;
 }
 function brief(){
   const c=D.challenge,li=v=>split(v).map(x=>`<li>${esc(x)}</li>`).join('');
@@ -123,11 +122,12 @@ function brief(){
 function marketBox(v){const m=market();if(!m)return '';const c=D.challenge;
   return `<section class="box"><div class="panel-k">Market price</div><div class="big" style="font-size:1.45rem">${rm(m[0])} – ${rm(m[1])}</div>
   ${mktBar([{v,id:'pin'}])}<div id="vsTxt" style="margin-top:10px">${v?vsLabel(v):''}</div>${c.market_note?`<p class="note">${esc(c.market_note)} · estimated by the IndustryBridge agent</p>`:''}</section>`}
+let ASKING='';   // a question that is being typed survives a refresh of the page
 function qnaBox(){
   const q=D.qna||[];
   return `<section class="box" id="qa"><h2>Questions to the company</h2>
-  ${q.length?`<ul class="list">${q.map(x=>`<li><b>Q.</b> ${esc(x.question)}<br>${x.answer?`<b>A.</b> ${esc(x.answer)}`:'<span class="note">Waiting for an answer</span>'}</li>`).join('')}</ul>`:'<p class="note" style="margin-top:0">Ask anything before you bid. The company answers in its IndustryBridge app.</p>'}
-  <label for="qtext" style="margin-top:12px">Your question<textarea id="qtext" rows="2" maxlength="500" placeholder="e.g. Can we visit the line before the pilot?"></textarea></label>
+  ${q.length?`<ul class="list">${q.map(x=>`<li><b>Q.</b> ${esc(x.question)}<br>${x.answer?`<b>A.</b> ${esc(x.answer)}`:'<span class="note">Waiting for an answer</span>'}</li>`).join('')}</ul>`:'<p class="note" style="margin-top:0">Ask anything before you bid. The company answers here.</p>'}
+  <label for="qtext" style="margin-top:12px">Your question<textarea id="qtext" rows="2" maxlength="500" placeholder="e.g. Can we visit the line before the pilot?">${esc(ASKING)}</textarea></label>
   <div class="btns" style="margin-top:0"><button class="ghost" id="qsend">Send question</button><span class="note" id="qmsg"></span></div></section>`;
 }
 function bidSummary(title){
@@ -210,8 +210,9 @@ function wireSolver(){
   const counter=async(btn,answer,msg)=>{if(answer==='Withdraw'&&!sureClick(btn,'Tap again to withdraw'))return;busy(btn,true,msg);try{await call('respondCounter',{...P,answer},true);await load()}catch(e){busy(btn,false);err(e.message)}};
   on('cAccept',()=>counter($('cAccept'),'Accept','Accepting…'));
   on('cWithdraw',()=>counter($('cWithdraw'),'Withdraw','Withdrawing…'));
+  const qt=$('qtext');if(qt)qt.oninput=()=>{ASKING=qt.value};
   on('qsend',async()=>{const q=$('qtext').value.trim();if(!q){$('qtext').focus();return}busy($('qsend'),true,'Sending…');
-    try{await call('askQuestion',{...P,question:q},true);D.qna=(D.qna||[]).concat({question:q,answer:''});render();$('qmsg').textContent='Sent. The company sees it in its app.'}catch(e){busy($('qsend'),false);$('qmsg').textContent=e.message}});
+    try{await call('askQuestion',{...P,question:q},true);ASKING='';D.qna=(D.qna||[]).concat({question:q,answer:''});lastSig=sigOf(D);render();$('qmsg').textContent='Sent. The company sees it now.'}catch(e){busy($('qsend'),false);$('qmsg').textContent=e.message}});
   const f=$('pf');
   if(f){
     const a=$('approach'),upd=()=>{$('ac').textContent=a.value.length+'/300'};a.oninput=upd;upd();
@@ -238,7 +239,7 @@ function wireSolver(){
 }
 
 /* =====================================================================  CLIENT  */
-const cSig=d=>JSON.stringify((d.bids||[]).map(b=>[b.proposal_id,b.cost_rm,b.status,b.counter_status,b.counter_price,b.bid_round,b.ai_score]).concat([d.challenge.status,d.engagement&&d.engagement.milestones,d.jira&&[d.jira.status,!!d.jira.brief,d.jira.candidates.map(k=>[k.id,k.invited,k.response])]]));
+const cSig=d=>JSON.stringify((d.bids||[]).map(b=>[b.proposal_id,b.cost_rm,b.status,b.counter_status,b.counter_price,b.bid_round,b.ai_score]).concat([d.challenge.status,d.engagement&&d.engagement.milestones,(d.qna||[]).map(q=>[q.qna_id,q.answer]),d.jira&&[d.jira.status,!!d.jira.brief,d.jira.candidates.map(k=>[k.id,k.invited,k.response])]]));
 let CF=null; // open counter form: proposal_id
 /* A challenge that came from Jira: the person there has no login here, so the signed link also shows the brief and the shortlist. */
 let FROMJIRA=!!P.ck;const JT={track:null,ids:new Set(),asked:[]};
@@ -294,6 +295,16 @@ function cBid(b,decided){
       <p class="note">The solver gets an email (demo inbox in demo mode) and their bid page switches to your offer.</p></div>`:''}
   </div></div>`;
 }
+/* Questions from invited solvers. Only the solver who asked sees the answer (bridge_solver_view). */
+const ANS={};   // answers being typed, kept while the page refreshes
+function cQna(closed){
+  const q=D.qna||[],open=q.filter(x=>!x.answer).length;if(!q.length)return '';
+  return `<section class="box" id="cqa"><h2>Questions from solvers <span class="note" style="font-weight:400">· ${open?open+' waiting for you':'all answered'}</span></h2>
+  <ul class="list">${q.map(x=>`<li><b>${esc(x.solver_name||'A solver')}</b> asks: ${esc(x.question)}${x.answer?`<br><b>Your answer:</b> ${esc(x.answer)}`:closed?'<br><span class="note">Not answered.</span>'
+    :`<label for="a-${esc(x.qna_id)}" style="margin-top:8px">Your answer<textarea id="a-${esc(x.qna_id)}" data-ans="${esc(x.qna_id)}" rows="2" maxlength="1000">${esc(ANS[x.qna_id]||'')}</textarea></label>
+    <div class="btns" style="margin-top:8px"><button class="lime" data-answer="${esc(x.qna_id)}">Send the answer</button><span class="err" id="e-${esc(x.qna_id)}"></span></div>`}</li>`).join('')}</ul>
+  <p class="note">Only the solver who asked sees your answer.</p></section>`;
+}
 function clientPage(){
   const c=D.challenge,bids=(D.bids||[]).slice().sort((a,b)=>(num(b.ai_score)||0)-(num(a.ai_score)||0)||num(a.cost_rm)-num(b.cost_rm)),sel=bids.find(b=>b.decision==='selected'),m=market(),j=D.jira,early=j&&['draft','briefing','briefed','scouting','shortlisted','inviting'].includes(j.status)&&!bids.length;
   const pins=bids.filter(b=>!b.decision||b.decision==='selected').map(b=>({v:num(b.cost_rm),label:String(b.solver_name).replace(/^((Profesor|Prof\.) Madya |Profesor |Ts\. |Dr\. |Ir\. )+/,'').split(' ').slice(0,2).join(' ')}))
@@ -301,6 +312,7 @@ function clientPage(){
   const main=`${sel?`<div class="banner ok pop"><h2>Selected: ${esc(sel.solver_name)}</h2><p>The Bid Room is closed. ${D.engagement?esc(D.engagement.agreement_type||'')+' · '+esc(D.engagement.start_date)+' → '+esc(D.engagement.end_date):''}</p>
       ${D.engagement&&D.engagement.milestones?`<ol class="steps">${split(D.engagement.milestones).map(x=>`<li><span>${esc(x)}</span></li>`).join('')}</ol>`:''}</div>`:''}
     ${j&&JWORK[j.status]?`<div class="banner wait"><h2><span class="spin"></span> ${JWORK[j.status]}</h2><p>This page updates by itself, and each result is also a comment on ${esc(j.issue.key)}.</p></div>`:''}
+    ${cQna(!!sel)}
     ${j&&!sel?jiraPick(j)+(bids.length?'':jiraBrief(j)):''}
     ${j&&early?'':`<section class="box"><h2>Sealed bids <span class="note" style="font-weight:400">· ${bids.length} received</span></h2>
     ${m&&pins.length?mktBar(pins,true):''}
@@ -320,6 +332,9 @@ function wireClient(){
   const cs=$('csend');if(cs)cs.onclick=async()=>{busy(cs,true,'Sending…');
     try{await call('clientCounter',{...P,proposal_id:cs.dataset.id,counter_price:num($('cp').value),counter_terms:$('ct').value.trim(),counter_note:$('cn').value.trim()},true);CF=null;await load()}
     catch(e){busy(cs,false);err(e.message,'cerr')}};
+  document.querySelectorAll('[data-ans]').forEach(t=>t.oninput=()=>{ANS[t.dataset.ans]=t.value});
+  document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=async()=>{const id=b.dataset.answer,t=$('a-'+id),a=t.value.trim();if(!a){err('Please type an answer.','e-'+id);t.focus();return}busy(b,true,'Sending…');
+    try{await call('clientAnswer',{...P,qna_id:id,answer:a},true);delete ANS[id];await load()}catch(e){busy(b,false);err(e.message,'e-'+id)}});
   wireJira();
 }
 
@@ -341,7 +356,7 @@ function render(){
   if(CLIENT||(D.cand&&!['optedout','declined','bid'].includes(view)))poll=setInterval(check,5000);
 }
 async function check(){
-  if(document.hidden||(!CLIENT&&view==='bid')||(CLIENT&&CF))return;
+  if(document.hidden||(!CLIENT&&view==='bid')||(CLIENT&&CF)||(document.activeElement&&document.activeElement.tagName==='TEXTAREA'))return;   // not while someone is typing
   try{if(CLIENT){const d=await clientData();if(cSig(d)!==lastSig){D=d;lastSig=cSig(d);render()}}
     else{const d=await call('bid',P);if(sigOf(d)!==lastSig){await load();try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}}}catch(e){}
 }

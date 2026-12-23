@@ -82,6 +82,18 @@ if (LIVE) {
   await page.click('#bell-read');
   ok('company: the sample story needs no model call', v.seen.model === 0, String(v.seen.model));
   await v.shot('company');
+  // an invited expert asks, the company answers, the expert sees it without a refresh
+  const expert = await page.evaluate(async () => { const t = (await IB.trial.ready).tables(); return t.candidates.find(k => (t.experts.find(e => e.id === k.expert_id) || {}).code === 'DX01').id; });
+  const asks = await v.ctx.newPage(); asks.on('pageerror', e => v.seen.errors.push(String(e)));
+  await asks.goto(`${BASE}challenge.html?inv=${expert}&k=trial`); await asks.waitForSelector('#qtext');
+  await asks.fill('#qtext', 'Can we visit the line first?'); await asks.click('#qsend'); await asks.waitForSelector('#qmsg:has-text("Sent")');
+  await v.go('jira', '#jb-standin'); await v.go('challenges', '#og-ch-main >> text=Questions from solvers');
+  ok('company: a question from an expert is on the page of the problem', /demo expert\) asks: Can we visit the line first\?/.test(await page.textContent('#og-ch-main')));
+  await page.goto(await page.locator('#og-ch-main a:has-text("Answer in the Bid Room")').evaluate(a => a.href)); await page.waitForSelector('[data-ans]');
+  await page.click('[data-answer]'); await page.fill('[data-ans]', 'Yes, any weekday morning.'); await page.click('[data-answer]');
+  await page.waitForSelector('#cqa >> text=all answered');
+  ok('company: the expert sees the answer without a refresh', await asks.bringToFront().then(() => asks.waitForSelector('#qa >> text=Yes, any weekday morning.', { timeout: 15000 })).then(() => true, () => false));
+  await asks.close();
   await page.goto(BASE + 'challenge.html?ch=CH001');
   await page.locator('[data-accept]').first().click(); await page.locator('[data-accept]').first().click();   // asks for a second tap
   await page.waitForSelector('.tr-bar >> text=The milestones are in', { timeout: 30000 });

@@ -92,7 +92,7 @@ async function compose(event: string, input: Record<string, unknown>, ctx: Agent
     }
     case "question": {
       const q = await one("qna", `id=eq.${input.qna_id}&challenge_id=eq.${ch}&select=question`);
-      return q ? { link, text: `IndustryBridge question\nAn invited solver asks: ${plain(q.question, 800)}\nYour answer goes to everyone who was invited: ${link}` } : null;
+      return q ? { link, text: `IndustryBridge question\nAn invited solver asks: ${plain(q.question, 800)}\nAnswer it here. Only the solver who asked sees your answer: ${link}` } : null;
     }
     case "selecting": {
       const c = await one("challenges", `id=eq.${ch}&select=compare_summary`);

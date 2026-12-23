@@ -188,10 +188,10 @@
       bid_deadline: '2026-12-31', selected_proposal: '', milestones: '' }],
     cands: [
       { cand_id: 'CH001-E1', challenge_id: 'CH001', solver_type: 'Expert', solver_id: 'EXP008', solver_name: 'Profesor Madya Ts. Dr. Choo Yun Huoy', org: 'FAIX, UTeM',
-        rank: 1, score: 88, fit_topic: 36, fit_industry: 20, fit_recent: 14, fit_impact: 6, fit_capacity: 9, email_to: 'dx01@demo.industrybridge.test',
+        rank: 1, score: 88, fit_topic: 90, fit_industry: 95, fit_recent: 92, fit_impact: 72, fit_capacity: 86, email_to: 'dx01@demo.industrybridge.test',
         evidence: 'Leads a 2026 industry grant on an AI system that detects double unit mounting, misalignment and package cracks, the same defects on this line.', response: 'Sent', invited: true },
       { cand_id: 'CH001-P1', challenge_id: 'CH001', solver_type: 'Partner', solver_id: 'PTN5959610', solver_name: 'Visynamics Holdings Berhad', org: 'Melaka · visynamics.com',
-        rank: 1, score: 81, fit_topic: 34, fit_industry: 22, fit_recent: 0, fit_impact: 12, fit_capacity: 0, email_to: 'dp01@demo.industrybridge.test',
+        rank: 1, score: 81, fit_topic: 85, fit_industry: 88, fit_recent: 70, fit_impact: 80, fit_capacity: 78, email_to: 'dp01@demo.industrybridge.test',
         evidence: 'Delivered tray-to-tray vision inspection systems that catch IC package micro-cracks, chipped edges and unit misalignment.', response: 'Sent', invited: true },
     ],
     proposals: [], qna: [], optout: [], claims: {}, runs: [
@@ -258,7 +258,7 @@
         else if (p.answer === 'Withdraw') { pr.counter_status = 'Withdrawn'; pr.status = 'Withdrawn'; pr.decided_at = this.now(); }
         this.save(d); return out;
       }
-      if (a === 'askQuestion') { const c = this.cand(d, p, true); if (!p.question) throw new Error('Please type a question.'); d.qna.push({ question: p.question, answer: '', asked_by: c.solver_name, asked_at: this.now() }); this.save(d); return out; }
+      if (a === 'askQuestion') { const c = this.cand(d, p, true); if (!p.question) throw new Error('Please type a question.'); d.qna.push({ qna_id: 'Q' + Date.now(), question: p.question, answer: '', asked_by: c.solver_name, asked_at: this.now() }); this.save(d); return out; }
       if (a === 'optout') { const c = this.cand(d, p, true), oid = 'O' + Date.now(); d.optout.push({ optout_id: oid, email: c.email_to, scope: p.scope === 'Topic' ? 'Topic' : 'All', topic: p.scope === 'Topic' ? ch.domain : '', reason: p.reason || '' }); this.save(d); return Object.assign(out, { optout_id: oid }); }
       if (a === 'undoOptout') { const c = this.cand(d, p, true); d.optout = d.optout.filter(o => !(o.optout_id === p.optout_id && o.email === c.email_to)); this.save(d); return out; }
       if (a === 'live') {
@@ -268,9 +268,10 @@
           bids: { count: live.length, countered: d.proposals.filter(x => this.counterOpen(x)).length },
           selected: sel ? { cand_id: sel.cand_id, solver_name: sel.solver_name, milestones: { text: ch.milestones } } : null });
       }
-      if (a === 'clientBids' || a === 'clientCounter' || a === 'clientAccept') {
+      if (a === 'clientBids' || a === 'clientCounter' || a === 'clientAccept' || a === 'clientAnswer') {
         if (p.ck !== 'demo') throw new Error('This client link is not valid.');
         const c = d.challenges[0];
+        if (a === 'clientAnswer') { const q = d.qna.find(x => x.qna_id === p.qna_id); if (!q || !p.answer) throw new Error('Please type an answer.'); q.answer = p.answer; this.save(d); return out; }
         if (a === 'clientCounter') {
           const pr = d.proposals.find(x => x.proposal_id === p.proposal_id);
           if (!pr || this.decision(c, pr)) throw new Error('This bid is already decided.');
@@ -286,7 +287,7 @@
           this.save(d); return out;
         }
         const sel = d.proposals.find(x => this.decision(c, x) === 'selected');
-        return Object.assign(out, { challenge: Object.assign({}, c), bids: d.proposals.map(x => Object.assign({}, x, {
+        return Object.assign(out, { challenge: Object.assign({}, c), qna: d.qna.map(q => ({ ...q, solver_name: q.asked_by })), bids: d.proposals.map(x => Object.assign({}, x, {
             match: (d.cands.find(k => k.cand_id === x.cand_id) || {}).score, counterOpen: this.counterOpen(x), decision: this.decision(c, x) })),
           engagement: sel ? { solver_name: sel.solver_name, start_date: this.now().slice(0, 10), end_date: '2027-03-31', milestones: c.milestones, agreement_type: sel.solver_type === 'Partner' ? 'Service agreement' : 'Contract research' } : null });
       }

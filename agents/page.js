@@ -61,6 +61,22 @@ async function start() {
   // Only the IndustryBridge data services are open in this version: any other website is refused without a prompt.
   engine.onConsent = async (info) => { if (info.kind !== "mcp" || info.peerOrigin !== DATA_HOST) return "decline"; map.waiting(info.peerOrigin); const d = await ask(info); map.decided(info.peerOrigin, d); return d; };
 
+  // Our sample experts and companies are made up and carry "(demo …)" in the data. A model sometimes leaves that out, so the
+  // page puts it back wherever such a name appears in an answer.
+  const MADE_UP = /(Lensa Automation|Pintar Vision Integrators|Lim Shu Fen|Ravi Chandran|Amirul Hakim)(?!\s*\((?:demo|fictional))/g;
+  new MutationObserver((list) => {
+    for (const el of new Set(list.map((m) => (m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest(".ns-msg.bot") || null).concat([...$("#ns-msgs").querySelectorAll(".ns-msg.bot:last-child")]))) {
+      if (!el) continue;
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
+      while (w.nextNode()) nodes.push(w.currentNode);
+      nodes.forEach((n, i) => {
+        const next = nodes[i + 1]?.data ?? "";
+        const t = n.data.replace(MADE_UP, (name, _x, at) => (at + name.length === n.data.length && /^\s*\((demo|fictional)/.test(next) ? name : name + " (demo)"));
+        if (t !== n.data) n.data = t;
+      });
+    }
+  }).observe($("#ns-msgs"), { childList: true, subtree: true, characterData: true });
+
   // --- first screen ---------------------------------------------------------
   const msgs = $("#ns-msgs"), input = $("#ns-input"), send = $("#ns-send");
   input.placeholder = "Describe a problem, or ask about hackathons";

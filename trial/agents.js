@@ -1563,7 +1563,7 @@ ${plain(await name(p.candidate_id), 100)} withdrew its bid.` };
       const q = await one("qna", `id=eq.${input.qna_id}&challenge_id=eq.${ch}&select=question`);
       return q ? { link, text: `IndustryBridge question
 An invited solver asks: ${plain(q.question, 800)}
-Your answer goes to everyone who was invited: ${link}` } : null;
+Answer it here. Only the solver who asked sees your answer: ${link}` } : null;
     }
     case "selecting": {
       const c = await one("challenges", `id=eq.${ch}&select=compare_summary`);

@@ -403,7 +403,7 @@
       <section class="card" style="padding:22px"><h3 class="panel-title">Key dates</h3>
         ${[['Sign-ups close', p.closes], ['Submission due', p.endsAt]].map(([k, d]) => `<div class="d" style="display:flex;justify-content:space-between;padding:6px 0"><span>${k}</span><b>${fmtDate(d)}</b></div>`).join('')}
         <a class="btn ghost sm" href="#planner" style="margin-top:10px">${I('calendar', 'sm')}Plan tasks in the Planner</a></section></div>`;
-    $('#ws-discussions').innerHTML = `<div class="empty">Team chat moves to Meetup Hall rooms when the hall is connected to the new backend (#25).</div>`;
+    $('#ws-discussions').innerHTML = `<div class="empty">Teams have no chat of their own here yet.<br><a class="btn ghost sm" href="#hall" style="margin-top:10px">Meet people in the Meetup Hall</a></div>`;
     $('#ws-learning').innerHTML = $('#ws-resources').innerHTML = $('#ws-submissions').innerHTML = $('#ws-feedback').innerHTML = `<p class="muted">Loading…</p>`;
     const [mods, res, subs] = await Promise.all([
       soft(db().from('modules').select('*').eq('program_id', p.dbId).order('order_num')),

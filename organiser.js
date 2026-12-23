@@ -474,12 +474,13 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const id = S.ch.id;
     const c = await soft(db().from('challenges').select('*').eq('id', id).maybeSingle(), null);
     if (!c) { if (S.ch.id === id) main.innerHTML = empty('Challenge not found.'); return; }
-    const [brief, cands, props, eng] = await Promise.all([
+    const [brief, cands, props, eng, asked] = await Promise.all([
       soft(db().from('challenge_briefs').select('*').eq('challenge_id', id).maybeSingle(), null),
       soft(db().from('candidates').select('id,code,solver_type,rank,score,fit_topic,fit_industry,fit_recent,fit_impact,fit_capacity,evidence,risks,experts(name,title,university,faculty),partners(company,state,website),invitations(selected,guardian_result,sent_at,response,decline_reason)')
         .eq('challenge_id', id).order('rank', { ascending: true })),
       soft(db().from('proposals').select('id,candidate_id,cost_rm,weeks,status,bid_round,submitted_at,ai_score,ai_strengths,ai_gaps,ai_questions,counter_price,counter_status').eq('challenge_id', id).order('submitted_at', { ascending: true })),
       soft(db().from('engagements').select('solver_name,start_date,end_date,milestones,status,agreement_type').eq('challenge_id', id).order('created_at', { ascending: false }).limit(1), []),
+      soft(db().from('qna').select('id,candidate_id,question,answer,asked_at').eq('challenge_id', id).order('asked_at', { ascending: true })),
     ]);
     if (S.ch.id !== id) return;   // another challenge, or the form, was opened while this one loaded
     const now = stepOf(c.status), work = WORKING[c.status];
@@ -496,6 +497,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       </section>
       ${briefHtml(c, brief)}
       ${shortHtml(c, cands, nameOf, inv)}
+      ${askedHtml(c, cands, asked, nameOf, ref)}
       ${bidsHtml(c, cands, props, nameOf, ref)}
       ${eng.length ? engHtml(eng[0]) : ''}`;
     wireDetail(c, cands, brief);
@@ -539,6 +541,13 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       <div class="og-list">${(pickable ? group(track) : cands).map(row).join('') || '<p class="og-note">Nobody on this route.</p>'}</div>
       ${pickable ? `<div class="og-acts"><button class="btn primary" data-step="invite">Invite the ticked ${track === 'research' ? 'experts' : 'companies'}</button><span class="og-note">The Guardian skips anyone who opted out or was invited in the last week; the Messenger writes each email.</span></div>` : ''}
     </section>`;
+  }
+  function askedHtml(c, cands, asked, nameOf, ref) {
+    if (!asked.length) return '';
+    const open = asked.filter(q => !q.answer).length, by = q => { const k = cands.find(x => x.id === q.candidate_id); return k ? nameOf(k) : 'A solver'; };
+    return `<section class="card panel og-sec" style="margin-top:12px"><h3>Questions from solvers ${open ? pill(open + ' waiting', 'warn') : pill('all answered', 'ok')}</h3>
+      ${asked.map(q => `<p><b>${esc(by(q))}</b> asks: ${esc(q.question)}${q.answer ? `<br><span class="og-note">Your answer: ${esc(q.answer)}</span>` : ''}</p>`).join('')}
+      ${open ? `<div class="og-acts"><a class="btn primary" href="challenge.html?ch=${encodeURIComponent(ref)}#cqa" target="_blank" rel="noopener">Answer in the Bid Room</a></div>` : ''}</section>`;
   }
   function bidsHtml(c, cands, props, nameOf, ref) {
     if (stepOf(c.status) < 3) return '';
