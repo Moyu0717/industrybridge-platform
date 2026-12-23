@@ -1,6 +1,7 @@
 // The one-click trial as a visitor uses it, in a browser.
 //   node trial/test/trial.e2e.mjs [http://127.0.0.1:8099/]        the models are stand-ins, no other request may leave the page
 //   node trial/test/trial.e2e.mjs http://127.0.0.1:8099/ live     one new problem, answered by the real public model router
+//   ONLY=company,organiser,student,phone                          just these parts (they do not depend on each other)
 // Serve the repo root first: python3 -m http.server 8099
 import { createRequire } from 'node:module';
 import { mockNet } from './mock-net.mjs';
@@ -8,12 +9,14 @@ import { mockNet } from './mock-net.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.argv[2] || 'http://127.0.0.1:8099/', LIVE = process.argv[3] === 'live', SHOTS = process.env.SHOTS || '';
 const LIB = process.env.SUPABASE_JS || '';   // a local copy of supabase-js, for a machine that cannot reach the CDN
+const part = n => !process.env.ONLY || process.env.ONLY.split(',').includes(n);
 const fails = [];
 const ok = (label, cond, more = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${label}${cond ? '' : ' ' + more}`); if (!cond) fails.push(label); };
 
 const browser = await chromium.launch();
 async function visitor(viewport = { width: 1280, height: 800 }) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1 }), page = await ctx.newPage(), seen = { model: 0, other: [], errors: [] }, net = mockNet();
+  const phone = viewport.width < 500;   // a real phone: the viewport tag counts, taps instead of clicks
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: phone, hasTouch: phone }), page = await ctx.newPage(), seen = { model: 0, other: [], errors: [] }, net = mockNet();
   page.on('pageerror', e => seen.errors.push(String(e)));
   if (LIB) await ctx.route(/supabase-js/, r => r.fulfill({ contentType: 'text/javascript', path: LIB }));
   await ctx.route(/\.supabase\.co\//, async r => {
@@ -52,14 +55,19 @@ if (LIVE) {
   console.log((log.match(/Scoper[^.]*live answer from [^ ]+ in [\d.]+ s/) || [''])[0]);
   ok('nothing else left the page', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
 } else {
+  let v, page;
+  if (part('company')) {
   /* ---- company ---- */
-  let v = await visitor(), { page } = v;
+  v = await visitor(); page = v.page;
   await v.pick(1, '[data-step=compare]');
   ok('company: three bids wait to be compared', await page.waitForSelector('#og-ch-main >> text=/^3 in$/i', { timeout: 10000 }).then(() => true, () => false));
   await page.click('[data-step=compare]');
   await page.waitForSelector("text=The Proposal Analyst's comparison", { timeout: 30000 });
   const said = await page.textContent('#og-ch-main');
   ok('company: the comparison names the bidders', /Lensa Automation/.test(said) && !/\bB[123]\b/.test(said), said.slice(-900));
+  await page.click('#bell'); await page.waitForSelector('#bell-read');
+  ok('company: the bell lists the three bids', (await page.textContent('#modal-body')).match(/A bid is in/g)?.length === 3);
+  await page.click('#bell-read');
   ok('company: the sample story needs no model call', v.seen.model === 0, String(v.seen.model));
   await v.shot('company');
   await page.goto(BASE + 'challenge.html?ch=CH001');
@@ -90,12 +98,26 @@ if (LIVE) {
   ok('leaving clears the trial', !kept.length && !await page.locator('.tr-bar').count(), kept.join());
   await v.done();
 
+  }
+
+  if (part('organiser')) {
   /* ---- organiser ---- */
   v = await visitor(); page = v.page;
   await v.pick(3, '[data-plan]');
   await page.locator('[data-plan]').first().click(); await page.click('#og-plan-create', { timeout: 15000 });
   await page.waitForSelector('text=A draft program was created', { timeout: 15000 });
   ok('organiser: the saved plan becomes a draft program', true);
+  const title = 'Campus Canteen Zero Waste Hack';
+  await v.go('studio-design', `#details >> text=${title}`);
+  await page.click('#publish-btn');
+  ok('organiser: a program without dates is not published', /dates first/.test(await page.textContent('#toast')) && await page.locator('#modal').isHidden());
+  const inDays = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  await page.fill('#d-deadline_registration', inDays(40)); await page.fill('#d-deadline_submission', inDays(70)); await page.fill('#d-prize_pool_rm', '5000'); await page.fill('#d-venue', 'UTeM, Melaka');
+  await page.click('#publish-btn'); await page.click('#og-publish');
+  await page.waitForSelector(`#ev-hero >> text=${title}`, { timeout: 15000 });
+  ok('organiser: publishing opens the public page of the program', /UTeM, Melaka/.test(await page.textContent('#ev-hero')));
+  await v.go('studio-manage', `#mg-db h1:has-text("${title}")`);
+  ok('organiser: Manage programs shows it as open', /open/i.test(await page.textContent('#mg-db .title-tags')));
   await v.go('jury', '#og-ask');
   await page.locator('[data-sub]', { hasNotText: /AI \d/ }).first().click();
   await page.waitForSelector('#og-ask:has-text("Ask the AI jury"):not(:has-text("again"))');
@@ -105,23 +127,35 @@ if (LIVE) {
   ok('organiser: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
   await v.shot('organiser'); await v.done();
 
+  }
+
+  if (part('student')) {
   /* ---- student ---- */
   v = await visitor(); page = v.page;
   await v.pick(2, 'text=Find your next event');
   for (const [hash, text] of [['programs', 'Melaka Smart Factory AI Sprint'], ['leaderboard', 'Aina Sofea'], ['planner', 'Next submission']]) await v.go(hash, `text=${text} >> visible=true`);
   await v.go('hall', 'text=Lobby >> visible=true');
   ok('student: programs, leaderboard, planner and Meetup Hall open', true);
+  await page.click('.hud-br [data-room-board]'); await page.click('[data-room-open] >> nth=0');   // the buttons must not sit under the trial bar
+  ok('student: a room in the hall belongs to a program that is open', await page.waitForSelector('#room-view >> text=/Sprint|Datathon|Hack|Challenge/', { timeout: 8000 }).then(() => true, () => false));
+  await v.go('planner', '#st-pdue:has-text("in ")');
+  ok('student: a dialog closes with its page', await page.locator('#modal').isHidden());
   ok('student: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
   await v.done();
 
+  }
+
+  if (part('phone')) {
   /* ---- phone ---- */
   v = await visitor({ width: 390, height: 844 }); page = v.page;
   await v.pick(1, '[data-step=compare]');
+  ok('phone: the page is laid out for the phone', await page.evaluate(() => innerWidth) === 390);
   const widths = [await v.wide()];
   await v.go('jira', '#jb-standin'); widths.push(await v.wide()); await page.click('#jb-setup'); await page.waitForSelector('.jb-rule'); widths.push(await v.wide());
   await page.goto(BASE + 'challenge.html?ch=CH001'); await page.waitForSelector('[data-counter]'); widths.push(await v.wide());
   ok('phone: no page is wider than the screen', widths.every(w => w <= 0), widths.join());
   await v.shot('phone'); await v.done();
+  }
 }
 await browser.close();
 console.log(fails.length ? `${fails.length} FAILED` : 'all passed');

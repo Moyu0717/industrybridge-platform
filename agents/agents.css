@@ -1,9 +1,9 @@
 /* IndustryBridge agents: shared look for the agent pages (same palette as the main site). */
 :root{
   --bg:#f3f3f0;--bg-2:#f7f7f4;--surface:#fff;--surface-2:#fafaf8;--line:#e4e4df;--line-2:#d3d3cc;
-  --fg:#121210;--body-2:#3b3b36;--muted:#6f6f68;--dim:#a6a69f;--ink:#0b0b0a;
+  --fg:#121210;--body-2:#3b3b36;--muted:#696962;--dim:#a6a69f;--ink:#0b0b0a;
   --moss:#7d9a45;--moss-deep:#5c7a2c;--moss-soft:rgba(111,138,58,.12);
-  --ok:#3d8a55;--warn:#a86a12;--warn-soft:rgba(214,150,40,.14);--bad:#b83a4b;--bad-soft:rgba(184,58,75,.08);
+  --ok:#2f7145;--warn:#8a5509;--warn-soft:rgba(214,150,40,.14);--bad:#b83a4b;--bad-soft:rgba(184,58,75,.08);
   --font-display:"Inter Tight","Inter","Segoe UI",system-ui,sans-serif;
   --font-body:"Inter","Segoe UI",system-ui,sans-serif;
   --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;

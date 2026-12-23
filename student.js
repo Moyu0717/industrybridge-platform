@@ -118,11 +118,39 @@
     try { await load(); }
     catch (e) { toast(e.message); return; }
     if (S.cur && !ALL.some(p => p.id === S.cur && p.enrolled)) S.cur = null;
-    renderCards(); renderBoard(); renderPlanner();
+    renderCards(); renderBoard(); renderPlanner(); hallRooms(); resumeCard();
     const el = $('#archive'); if (el) { delete el.dataset.ready; renderArchive(); }
     if (S.cur) renderWorkspace();
     route();
     if (msg) toast(msg);
+  }
+
+  // The Meetup Hall still has sample students and sample rooms. Their rooms named demo programs that are not in the
+  // database, so the room list could not open: give them the programs that are really open.
+  function hallRooms() {
+    const evs = hallEvents(); if (!evs.length || hall.rooms.every(r => evOf(r))) return;
+    const LINE = ['We have data and backend, and need a UI designer.', 'A tool small shops can really use. All levels welcome.', 'I do design and research. Builders welcome.',
+      'Hardware is sorted, we need someone for the model.', 'Field data is ready. Looking for an IoT person.', 'Let’s interview users first, then build.', 'Friendly team, one evening a week.'];
+    hall.rooms.filter(r => !evOf(r)).forEach((r, i) => {
+      const e = evs[i % evs.length], t = (e.tracks || [])[Math.floor(i / evs.length) % ((e.tracks || []).length || 1)];
+      r.ev = e.id; r.members.length = Math.min(r.members.length, roomMax(r));
+      const line = LINE[i % LINE.length];
+      r.desc = t ? `${t}. ${line}` : line;
+    });
+    HALL.forEach((h, i) => { h.ev = evs.filter((e, k) => (i + k) % 3 !== 2).map(e => e.id); });
+    hall.ev = 'all'; hall.chat = hall.chat.map(([n, m]) => [n, m.replace(' for a fintech room', '').replace(', bus sensors', '')]);
+  }
+
+  // "Continue where you left off" on Discover: my own next program, or no card
+  function resumeCard() {
+    const card = $('#view-discover .resume[data-role="student"]'); if (!card) return;
+    const p = S.progs.filter(x => x.enrolled && +x.endsAt > Date.now()).sort((a, b) => a.endsAt - b.endsAt)[0];
+    card.style.display = p ? '' : 'none'; if (!p) return;
+    const t = S.tasks.filter(x => x.team_id === p.myTeam.id), done = t.filter(x => x.status === 'done').length, pct = t.length ? Math.round(done / t.length * 100) : 0;
+    card.innerHTML = `<div class="resume-info"><div class="resume-label">Continue where you left off</div><div class="resume-row"><div class="thumb" style="width:70px;height:42px"></div>
+        <div><strong>${esc(p.title)}</strong><span class="muted">${esc(p.myTeam.team_name)} · due ${fmtDate(p.endsAt)}, ${relDay(p.endsAt)}</span></div></div></div>
+      <div class="resume-progress">${t.length ? `<div class="bar"><i style="width:${pct}%"></i></div><span>${done} of ${t.length} tasks done</span>` : '<span class="muted">No tasks planned yet</span>'}</div>
+      <button class="btn primary" type="button" data-ws-open="${p.id}">Open workspace ${I('arrow', 'sm')}</button>`;
   }
 
   // Start once the user is signed in (wrap the login step from #17).
@@ -329,6 +357,7 @@
     S.cur = id; go('programs'); setTab('programs', 'overview'); renderMyProgs(); renderWorkspace();
   }
   window.IB.openWorkspace = openWorkspace;
+  window.IB.refreshPrograms = refresh;
 
   async function renderWorkspace() {
     const p = ALL.find(x => x.id === S.cur); if (!p || !$('#ws-head')) return;
@@ -454,7 +483,7 @@
   // The side column and the "Next submission" stat were hard-coded demo text. Draw them from my programs.
   function plannerSide() {
     const now = Date.now(), next = S.progs.filter(p => p.enrolled && p.endsAt && +p.endsAt >= now).sort((a, b) => a.endsAt - b.endsAt)[0];
-    const st = $('#st-pdue'); if (st && st.previousElementSibling) { st.previousElementSibling.textContent = next ? shortDate(next.endsAt) : '–'; if (!next) st.textContent = 'Next submission'; }
+    const st = $('#st-pdue'); if (st && st.previousElementSibling) { st.previousElementSibling.textContent = next ? shortDate(next.endsAt) : '–'; st.textContent = next ? `Next submission · ${relDay(next.endsAt)}` : 'Next submission'; }
     const side = $('#view-planner .side-col'); if (!side) return;
     const open = S.progs.filter(p => p.status === 'open' && !p.enrolled).length;
     // Keep the demo panels in the page (its own code still writes to #sub-checklist), just hidden.
@@ -462,7 +491,7 @@
     let box = $('#db-plan-side'); if (!box) { box = document.createElement('div'); box.id = 'db-plan-side'; side.prepend(box); }
     box.innerHTML = next
       ? `<div class="card panel"><h3 class="panel-title" style="margin-bottom:12px">Next submission</h3>
-          <div class="sub-card"><div class="thumb" style="width:62px;height:62px"></div><div><div class="eyebrow">${esc(next.title)}</div><h4>${esc(next.myTeam.team_name)}</h4><div class="muted" style="font-size:12.5px">Due ${fmtDate(next.endsAt)} · ${relDay(next.endsAt)}</div></div></div>
+          <div class="sub-card"><div class="thumb" style="width:62px;height:62px"></div><div><b style="display:block;font-size:14px;line-height:1.3">${esc(next.title)}</b><div class="muted" style="font-size:12.5px;margin-top:3px">${esc(next.myTeam.team_name)}</div><div class="muted" style="font-size:12.5px">Due ${fmtDate(next.endsAt)} · ${relDay(next.endsAt)}</div></div></div>
           <button class="btn primary block lg" type="button" data-ws-open="${next.id}" style="margin-top:12px;justify-content:space-between">Open workspace ${I('chev-right')}</button></div>`
       : `<div class="card panel"><h3 class="panel-title" style="margin-bottom:12px">Next submission</h3>
           <div class="empty">No submission due. Join a program and its deadlines show up here.</div>

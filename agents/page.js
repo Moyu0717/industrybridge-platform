@@ -64,6 +64,7 @@ async function start() {
   // --- first screen ---------------------------------------------------------
   const msgs = $("#ns-msgs"), input = $("#ns-input"), send = $("#ns-send");
   input.placeholder = "Describe a problem, or ask about hackathons";
+  input.setAttribute("aria-label", "Ask the agents");
   const welcome = document.createElement("div");
   welcome.className = "ib-welcome"; welcome.dataset.welcome = "true";
   welcome.innerHTML = `<h1>Bring a problem. The agents find who can solve it.</h1>

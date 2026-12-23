@@ -214,12 +214,13 @@
     mgBox.innerHTML = `<header class="phead"><div class="phead-main"><span class="eyebrow"><span><a href="#studio-plan">Studio</a> / Manage programs</span></span>
         <h1 class="page-title">${esc(p.name)}</h1>
         <div class="title-tags">${badge(p.status, { open: 'ok', draft: 'warn', closed: '', archived: '' })}${p.review_status !== 'approved' ? badge('review ' + p.review_status, { 'review pending': 'warn', 'review rejected': 'bad' }) : ''}<span class="mtag">${esc(p.kind)}</span>${p.format ? `<span class="mtag">${esc(p.format)}</span>` : ''}</div></div>
-        <div class="phead-aside st-pick"><label class="muted" for="mg-prog" style="font-size:12.5px">Program</label><select class="field-select" id="mg-prog" style="height:38px;max-width:320px">${opts}</select></div></header>
+        <div class="phead-aside st-pick">${p.status === 'draft' ? '<button class="btn primary" type="button" id="mg-design">Add dates and publish</button>' : ''}<label class="muted" for="mg-prog" style="font-size:12.5px">Program</label><select class="field-select" id="mg-prog" style="height:38px;max-width:320px">${opts}</select></div></header>
       <div class="statrow"><div class="stat-c"><b>${teams.length}</b><span>Teams</span></div><div class="stat-c"><b>${subs.length}</b><span>Submissions</span></div>
         <div class="stat-c"><b>${waiting}</b><span>Awaiting review</span></div><div class="stat-c"><b>${p.deadline_submission ? d(p.deadline_submission).replace(/ \d{4}$/, '') : '–'}</b><span>Submission due</span></div></div>
       <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-mg-tab="${k}" class="${k === mgTab ? 'on' : ''}" aria-selected="${k === mgTab}">${l}</button>`).join('')}</div>
       <div style="margin-top:16px">${body}</div>`;
     if (mgTab === 'mentors') mentorPicker(p, invites);
+    if (p.status === 'draft') $('#mg-design').onclick = () => { IB.organiser.design.id = p.id; go('studio-design'); };
   }
   async function mentorPicker(p, invites) {
     const box = $('#mg-mentor-pick'); if (!box) return;
@@ -516,7 +517,7 @@
       <h3 style="font-size:14px">Input</h3>${json(run.input)}<h3 style="font-size:14px">Output</h3>${json(run.output)}
       <h3 style="font-size:14px">AI calls</h3>${calls.length ? `<div class="table-scroll"><table class="stable" style="min-width:520px"><thead><tr><th>Provider</th><th>Model</th><th>Tokens in / out</th><th>Time</th><th>Cached</th><th>Error</th></tr></thead><tbody>
         ${calls.map(c => `<tr><td>${esc(c.provider || '–')}</td><td>${esc(c.model || '–')}</td><td>${c.tokens_in ?? '–'} / ${c.tokens_out ?? '–'}</td><td>${c.ms != null ? c.ms + ' ms' : '–'}</td><td>${c.cached ? 'yes' : 'no'}</td><td>${esc(c.error || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted" style="font-size:13px;margin:0">No AI calls recorded for this run.</p>'}
-      <div class="modal-actions"><button class="btn ghost" type="button" disabled title="The agent graph comes with #21">Open in agent graph · coming soon</button><button class="btn primary" type="button" data-close>Done</button></div>`, true);
+      <div class="modal-actions"><a class="btn ghost" href="graph.html">Open the agent graph</a><button class="btn primary" type="button" data-close>Done</button></div>`, true);
   });
 
   // ---------- S36: grant roles ----------

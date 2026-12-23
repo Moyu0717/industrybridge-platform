@@ -1,7 +1,8 @@
 /* IndustryBridge · organiser and client screens on Supabase (T1.10 / #19). Loaded after the main script in index.html.
  *   Program plan: one sentence -> request_program_design; the ai_plans draft fills in live (plan, milestones, rubric,
  *     poster copy, outreach, past hackathons it is grounded on, fact warnings); create_program_from_plan makes a draft
- *     program the organiser then edits in Manage programs. Nothing is published by the AI.
+ *     program. Nothing is published by the AI.
+ *   Design & publish: that draft program with the organiser's own dates, prize and place; publishing puts it on Discover.
  *   Jury panel: the programs you host -> submissions -> request_jury; shows the five judges, the debate, the consensus
  *     and the dissent from ai_jury_reviews (first pass, advisory). Your own final call is a human score.
  *   My challenges (client): post a problem, then each Bridge Match step with its agent: brief (challenge_brief),
@@ -103,7 +104,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   const oldGrid = $('#view-studio-plan .plan-grid');
   if (planView && oldGrid) oldGrid.before(planBox);
 
-  const RENDER = { 'studio-plan': () => renderPlanPage(), jury: () => renderJury(), challenges: () => renderChallenges() };
+  const RENDER = { 'studio-plan': () => renderPlanPage(), 'studio-design': () => renderDesignPage(), jury: () => renderJury(), challenges: () => renderChallenges() };
   const route0 = route;
   route = function (v) {
     stop();
@@ -116,9 +117,9 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   };
   // clients start on their real challenges; the old in-memory Bridge Match page stays as the demo
   HOME.client = 'challenges';
-  const demoLink = $('a[data-nav="bridge"]', nav); if (demoLink) demoLink.textContent = 'Bridge Match demo';
+  const demoLink = $('a[data-nav="bridge"]', nav); if (demoLink) { demoLink.textContent = 'Bridge Match demo'; if (IB.trial && IB.trial.on) demoLink.remove(); }   // the trial runs the real flow in My challenges
   IB.api.onAuth(ev => {
-    if (ev === 'SIGNED_OUT') { stop(); S.plan = null; S.planId = null; S.jury = { prog: null, open: null, waiting: {}, late: null }; S.ch = { id: null, ticks: {} }; }
+    if (ev === 'SIGNED_OUT') { stop(); S.plan = null; S.planId = null; S.jury = { prog: null, open: null, waiting: {}, late: null }; S.ch = { id: null, ticks: {} }; D.id = D.row = null; }
   });
 
   /* =====================================================================
@@ -165,7 +166,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const box = (k, title, body) => `<section class="card panel og-sec"><h3>${title} ${state(k)}</h3>${body || (sec[k] === 'failed' ? `<p class="og-msg bad">${esc((d.errors || {})[k] || 'This part failed.')}</p>` : '<p class="og-note">Writing…</p>')}</section>`;
     const top = p.status === 'generating' ? `<p class="og-msg"><span class="og-spin"></span> The agents are writing: each part appears here when it lands.</p>`
       : p.status === 'failed' ? `<p class="og-msg bad">The draft failed: ${esc(p.error || 'unknown error')}. Try again with another sentence.</p>`
-      : p.program_id ? `<p class="og-msg ok">A draft program was created from this plan. <a href="#studio-manage">Open Manage programs</a> to add dates, the prize and publish it.</p>` : '';
+      : p.program_id ? `<p class="og-msg ok">A draft program was created from this plan. <a href="#studio-design">Open Design &amp; publish</a> to add dates, the prize and publish it.</p>` : '';
     const warn = (d.warnings || []).length ? `<div class="og-warn"><b>Check these before you publish:</b> the AI wrote money or dates nobody gave it.<ul style="margin:6px 0 0 18px;padding:0">${d.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '';
     const plan = pl ? `<p style="font-size:16px"><b>${esc(pl.program_name)}</b></p><p>${esc(pl.description || '')}</p>
       <dl class="og-kv"><dt>Theme</dt><dd>${esc(pl.theme || '')}</dd><dt>Objective</dt><dd>${esc(pl.objective || '')}</dd><dt>Audience</dt><dd>${esc(pl.audience || '')}</dd>
@@ -183,12 +184,118 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       <div class="og-list">${box('poster_copy', 'Poster copy', pc)}${box('outreach', 'Outreach', ou)}${refs}</div></div>`;
   }
   function wirePlan(p) {
+    if (p.program_id) D.id = p.program_id;             // Design & publish opens on this draft
     const b = $('#og-plan-create'); if (!b) return;
     b.onclick = async () => {
       busy(b, true, 'Creating…');
       try { await q(db().rpc('create_program_from_plan', { p_plan: p.id }), 'Create program'); toast('Draft program created'); await pollPlan(); }
       catch (e) { busy(b, false, 'Create the draft program'); const m = $('#og-plan-cmsg'); m.className = 'og-msg bad'; m.textContent = e.message; }
     };
+  }
+
+  /* =====================================================================
+     Design & publish: the draft program you host, with your own dates and prize
+     ===================================================================== */
+  // The page itself draws the poster from `draft`. Here `draft` is filled from the program row, and saving or
+  // publishing writes the row back. Without a draft program the page keeps its sample poster and cannot publish.
+  const FMT = { online: 'Online', physical: 'In person', hybrid: 'Hybrid' };
+  const PROG = 'id,name,theme,description,format,venue,prize_pool_rm,deadline_registration,deadline_submission';
+  const D = S.design = { id: null, row: null, list: [], mods: 0, lines: null };
+  const SAMPLE = { ...draft };
+  const isoDay = iso => iso ? `${+iso.slice(8, 10)} ${MON_S[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}` : '';
+  const todayIso = () => { const x = new Date(); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const drafts = async () => soft(db().from('programs').select(PROG).eq('host_id', meId()).eq('status', 'draft').order('created_at', { ascending: false }).limit(30));
+  const deBar = document.createElement('div'); deBar.id = 'og-design'; deBar.style.marginBottom = '16px';
+  const deGrid = $('#view-studio-design .design-grid'); if (deGrid) deGrid.before(deBar);
+
+  const brief = t => { t = String(t || ''); return t.length < 220 ? t : t.slice(0, 220).replace(/\s+\S*$/, '') + '…'; };
+  // the tagline of the poster copy agent, broken into lines short enough for the space beside the title
+  function posterLines(text) {
+    const out = [];
+    String(text || '').toUpperCase().replace(/[.!]+$/, '').split(/\s+/).forEach(w => { const l = out[out.length - 1]; if (l && (l + ' ' + w).length <= 14) out[out.length - 1] = l + ' ' + w; else out.push(w); });
+    return out.length > 1 && out.length <= 6 && out.every(l => l.length <= 15) ? out : null;
+  }
+  function fillDraft(r) {
+    Object.assign(draft, { title: r.name, track: r.theme || '', prize: r.prize_pool_rm == null ? '' : rm(r.prize_pool_rm).replace('RM ', 'RM'), format: FMT[r.format] || 'Format not set',
+      location: r.venue || (r.format === 'online' ? 'Online' : 'Venue not set'), closes: isoDay(r.deadline_registration), ends: isoDay(r.deadline_submission),
+      tag: brief(r.description), posterLines: D.lines, posterImg: null, artImg: null });
+  }
+  async function renderDesignPage() {
+    editingDetails = false;
+    D.list = await drafts();
+    D.row = D.list.find(r => r.id === D.id) || D.list[0] || null;
+    D.id = D.row && D.row.id;
+    if (D.row) {
+      const [mods, plan] = await Promise.all([soft(db().from('modules').select('id').eq('program_id', D.id)), soft(db().from('ai_plans').select('draft').eq('program_id', D.id).limit(1))]);
+      D.mods = mods.length; D.lines = posterLines(plan[0] && plan[0].draft && plan[0].draft.poster_copy && plan[0].draft.poster_copy.tagline);
+      fillDraft(D.row);
+      deBar.innerHTML = D.list.length > 1
+        ? `<div class="og-acts"><label for="og-dprog" class="og-note">Your draft program</label><select class="field-select" id="og-dprog" style="max-width:360px">${D.list.map(r => `<option value="${r.id}"${r.id === D.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`
+        : `<p class="og-note">Your draft program: <b>${esc(D.row.name)}</b>. Only you can see it until you publish.</p>`;
+      const sel = $('#og-dprog'); if (sel) sel.onchange = () => { D.id = sel.value; renderDesignPage(); };
+    } else {
+      Object.assign(draft, SAMPLE);
+      deBar.innerHTML = '<p class="og-note">This is a sample poster. Describe your own program in one line in <a href="#studio-plan">Program plan</a>, create the draft, and it opens here.</p>';
+    }
+    $('#publish-btn').hidden = $('#save-draft').hidden = !D.row;
+    renderDesign();
+  }
+  const renderDesign0 = renderDesign;
+  renderDesign = function () {
+    renderDesign0();
+    const r = D.row; if (!ME || !r) return;
+    if (!draft.prize) $('#studio-poster .sp-prize').hidden = true;
+    if (!draft.closes) $('#studio-poster .sp-meta b').textContent = 'Date to be set';
+    const ready = [['Poster ready', true], ['Registration date set', !!r.deadline_registration], ['Submission date set', !!r.deadline_submission], [`${D.mods} milestone${D.mods === 1 ? '' : 's'} planned`, D.mods > 0]];
+    $('#ready-list').innerHTML = ready.map(([t, ok]) => `<li><span class="tick${ok ? '' : ' no'}">${I(ok ? 'check' : 'info')}</span>${t}</li>`).join('');
+    const all = ready.every(x => x[1]);
+    $('#ready-badge').className = 'badge ' + (all ? 'ok' : 'warn'); $('#ready-badge').innerHTML = all ? `${I('check-circle')}All set` : `${I('info')}Needs details`;
+    const none = '<span class="muted">Not set yet</span>';
+    const F = [['name', 'Title', 'text', esc(r.name)], ['deadline_registration', 'Registration closes', 'date', isoDay(r.deadline_registration)], ['deadline_submission', 'Submissions close', 'date', isoDay(r.deadline_submission)],
+      ['prize_pool_rm', 'Prize in RM', 'number', r.prize_pool_rm == null ? '' : rm(r.prize_pool_rm)], null, ['format', 'Format', 'format', FMT[r.format] || ''], ['venue', 'Location', 'text', esc(r.venue || '')]];
+    const input = ([k, label, type]) => type === 'format'
+      ? `<select id="d-${k}" aria-label="${label}">${Object.entries(FMT).map(([v, t]) => `<option value="${v}"${v === r.format ? ' selected' : ''}>${t}</option>`).join('')}</select>`
+      : `<input id="d-${k}" type="${type}" value="${esc(r[k] ?? '')}" aria-label="${label}"${type === 'date' ? ` min="${todayIso()}"` : type === 'number' ? ' min="0" step="100"' : ' maxlength="120"'}>`;
+    $('#details').innerHTML = F.map(f => f ? `<dt>${f[1]}</dt><dd>${editingDetails ? input(f) : f[3] || none}</dd>` : '<div class="gap"></div>').join('');
+  };
+  // what is typed in the details panel, checked
+  function readDetails() {
+    const v = k => $('#d-' + k).value.trim(), n = v('prize_pool_rm');
+    const p = { name: v('name'), deadline_registration: v('deadline_registration') || null, deadline_submission: v('deadline_submission') || null, prize_pool_rm: n === '' ? null : Math.max(0, Math.round(Number(n) || 0)), format: v('format'), venue: v('venue') || null };
+    if (p.name.length < 4) throw new Error('Give the program a title.');
+    if (p.deadline_registration && p.deadline_submission && p.deadline_submission < p.deadline_registration) throw new Error('Submissions must close after registration closes.');
+    return p;
+  }
+  async function saveDetails(p) {
+    await q(db().from('programs').update(p).eq('id', D.id), 'Program');
+    Object.assign(D.row, p); fillDraft(D.row); editingDetails = false; renderDesign();
+  }
+  const missing = () => !D.row.deadline_registration || !D.row.deadline_submission ? 'Add the registration and submission dates first.' : D.row.deadline_registration < todayIso() ? 'The registration date is in the past.' : '';
+  // these run before the page's own sample handlers and replace them while a real draft is open
+  $('#view-studio-design').addEventListener('click', async e => {
+    const b = e.target.closest('#edit-details, #save-draft, #publish-btn'); if (!b || !ME || !D.row) return;
+    if (b.id === 'edit-details' && !editingDetails) { e.stopPropagation(); editingDetails = true; renderDesign(); $('#edit-details span').textContent = 'Save'; $('#d-deadline_registration').focus(); return; }
+    e.stopPropagation(); e.preventDefault();
+    try {
+      if (editingDetails) await saveDetails(readDetails());
+      if (b.id !== 'publish-btn') { toast(b.id === 'save-draft' ? 'Draft saved' : 'Program details saved'); return; }
+      const gap = missing(); if (gap) { editingDetails = true; renderDesign(); $('#edit-details span').textContent = 'Save'; $(D.row.deadline_registration ? '#d-deadline_submission' : '#d-deadline_registration').focus(); toast(gap); return; }
+      openModal(`<h2 id="modal-title">Publish ${esc(D.row.name)}?</h2><p class="muted">Students see it on Discover and can register until ${esc(isoDay(D.row.deadline_registration))}. You can still edit it afterwards.</p>
+        <div class="modal-actions"><button class="btn ghost" data-close>Not yet</button><button class="btn primary" id="og-publish" autofocus>Publish program ${I('arrow', 'sm')}</button></div>`);
+      $('#og-publish').onclick = publish;
+    } catch (x) { toast(x.message); }
+  }, true);
+  async function publish() {
+    const b = $('#og-publish'); busy(b, true, 'Publishing…');
+    try {
+      const org = await soft(db().from('org_members').select('organisations(name)').eq('user_id', meId()).limit(1));
+      await q(db().from('programs').update({ status: 'open', host_org: (org[0] && org[0].organisations && org[0].organisations.name) || myName() }).eq('id', D.id), 'Publish');
+      const { id, name } = D.row; D.id = D.row = null;
+      if (IB.staff) IB.staff.mgCur = id;                 // Manage programs opens on it
+      closeModal();
+      if (IB.refreshPrograms) await IB.refreshPrograms();
+      go('p-' + ((ALL.find(x => x.dbId === id) || {}).id || id)); toast(`${name} is live on Discover`);
+    } catch (x) { closeModal(); toast(x.message); }
   }
 
   /* =====================================================================
@@ -204,7 +311,10 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     let progs = await soft(db().from('programs').select('id,name,status,host_id').order('created_at', { ascending: false }).limit(200));
     if (!MY_ROLES.includes('admin')) progs = progs.filter(p => p.host_id === meId());
     if (!progs.length) { box.innerHTML = empty('You do not host a program yet. Create one in <a href="#studio-plan">Program plan</a>.'); return; }
-    if (!S.jury.prog || !progs.some(p => p.id === S.jury.prog)) S.jury.prog = (progs.find(p => p.status !== 'draft') || progs[0]).id;   // a running program first: drafts have no entries
+    if (!S.jury.prog || !progs.some(p => p.id === S.jury.prog)) {   // start on a program that has entries to read
+      const has = new Set((await soft(db().from('submissions').select('program_id').in('program_id', progs.map(p => p.id)).limit(500))).map(s => s.program_id));
+      S.jury.prog = (progs.find(p => has.has(p.id)) || progs.find(p => p.status !== 'draft') || progs[0]).id;
+    }
     const subs = await soft(db().from('submissions').select('id,title,description,app_url,video_url,round,status,submitted_at,team_id,teams(team_name)')
       .eq('program_id', S.jury.prog).order('submitted_at', { ascending: false }).limit(100));
     const ids = subs.map(s => s.id);

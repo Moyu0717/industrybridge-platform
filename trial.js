@@ -128,6 +128,8 @@
   @media (max-width:640px){.tr-pick{grid-template-columns:1fr}.tr-pick button{display:grid;grid-template-columns:26px 1fr;column-gap:13px;row-gap:2px;padding:14px}.tr-pick svg{grid-row:1/3}.tr-in{padding:22px 18px 20px}
     .tr-bar{flex-wrap:wrap;gap:7px 6px;padding-top:8px}.tr-tag{order:1;margin-right:auto;padding:4px 9px;font-size:12px}.tr-tag span{display:none}.tr-bar button{order:2;height:32px;min-height:0;padding:0 10px;font-size:12px}.tr-next{order:3;flex:1 0 100%;font-size:13px}}
   #ib-agents-launcher{bottom:calc(18px + var(--trial-bar,0px))!important}
+  .toast{bottom:calc(20px + var(--trial-bar,0px))!important}
+  .modal-back{bottom:var(--trial-bar,0px)!important}.modal{max-height:calc(100dvh - 32px - var(--trial-bar,0px))!important}
   @media print{.tr-bar{display:none}}`;
 
   function dialog(html, label) {
@@ -201,6 +203,7 @@
       if (mine.length) return 'The agents are writing your program, live. It takes about a minute.';
       if (t.jobs.some(j => j.kind === 'jury.panel' && ['queued', 'running'].includes(j.status))) return 'Five AI judges are scoring, then they debate one round.';
       if (t.ai_plans.length <= 1 && !t.ai_plans.some(p => p.program_id)) return `Write one line in ${link(at('studio-plan'), 'Program plan')} and get a whole hackathon, or open the one already there.`;
+      if (t.programs.some(p => p.host_id === w.me && p.status === 'draft')) return `Your draft is ready. Add the dates in ${link(at('studio-design'), 'Design &amp; publish')} and publish it.`;
       if (t.ai_jury_reviews.length < 3) return `Next: the ${link(at('jury'), 'Jury panel')}. Ask the AI jury about an entry it has not read yet.`;
       return `Seen the verdicts? The final call is yours in the ${link(at('jury'), 'Jury panel')}.`;
     }
@@ -226,6 +229,10 @@
     if (slot && !kind) {
       slot.innerHTML = '<button type="button" class="tr-open" id="trial-open">Try it without an account</button><p class="tr-small">Look around as a company, a student or an organiser. Sample data, no sign-up.</p>';
       slot.firstElementChild.onclick = choose;
+      // the same button on the first screen: the sign-in card only shows after scrolling
+      const copy = document.getElementById('lp-copy');
+      if (copy) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.id = 'trial-hero'; b.textContent = 'Try it without an account'; b.style.marginTop = '16px'; b.onclick = choose; copy.appendChild(b);
+        addEventListener('scroll', () => { b.style.visibility = innerWidth > 900 && scrollY > innerHeight * .3 ? 'hidden' : ''; }, { passive: true }); }
     }
     if (!kind) return;
     const el = bar.el = document.createElement('div');
