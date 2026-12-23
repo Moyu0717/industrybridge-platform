@@ -1,0 +1,76 @@
+# Tests only. Nothing in this repository deploys: the shared Supabase backend is deployed from
+# NEOHXY/industrybridge-prototype and the Jira app from Moyu0717/IndustryBridge.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  jira-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: jira-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - run: deno test --allow-all --no-check supabase/functions/tests/
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Every migration, access rule and MCP tool on an in-memory Postgres
+        working-directory: supabase/tests
+        run: |
+          npm i --no-save @electric-sql/pglite@0.2.17
+          ls *.test.mjs | xargs -P 4 -I{} sh -c 'node {} ../migrations > /tmp/{}.log 2>&1; c=$?; tail -n 3 /tmp/{}.log; [ $c -eq 0 ] || { cat /tmp/{}.log; exit 1; }'
+
+  agents-page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install Playwright (Chromium)
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null
+          npx playwright install --with-deps chromium
+      - name: Agents page against a fake AI and fake MCP servers
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          SHOT: /tmp/agents-e2e.png
+        run: |
+          (python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &) ; sleep 1
+          node agents/test/agents.e2e.mjs http://127.0.0.1:8099/agents/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agents-e2e-screenshot
+          path: /tmp/agents-e2e.png
