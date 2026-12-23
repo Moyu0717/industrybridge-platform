@@ -38,7 +38,11 @@ The trial needs no sign-up. It uses made-up people and sample data, stays in you
 | Company, your own problem | **My challenges**, **Post a new problem**, write anything. | A live brief from the public AI router, usually within seconds |
 | [Organiser](https://moyu0717.github.io/industrybridge-platform/index.html?trial=organiser) | Open the draft in **Program plan** and create the program, add the dates in **Design & publish**, publish it. | One line becomes a hackathon that students can find and join |
 | Organiser, judging | **Jury panel**, ask the AI jury about an entry. | Five judges who debate, with the dissent kept |
-| [Student](https://moyu0717.github.io/industrybridge-platform/index.html?trial=student) | Open an event, register a team, walk into the **Meetup Hall**. | The student side |
+| Organiser, poster | **Manage programs**, pick the Smart Factory Sprint, **Poster**. Choose a design and approve it. | The agents write the headline and draw backgrounds. Dates and prize come from the program |
+| [Student](https://moyu0717.github.io/industrybridge-platform/index.html?trial=student) | Open an event, register a team, walk into the **Meetup Hall**. In the workspace of the Smart Factory Sprint, open **Team** and let the agents find you one. | Four people who fit together, asked one by one, and time with a mentor |
+| [Expert](https://moyu0717.github.io/industrybridge-platform/index.html?trial=expert) or [solution company](https://moyu0717.github.io/industrybridge-platform/index.html?trial=partner) | Answer the counter-offer, open the new invitation and bid. Then **Price talks** and **My agent**. | Two agents bargained within limits neither side can see. Only a person can accept |
+| [Mentor](https://moyu0717.github.io/industrybridge-platform/index.html?trial=mentor) | Accept the invite, read an entry, offer a free hour. | A team books it and sends its question |
+| [Admin](https://moyu0717.github.io/industrybridge-platform/index.html?trial=admin) | Give somebody a role, publish or reject a competition found online, open **Agent runs**. | What still needs a person, and what every agent did |
 
 **What happened** in the bottom bar lists every agent step, and says which answers were recorded and which are live.
 
@@ -111,6 +115,8 @@ We enter the **Open Innovation** track: the project joins industry, research and
 - The **trial without an account**: the server's agents running in the browser, the recorder and the replay
 - The agents page with a live map of who is working, and permission questions in plain words
 - Publishing: a program made from one line gets its dates and prize, goes live and shows up on Discover
+- Pages for the server's older jobs that had none: price talks between agents and what your own agent may do, teams suggested by the agents, posters, booking a mentor
+- Invitations and an admin overview from real rows, asking an admin for a role, applying as a mentor, claiming a competition, and an email when a new competition opens
 - Search by meaning for confidential problems, quotas for Jira sites, notifications worked out from real rows, and repairs to the student, mentor and organiser pages and the phone layout
 
 **Existed before**
@@ -125,10 +131,10 @@ AI coding assistants helped us write code. The ideas, choices and testing are ou
 
 Every push runs all of this ([workflow](.github/workflows/tests.yml)):
 
-- 99 tests of the agents, the router and the bridge
-- more than 400 checks of the migrations and access rules on an in-memory Postgres
+- 104 tests of the agents, the router and the bridge
+- more than 500 checks of the migrations and access rules on an in-memory Postgres
 - 75 tests of the Jira app
-- 40 checks of the trial, plus a browser test that plays the company, Jira, organiser and student sides, and a phone
+- 78 checks of the trial, plus a browser test that plays all seven sides, the Jira comments, and a phone
 - browser tests of the agents page, including a hostile partner that must get nothing
 
 ## Limits we know about
@@ -168,6 +174,7 @@ Never put an API key in a page or in this repository. The server keeps its keys 
 | Path | What |
 | --- | --- |
 | `index.html`, `student.js`, `organiser.js`, `staff.js`, `notices.js` | the website; its pictures are in `art/` and `landing/` |
+| `solver.js`, `offers-room.js`, `team-help.js`, `host-tools.js`, `requests.js`, `bridge-admin.js` | invitations and price talks, team and mentor time, posters, asking for a role, the admin overview (`desk.js` holds what they share) |
 | `jira-bridge.js`, `challenge.html` | the Jira bridge page, and the page behind the signed links |
 | `trial.js`, `trial/` | the trial: stand-in database, stand-in Jira, bundled agents, recorded answers |
 | `agents/` | the chat agents and their map. `agents/runtime/` comes from nsDeploy (Apache-2.0) |

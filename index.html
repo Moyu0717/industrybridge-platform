@@ -2988,6 +2988,8 @@ function setRole(r){
    localStorage, not sessionStorage, because the email link opens in a new tab. Kept for one hour. */
 function keepAfter(h){if(!h||h==='signin')return;try{localStorage.setItem('ib-after',JSON.stringify({h,t:Date.now()}))}catch(e){}}
 function takeAfter(){try{const a=JSON.parse(localStorage.getItem('ib-after')||'null');localStorage.removeItem('ib-after');return a&&Date.now()-a.t<36e5?a.h:null}catch(e){return null}}
+/* The address printed on a poster, /?program=P001, opens that program. */
+try{const c=new URLSearchParams(location.search).get('program');if(c)history.replaceState(null,'',location.pathname+'#p-'+c.toLowerCase())}catch(e){}
 function go(v){route(v);try{if(location.hash.slice(1)!==v)location.hash=v}catch(e){}}
 function route(v=location.hash.slice(1)){
   if(!v)v=role?HOME[role]:'signin';

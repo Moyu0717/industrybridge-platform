@@ -59,6 +59,7 @@
 .ofr .thread>header strong{font-size:14.5px}.ofr .thread>header .sp{flex:1}
 .ofr ol.rounds{list-style:none;margin:0;padding:6px 14px}
 .ofr ol.rounds li{display:grid;grid-template-columns:74px 1fr auto;gap:10px;padding:9px 0;border-bottom:1px dashed var(--o-line);align-items:start}
+@media (max-width:640px){.ofr ol.rounds li{grid-template-columns:62px minmax(0,1fr)}.ofr ol.rounds li .acts{grid-column:2;justify-content:flex-start}.ofr ol.rounds li .acts:empty{display:none}}
 .ofr ol.rounds li:last-child{border-bottom:0}
 .ofr ol.rounds li.fresh{animation:ofr-flash 2.2s ease-out}
 @keyframes ofr-flash{from{background:#fff6d6}to{background:transparent}}
@@ -284,7 +285,7 @@
         ${keys.length > 1 ? `<div class="tabs">${keys.map((k) => `<button type="button" class="${k === st.tab ? 'on' : ''}" data-tab="${k}">${esc(groups[k].ch.code || 'Challenge')} · ${esc((groups[k].ch.title || '').slice(0, 40))}</button>`).join('')}</div>` : ''}
         <div class="card">
           <h3>${esc(g.ch.title || g.ch.code || 'Challenge')}</h3>
-          <p class="mut">${esc(g.ch.code || '')} · status ${esc(g.ch.status || '–')} · you are ${youAre} · ${g.list.length} ${g.list.length === 1 ? 'solver' : 'solvers'} · updates every few seconds</p>
+          <p class="mut">${g.ch.code ? esc(g.ch.code) + ' · ' : ''}status ${esc(g.ch.status || '–')} · you are ${youAre}${g.list[0].side === 'client' ? ` · ${g.list.length} ${g.list.length === 1 ? 'solver' : 'solvers'}` : ''} · updates every few seconds</p>
           ${legal()}
           ${g.list.sort((a, b) => (a.cand.rank ?? 99) - (b.cand.rank ?? 99)).map(threadHtml).join('')}
         </div>`;

@@ -1920,13 +1920,6 @@ var posterDesigner = {
 async function step(ctx, poster, program) {
   const qa = poster.qa ?? [];
   const drafts = poster.drafts ?? [];
-  const site2 = (() => {
-    try {
-      return Deno.env.get("SITE_URL");
-    } catch {
-      return void 0;
-    }
-  })() ?? "https://industrybridge.netlify.app";
   if (poster.step === "brief") {
     const [plan] = await ctx.db.select("ai_plans", `program_id=eq.${program.id}&select=draft&order=created_at.desc&limit=1`);
     const copy = plan?.draft?.poster_copy ?? {};
@@ -1947,7 +1940,15 @@ Organiser's wishes: ${poster.wishes ?? "none"}`
     const brief2 = cleanBrief(r.json, copy.headline ?? program.name);
     qa.push({ agent: "art_director", ok: true, detail: `brief ready (${brief2.template})`, model: `${r.provider}/${r.model}` });
     const sponsorRows = await ctx.db.select("sponsor_outreach", `program_id=eq.${program.id}&stage=eq.committed&select=sponsors(name)`);
-    const facts = factsFrom(program, sponsorRows.map((r2) => r2.sponsors?.name).filter(Boolean), site2);
+    const [setting] = await ctx.db.select("app_settings", "key=eq.site_url&select=value");
+    const own = (() => {
+      try {
+        return Deno.env.get("SITE_URL");
+      } catch {
+        return void 0;
+      }
+    })();
+    const facts = factsFrom(program, sponsorRows.map((r2) => r2.sponsors?.name).filter(Boolean), own ?? setting?.value ?? "https://moyu0717.github.io/industrybridge-platform/");
     const code = codeDrafts(brief2.template);
     qa.push({ agent: "background", ok: true, detail: `code backgrounds: ${code.map((d) => d.style).join(", ")}` });
     await next(ctx, poster, {
