@@ -77,6 +77,8 @@ if (LIVE) {
   await page.waitForSelector("text=The Proposal Analyst's comparison", { timeout: 30000 });
   const said = await page.textContent('#og-ch-main');
   ok('company: the comparison names the bidders', /Lensa Automation/.test(said) && !/\bB[123]\b/.test(said), said.slice(-900));
+  ok('company: real people and companies are marked as not joined, demo solvers are not', await page.locator('.og-row:has-text("not joined")').count() > 0
+    && !await page.locator('.og-row:has-text("demo"):has-text("not joined")').count());
   await page.click('#bell'); await page.waitForSelector('#bell-read');
   ok('company: the bell lists the three bids', (await page.textContent('#modal-body')).match(/A bid is in/g)?.length === 3);
   await page.click('#bell-read');
