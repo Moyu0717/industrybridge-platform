@@ -1,8 +1,6 @@
 {
   "version": 1,
   "networks": {
-    "industrybridge": {
-      "sponsors": "https://neohxy.github.io/industrybridge-prototype/peers/sponsor-scout/sponsor_scout"
-    }
+    "industrybridge": {}
   }
 }

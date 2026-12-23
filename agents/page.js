@@ -3,7 +3,6 @@ import { boot } from "./runtime/index.js";
 import { getSelectedByokProfile, loadTabByokSetup } from "./runtime/byok.js";
 import { renderMarkdown } from "./runtime/cruse-render.js";
 import { displayNames } from "./runtime/turn-status.js";
-import { trustCheck } from "./trust-card.js";
 import { mountAgentMap } from "./agent-map.js";
 
 const DATA_HOST = "iobdfmahakcpimtktvbv.supabase.co";
@@ -17,7 +16,7 @@ const LABELS = {
   scoper: { name: "Scoper", about: "Writes the brief" },
   matchmaker: { name: "Matchmaker", about: "Finds experts and companies" },
   program_scout: { name: "Program Scout", about: "Finds hackathons" },
-  sponsors: { name: "Sponsor Scout", about: "Ranks likely sponsors" },
+  sponsor_scout: { name: "Sponsor Scout", about: "Ranks likely sponsors" },
   "ib-match": { name: "Experts and companies", about: "University experts, solution companies" },
   "ib-data": { name: "Programs and events", about: "Open programs, past hackathons" },
   [DATA_HOST]: { name: "IndustryBridge data", about: "read-only search" },
@@ -38,12 +37,8 @@ const own = loadTabByokSetup(getSelectedByokProfile());
 const opts = {
   originUrl: siteBase,
   sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase + "/").href,
-  trustCheck, // before a partner site is contacted: its trust card. A red card blocks it.
   // Plain words for the permission prompt.
-  describePeer: (info) => info.kind === "mcp"
-    ? { peerLabel: "IndustryBridge data", title: "Let the agents search IndustryBridge data?", why: "They look up experts, companies, programs and past events. It is read-only: nothing is saved." }
-    : { peerLabel: LABELS[info.peerLabel]?.name || info.peerLabel, title: `Ask ${LABELS[info.peerLabel]?.name || info.peerLabel}, an agent on another website?`,
-        why: "Only the question below is sent. Your login, your keys and private details stay here." },
+  describePeer: () => ({ peerLabel: "IndustryBridge data", title: "Let the agents search IndustryBridge data?", why: "They look up experts, companies, programs and past events. It is read-only: nothing is saved." }),
 };
 if (!own.key) { opts.byokKey = "ib-site-default"; opts.router = ROUTER; }
 
@@ -63,7 +58,8 @@ async function start() {
   let replaying = false;
   trace.addEventListener("event", (e) => { if (!replaying) map.apply(e.detail); });
   const ask = engine.onConsent;
-  engine.onConsent = async (info) => { map.waiting(info.peerOrigin); const d = await ask(info); map.decided(info.peerOrigin, d); return d; };
+  // Only the IndustryBridge data services are open in this version: any other website is refused without a prompt.
+  engine.onConsent = async (info) => { if (info.kind !== "mcp" || info.peerOrigin !== DATA_HOST) return "decline"; map.waiting(info.peerOrigin); const d = await ask(info); map.decided(info.peerOrigin, d); return d; };
 
   // --- first screen ---------------------------------------------------------
   const msgs = $("#ns-msgs"), input = $("#ns-input"), send = $("#ns-send");
@@ -71,7 +67,7 @@ async function start() {
   const welcome = document.createElement("div");
   welcome.className = "ib-welcome"; welcome.dataset.welcome = "true";
   welcome.innerHTML = `<h1>Bring a problem. The agents find who can solve it.</h1>
-    <p>Four agents work together in your browser and call a fifth on another website. No account and no key needed, and they ask before they contact anyone.</p>
+    <p>Five AI agents work together in your browser. No account and no key needed, and they ask before they search.</p>
     <div class="ib-asks">${ASKS.map((a, i) => `<button type="button" class="ib-ask" data-ask="${i}"><em>${a.who}</em><span>${a.text}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`).join("")}</div>
     <p class="ib-replays" hidden></p>`;
   msgs.append(welcome);
