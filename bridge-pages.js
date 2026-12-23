@@ -188,10 +188,10 @@
       bid_deadline: '2026-12-31', selected_proposal: '', milestones: '' }],
     cands: [
       { cand_id: 'CH001-E1', challenge_id: 'CH001', solver_type: 'Expert', solver_id: 'EXP008', solver_name: 'Profesor Madya Ts. Dr. Choo Yun Huoy', org: 'FAIX, UTeM',
-        rank: 1, score: 88, fit_topic: 36, fit_industry: 20, fit_recent: 14, fit_impact: 6, fit_capacity: 9, email_to: 'demo-expert@utem.edu.my',
+        rank: 1, score: 88, fit_topic: 36, fit_industry: 20, fit_recent: 14, fit_impact: 6, fit_capacity: 9, email_to: 'dx01@demo.industrybridge.test',
         evidence: 'Leads a 2026 industry grant on an AI system that detects double unit mounting, misalignment and package cracks, the same defects on this line.', response: 'Sent', invited: true },
       { cand_id: 'CH001-P1', challenge_id: 'CH001', solver_type: 'Partner', solver_id: 'PTN5959610', solver_name: 'Visynamics Holdings Berhad', org: 'Melaka · visynamics.com',
-        rank: 1, score: 81, fit_topic: 34, fit_industry: 22, fit_recent: 0, fit_impact: 12, fit_capacity: 0, email_to: 'demo-partner@visynamics.com',
+        rank: 1, score: 81, fit_topic: 34, fit_industry: 22, fit_recent: 0, fit_impact: 12, fit_capacity: 0, email_to: 'dp01@demo.industrybridge.test',
         evidence: 'Delivered tray-to-tray vision inspection systems that catch IC package micro-cracks, chipped edges and unit misalignment.', response: 'Sent', invited: true },
     ],
     proposals: [], qna: [], optout: [], claims: {}, runs: [

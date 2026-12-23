@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- Source of architecture.webp. Open it at 1600 x 1090. Same colours and type as the website. -->
+<html lang="en"><head><meta charset="utf-8"><title>IndustryBridge architecture</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@500;600;700&display=swap">
+<style>
+:root{--bg:#f3f3f0;--line:#e4e4df;--line-2:#d3d3cc;--fg:#121210;--muted:#6f6f68;--soft:#a8a8a1;--moss:#7d9a45;--deep:#5c7a2c;--pale:#c3d697;--warn:#a86a12;
+  --d:"Inter Tight","Inter",system-ui,sans-serif;--b:"Inter",system-ui,sans-serif;--m:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0}
+body{width:1600px;height:1090px;overflow:hidden;position:relative;background:radial-gradient(700px 480px at 0 0,#e3ead2,transparent 70%),var(--bg);font:400 16px/1.45 var(--b);color:var(--fg);-webkit-font-smoothing:antialiased}
+.eyebrow{font:600 13px/1 var(--m);letter-spacing:.14em;text-transform:uppercase;color:var(--deep)}
+.eyebrow::before{content:"";display:inline-block;width:26px;height:1px;background:currentColor;vertical-align:middle;margin-right:10px}
+h1{font:600 50px/1.05 var(--d);letter-spacing:-.045em;margin-top:12px}h1 i{font-style:normal;color:var(--soft)}
+.brand{position:absolute;right:60px;top:56px;display:flex;align-items:center;gap:10px;font:600 24px/1 var(--d);letter-spacing:-.04em}
+.brand svg{width:30px;height:30px}
+.box{position:absolute;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 1px 2px rgba(20,20,15,.04),0 10px 30px rgba(20,20,15,.05)}
+.box h2{font:600 20px/1.2 var(--d);letter-spacing:-.02em}
+.box p{color:var(--muted);font-size:15px;margin-top:5px}
+.box.dash{background:transparent;border:1.5px dashed var(--moss);box-shadow:none}
+.box.dark{background:#0b0b0a;border-color:#0b0b0a;color:#fff}.box.dark p{color:#b5b8ae}
+.tag{display:inline-block;font:600 11.5px/1 var(--m);letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line-2);border-radius:7px;padding:5px 7px;color:var(--muted);vertical-align:3px;margin-left:8px}
+.tag.new{background:var(--pale);border-color:var(--pale);color:#2c3b12}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+.chips span{font:500 14px/1 var(--b);border:1px solid var(--line-2);border-radius:999px;padding:7px 11px;background:#fafaf8}
+.chips.g span{background:rgba(125,154,69,.12);border-color:rgba(92,122,44,.3);color:#3f5620}
+ul{list-style:none;padding:0;margin-top:9px}li{font-size:15px;color:#3b3b36;padding:5px 0 5px 17px;position:relative;line-height:1.38}
+li::before{content:"";position:absolute;left:0;top:13px;width:7px;height:2px;background:var(--moss)}
+svg.w{position:absolute;inset:0;width:1600px;height:1090px;pointer-events:none}
+.no{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:var(--deep);color:#fff;font:600 15px/28px var(--d);text-align:center;box-shadow:0 0 0 4px var(--bg)}
+.key{position:absolute;left:60px;right:60px;top:988px;display:grid;grid-template-columns:repeat(6,1fr);gap:22px}
+.key div{border-top:1px solid var(--line-2);padding-top:12px;font-size:14.5px;color:#3b3b36;line-height:1.42}.key b{display:block;font:600 15.5px/1.2 var(--d);color:var(--fg);margin-bottom:3px}.key b i{font-style:normal;color:var(--deep);margin-right:6px}
+</style></head><body>
+<div style="position:absolute;left:60px;top:54px"><div class="eyebrow">Architecture</div><h1><i>One problem,</i> from Jira and back</h1></div>
+<div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="#121210" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17c3-6.5 7-9.5 10-9.5s7 3 10 9.5"/><path d="M6.5 16.5v-4M10 16.5V10M14 16.5V10M17.5 16.5v-4"/></svg>IndustryBridge</div>
+
+<div class="box" id="jira" style="left:60px;top:180px;width:360px;height:190px"><h2>Company in Jira<span class="tag new">new</span></h2><p>Adds the label <b style="color:#121210;font-weight:600">industrybridge</b> to a work item. Three ordinary Jira Automation rules carry it over and write the comments. No app to install.</p></div>
+<div class="box" id="web" style="left:60px;top:400px;width:360px;height:172px"><h2>Website</h2><p>Static pages for companies, organisers, students, experts and partners. Google or email sign-in, or a signed link from an email or a Jira comment.</p></div>
+<div class="box dash" id="trial" style="left:60px;top:634px;width:360px;height:308px"><h2>Trial without an account<span class="tag new">new</span></h2><ul><li>The server's own agent code, bundled for the browser</li><li>A small stand-in for the database, in this browser only</li><li>The sample story replays recorded answers of the real models</li><li>Anything a visitor writes is answered live by the public router</li><li>No email leaves the browser</li></ul></div>
+
+<div class="box" id="db" style="left:520px;top:180px;width:480px;height:392px"><h2>Supabase: data and doors</h2><ul>
+<li><b style="font-weight:600">jira-bridge</b>: one secret token per company, takes key, title, description, link and due date</li>
+<li><b style="font-weight:600">Row-level security</b>: a solver sees only its own bid, a visitor only the public library</li>
+<li><b style="font-weight:600">Signed links</b>: a person can answer from an email without an account</li>
+<li><b style="font-weight:600">Job queue</b>: every change of stage queues the next agent; a worker runs each minute and tries again after a failure</li>
+<li><b style="font-weight:600">4 MCP servers, 15 tools</b>: the same data for the agents page and for other AI clients</li></ul></div>
+<div class="box" id="rules" style="left:520px;top:634px;width:480px;height:308px"><h2>Rules in code, not in the prompt</h2><ul>
+<li>The Guardian blocks opted-out people and anyone invited in the last 7 days</li>
+<li>The AI scores people taken from the database. It cannot add a name</li>
+<li>Price floors and budget ceilings are applied by code. No model sees them</li>
+<li>Bids are compared under code names</li>
+<li>A person ticks who is invited and chooses the winner</li></ul></div>
+
+<div class="box" id="agents" style="left:1100px;top:180px;width:440px;height:392px"><h2>Agents</h2><p>Bridge Match</p><div class="chips g"><span>Scoper</span><span>Router</span><span>Matchmaker</span><span>Guardian</span><span>Messenger</span><span>Proposal Analyst</span><span>Project Planner</span></div>
+<p style="margin-top:14px">Hackathons</p><div class="chips"><span>Program Designer</span><span>5 judges and a chair</span><span>Team Builder</span><span>Poster Designer</span></div>
+<p style="margin-top:14px">Bargaining and safety</p><div class="chips"><span>Negotiators</span><span>Red-team Auditor</span></div></div>
+<div class="box dark" id="router" style="left:1100px;top:634px;width:440px;height:308px"><h2>AI router</h2><p>Agents name a kind of job, never a provider. If a model is busy, slow or sends broken JSON, the next one answers.</p>
+<p style="margin-top:14px;color:#c3d697">Private work: providers that do not train on it</p><p style="margin-top:3px;color:#fff">Groq, Cloudflare Workers AI, ILMU (Malaysia)</p>
+<p style="margin-top:14px;color:#c3d697">Public text only</p><p style="margin-top:3px;color:#fff">Gemini, OpenRouter</p>
+<p style="margin-top:14px;color:#c3d697">Search by meaning</p><p style="margin-top:3px;color:#fff">bge-m3 and Gemini embeddings</p></div>
+
+<svg class="w" fill="none" stroke="#5c7a2c" stroke-width="2"><defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1l8 4-8 4" fill="none" stroke="#5c7a2c" stroke-width="1.8"/></marker></defs>
+<path d="M420 235H514" marker-end="url(#a)"/><path d="M520 320H426" marker-end="url(#a)"/><path d="M426 486H514" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M1000 270H1094" marker-end="url(#a)"/><path d="M1100 480H1006" marker-end="url(#a)"/>
+<path d="M1320 574V628" marker-end="url(#a)" marker-start="url(#a)"/><path d="M1100 540H1050V712H1006" marker-end="url(#a)"/>
+<path d="M420 868H456V964H1070V868H1094" stroke-dasharray="5 5" marker-end="url(#a)"/></svg>
+<div class="no" style="left:467px;top:235px">1</div><div class="no" style="left:1047px;top:270px">2</div><div class="no" style="left:1320px;top:601px">3</div><div class="no" style="left:1050px;top:626px">4</div><div class="no" style="left:467px;top:320px">5</div><div class="no" style="left:470px;top:486px">6</div>
+<div class="key"><div><b><i>1</i>A label is added</b>Jira sends one work item.</div><div><b><i>2</i>The next job starts</b>Brief, search, invitations, comparison, plan.</div><div><b><i>3</i>A model answers</b>JSON with a fixed shape, checked in code.</div><div><b><i>4</i>The rules decide</b>What breaks a rule is dropped or held back.</div><div><b><i>5</i>A comment comes back</b>With a signed link to the next decision.</div><div><b><i>6</i>A person decides</b>Whom to invite, counter-offer, winner.</div></div>
+</body></html>
