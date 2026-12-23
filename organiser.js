@@ -20,6 +20,7 @@
   const db = () => IB.api.client();
   const S = { timer: null, plan: null, planId: null, jury: { prog: null, open: null, waiting: {} }, ch: { id: null, ticks: {} } };
   window.IB.organiser = S;
+  S.reload = () => renderChallenges();   // hunt.js, after it changed the shortlist
 
   // ---------- helpers ----------
   const nice = e => {
@@ -552,7 +553,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       : i.response ? pill(i.response, i.response === 'interested' ? 'ok' : 'bad') : i.sent_at ? pill('invited', 'ok') : i.selected ? pill('ticked', 'warn') : '';
     // listed from public records (OpenAlex, company sites) and nobody has claimed the profile: shown, never written to
     const notJoined = k => { const s = k.experts || k.partners || {}; return !s.claimed_by && ['OpenAlex', 'public web'].includes(s.source); };
-    const row = k => { const i = inv(k), out = notJoined(k), sent = i && i.sent_at, org = k.solver_type === 'expert' ? [k.experts && k.experts.title, k.experts && k.experts.faculty, k.experts && k.experts.university].filter(Boolean).join(', ') : [k.partners && k.partners.state, k.partners && k.partners.website].filter(Boolean).join(' · ');
+    const row = k => { const i = inv(k), out = notJoined(k) && !i, sent = i && i.sent_at, org = k.solver_type === 'expert' ? [k.experts && k.experts.title, k.experts && k.experts.faculty, k.experts && k.experts.university].filter(Boolean).join(', ') : [k.partners && k.partners.state, k.partners && k.partners.website].filter(Boolean).join(' · ');
       return `<label class="og-row" style="align-items:flex-start;cursor:${pickable && !sent && !out ? 'pointer' : 'default'}">
         ${pickable ? `<input type="checkbox" ${out ? 'disabled title="Has not joined IndustryBridge, so cannot be invited"' : `data-tick="${k.id}"`} ${sent ? 'checked disabled' : S.ch.ticks[k.id] ? 'checked' : ''} style="margin-top:3px">` : ''}
         <div style="flex:1"><b>${esc(nameOf(k))} <span class="og-note">· ${k.score ?? '–'}/100</span></b><small>${esc(org)}</small>
@@ -564,7 +565,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
         <label><input type="radio" name="og-track" value="partner" ${track === 'partner' ? 'checked' : ''}> Partner: ${group('partner').length} companies</label></div>` : ''}
       <div class="og-list">${(pickable ? group(track) : cands).map(row).join('') || '<p class="og-note">Nobody on this route.</p>'}</div>
       ${pickable ? `<div class="og-acts"><button class="btn primary" data-step="invite">Invite the ticked ${track === 'research' ? 'experts' : 'companies'}</button><span class="og-note">The Guardian skips anyone who opted out or was invited in the last week; the Messenger writes each email.</span></div>
-      ${group(track).some(notJoined) ? '<p class="og-note">“Not joined” means the profile was made from public records. We show the match, but we do not write to them until they claim it.</p>' : ''}` : ''}
+      ${group(track).some(k => notJoined(k) && !inv(k)) ? '<p class="og-note">“Not joined” means the profile was made from public records. We show the match, but we do not write to them until they claim it.</p>' : ''}` : ''}
     </section>`;
   }
   function askedHtml(c, cands, asked, nameOf, ref) {

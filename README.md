@@ -35,7 +35,7 @@ The trial needs no sign-up. It uses made-up people and sample data, stays in you
 | --- | --- | --- |
 | [Company, Jira bridge](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company#jira) | Open `FAC-15`, press **Add the label industrybridge**. Then follow the link in the shortlist comment and invite Dr. Lim. | Brief, shortlist and invitation arrive as comments on the work item |
 | [Company, a problem nobody fits](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company#jira) | Open `FAC-16` and add the label. Follow the bar at the bottom: **Open it to students**, check the text, publish. Then ask the AI jury, or switch to Student and hand in an entry yourself. | Nobody scores high enough for the shortlist, and the comment says so. The problem becomes a student hackathon, and every verdict comes back to the same work item |
-| [Company, nobody on the list fits](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company#jira) | Open `FAC-17`, add the label, then follow the bar at the bottom: **Let the agents look on the web**. | Six agents search the web, read the companies' own websites, argue and score. Every company comes with a quote, an objection and a question to ask first. Nobody is contacted |
+| [Company, nobody on the list fits](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company#jira) | Open `FAC-17`, add the label, then follow the bar at the bottom: **Let the agents look on the web**. Tick a company and press **Invite the ticked companies**. | Six agents search the web, read the companies' own websites, argue and score. Every company comes with a quote, an objection and a question to ask first. The Messenger writes the letter with that question in it; nothing is sent |
 | [Company, bids](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company) | Open `CH001` under **My challenges**, press **Compare the bids**, then accept one or send a counter-offer. | Three sealed bids scored against the brief, then a plan with milestones |
 | Company, government money | In the same problem, scroll to **Government funding**. Switch between the bids, open a scheme, press **Write a draft**. | Nine Malaysian schemes checked against the company, the problem and the solver: what fits, whether it is open today, what the company still pays, and a first draft of the application |
 | Company, your own problem | **My challenges**, **Post a new problem**, write anything. | A live brief from the public AI router, usually within seconds |
@@ -70,7 +70,7 @@ The trial needs no sign-up. It uses made-up people and sample data, stays in you
 | Scoper, Router | Turn a rough description into a brief with a measurable goal, list what is missing, suggest research, solution company or open hackathon |
 | Matchmaker | Searches experts by meaning, companies by keywords, scores each on five parts and says why, from their own record |
 | Guardian, Messenger | The Guardian is plain code: opt-outs, one invitation a week, contact address. The Messenger writes the email |
-| Partner hunt crew | When no listed company fits: a Hunt Lead plans, Scouts search the web side by side, a Page Reader opens the companies' own websites, a Verifier keeps only what it can quote word for word, a Skeptic on another model argues against, a Scorer scores. The Lead stops or goes round once more. It never writes to a company and stores no address ([design](docs/agent-network.md)) |
+| Partner hunt crew | When no listed company fits: a Hunt Lead plans, Scouts search the web side by side, a Page Reader opens the companies' own websites, a Verifier keeps only what it can quote word for word, a Skeptic on another model argues against, a Scorer scores. The Lead stops or goes round once more. It stores no address and writes to nobody: a person ticks, then Guardian and Messenger take over ([design](docs/agent-network.md)) |
 | Proposal Analyst | Scores the sealed bids against the brief, lists strengths, gaps and questions to ask, and recommends one |
 | Project Planner | Milestones for the bid that was accepted |
 | Funding Writer | Drafts the application for a government scheme from the brief and one bid. Who qualifies, the dates and the money are plain code (`_shared/funding.js`), not AI |
@@ -88,6 +88,7 @@ AI, and ILMU, a Malaysian model. Gemini and OpenRouter see public text only.
 
 - The model scores people taken from the database. It cannot add a name.
 - Nobody is contacted until a person ticks them. Opted-out people and anyone invited in the last seven days are held back.
+- A company found on the web gets a stand-in address that cannot receive mail. While the demo setting is on, its letter goes to our own inbox; with the setting off, nothing is sent at all.
 - A solver's price floor and a company's private target and ceiling are applied by code and are never in a prompt.
 - Government funding: a scheme that does not fit gets no draft, and a number that nobody gave is taken out of the draft. Nothing is sent to an agency.
 - Row-level security: a solver sees only its own bid; a visitor sees only the public library.
@@ -105,7 +106,7 @@ We would rather say this here than have you wonder.
 | Anything you write yourself | Answered live by the public router, 150 model calls per visitor a day |
 | The Jira site in the trial | A stand-in on the page, marked as such. The code between the two sides is the server's |
 | The Jira bridge on the server | Deployed and covered by tests |
-| People in the trial | Bidders are fictional and marked "demo". The library also lists real researchers and companies from public sources; the trial never invites them or writes in their name |
+| People in the trial | Bidders are fictional and marked "demo". The library also lists real researchers and companies from public sources; the trial never invites them or writes in their name. For a company the crew found on the web you can read the letter it would get; it is not sent |
 
 ## Built for ForgeHacks, and what existed before
 
@@ -141,10 +142,10 @@ AI coding assistants helped us write code. The ideas, choices and testing are ou
 
 Every push runs all of this ([workflow](.github/workflows/tests.yml)):
 
-- 137 tests of the agents, the router and the bridge
+- 139 tests of the agents, the router and the bridge
 - more than 600 checks of the migrations and access rules on an in-memory Postgres
 - 75 tests of the Jira app
-- 100 checks of the trial, plus browser tests that play all seven sides, the Jira comments, the search for a company on the web, and a phone
+- 105 checks of the trial, plus browser tests that play all seven sides, the Jira comments, the search for a company on the web, and a phone
 - a browser test of signing in and registering, against a stand-in server
 - browser tests of the agents page, including a hostile partner that must get nothing
 
