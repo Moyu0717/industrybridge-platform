@@ -27,10 +27,10 @@ export function sampleJira(t, me, at) {
   t.jira_events = [];
   t.trial_jira = [
     { key: 'FAC-12', title: c.title, description: c.problem_text, labels: [LABEL], comments: [], created_at: at },
-    { key: 'FAC-15', title: 'Conveyor motors on line 2 stop without warning', labels: [], comments: [], created_at: at,
-      description: 'Line 2 has 14 conveyor motors. Since July four of them failed in the middle of a shift, and each stop cost us about three hours and RM 18,000 of scrap. '
-        + 'Maintenance replaces bearings by calendar, so some are changed too early and others too late. We log motor current every ten seconds in our PLC and keep two years of repair notes. '
-        + 'We want a warning at least two days before a motor fails, on a screen the maintenance team already uses.' },
+    { key: 'FAC-15', title: 'Laser marks on small chips fail to scan at packing', labels: [], comments: [], created_at: at,
+      description: 'Every chip carries a laser-marked lot code. At final packing the camera cannot read about 4% of them, so two people type around 900 codes a day by hand. '
+        + 'Typing mistakes sent two wrong lots to a customer this year. The marks are 1.2 mm high, the contrast changes with the package material, and the line gives us 80 milliseconds per part. '
+        + 'We have 60,000 saved images with the typed code. We want a reader that runs next to the line and says when it is not sure, instead of guessing.' },
   ];
 }
 

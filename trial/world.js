@@ -38,7 +38,7 @@ export function keyOf(...parts) {
  * kv:       { get(k), set(k, v), del(k) } text storage shared by the tabs of this browser
  * net:      { url, key, fetch } the public addresses a trial may call: agent-llm and ib-match, nothing else
  */
-export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = () => {}, onLive = null, pace = 1, locks = null, site = 'https://moyu0717.github.io/industrybridge-platform/' }) {
+export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = () => {}, onLive = null, onReplay = null, pace = 1, locks = null, site = 'https://moyu0717.github.io/industrybridge-platform/' }) {
   const person = data.people[kind];
   const me = person.user.id;
 
@@ -384,7 +384,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   }
   async function search(name, args) {
     const key = keyOf(name, args), hit = recorded.search && recorded.search[key];
-    if (hit) return hit;
+    if (hit) { if (onReplay) onReplay('search', key); return hit; }
     try {
       const r = await net.fetch(`${net.url}/functions/v1/ib-match`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', apikey: net.key },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }), signal: AbortSignal.timeout(20000) });
@@ -397,6 +397,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     return async req => {
       const key = keyOf(req.system, req.prompt, (req.models || [])[0] || null), hit = recorded.llm && recorded.llm[key];
       if (hit) {
+        if (onReplay) onReplay('llm', key);
         await sleep(Math.min(hit.ms || 1500, 2500) * pace);
         if (hit.fail) throw new Error(hit.fail);   // a call that failed in the recorded story too: the agent went on with its second question
         say(agent, `recorded answer from ${hit.model}`, { how: 'recorded', model: hit.model, recorded_at: hit.at });

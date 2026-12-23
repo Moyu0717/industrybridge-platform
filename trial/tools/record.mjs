@@ -14,9 +14,10 @@ export const memory = (m = new Map()) => ({ get: k => m.get(k) ?? null, set: (k,
 
 export async function recordAll({ data, net, pace = 1, say = console.log, keep = {}, onPart = () => {} }) {
   const out = { at: new Date().toISOString().slice(0, 16), llm: { ...keep.llm }, search: { ...keep.search }, story: {}, log: {} };
-  const onLive = (what, key, value) => { out[what][key] = value; onPart(out); };
+  const used = { llm: new Set(), search: new Set() };
+  const onLive = (what, key, value) => { out[what][key] = value; used[what].add(key); onPart(out); };
   // answers recorded a moment ago are replayed when the same question comes again
-  const open = (kind, kv) => createWorld({ data, recorded: { ...out, at: undefined, story: {} }, kind, kv, net, onLive, pace,
+  const open = (kind, kv) => createWorld({ data, recorded: { ...out, at: undefined, story: {} }, kind, kv, net, onLive, onReplay: (what, key) => used[what].add(key), pace,
     onActivity: a => say(`  ${a.agent}: ${a.text}${a.detail ? ' (' + a.detail + ')' : ''}`) });
   const must = (ok, what) => { if (!ok) throw new Error('the story broke: ' + what); };
   // the visitor meets these lines as a recording, whatever they were when the story ran
@@ -81,6 +82,7 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
     out.log.organiser = asRecorded(w.activity);
     out.story.organiser = snapshot(w, ['ai_plans', 'ai_jury_reviews', 'scores', 'agent_runs']);   // the first verdict is there already; the visitor asks for the others
   }
+  for (const what of ['llm', 'search']) out[what] = Object.fromEntries(Object.entries(out[what]).filter(([k]) => used[what].has(k)));   // nothing left from an older story
   return out;
 }
 
