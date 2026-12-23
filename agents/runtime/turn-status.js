@@ -4,7 +4,11 @@
 // controller deliberately reduces them to one transient, non-technical status
 // line for the chat UI.
 
+// IndustryBridge change: the page may give agents and partners the names people see on screen.
+export const displayNames = {};
+
 function humanize(value, fallback) {
+  if (displayNames[value]) return displayNames[value];
   const text = String(value || "")
     .replace(/^mcp_/, "")
     .replace(/[_-]+/g, " ")

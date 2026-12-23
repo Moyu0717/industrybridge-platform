@@ -63,6 +63,7 @@ export async function boot(rootSelector = "#app", opts = {}) {
   }
   // IndustryBridge change: an optional trust check the consent prompt shows before a peer is contacted (#28).
   engine.trustCheck = typeof opts.trustCheck === "function" ? opts.trustCheck : null;
+  engine.describePeer = typeof opts.describePeer === "function" ? opts.describePeer : null;
   mountApp(root, { engine, trace, manifest });
   {
     const status = document.createElement("details");

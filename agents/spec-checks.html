@@ -5,19 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Spec checks · IndustryBridge agents</title>
   <meta name="description" content="Shows, one by one, that the IndustryBridge agent network meets the Open Agentic Web checks: HTTPS network, default router, internal agent and action, peer after approval, no key or private data to the peer, and visible errors." />
+  <link rel="stylesheet" href="./agents.css" />
   <style>
-    :root { --primary: #1f4fd8; --fg: #14213d; --muted: #5b6b86; --line: #e3e8f2; --ok: #2f7d4f; --bad: #b4233c; --warn: #9a5b00; }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; background: #f5f7fb; color: var(--fg); }
-    .ib-top { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: #fff; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-    .ib-top a { color: var(--primary); text-decoration: none; font-weight: 600; }
-    .ib-top .ib-title { font-weight: 700; font-size: 17px; }
-    .ib-top .sp { flex: 1; }
-    main { max-width: 900px; margin: 0 auto; padding: 18px 18px 60px; display: flex; flex-direction: column; gap: 12px; }
+    :root { --primary: var(--moss-deep); }
+    main { font-size: 15px; max-width: 900px; margin: 0 auto; padding: 18px 18px 60px; display: flex; flex-direction: column; gap: 12px; }
     .intro { font-size: 14px; line-height: 1.55; color: var(--muted); margin: 0; }
     .bar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
     .bar label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); flex: 1; min-width: 260px; }
-    input { font: inherit; font-size: 13.5px; padding: 7px 9px; border: 1px solid #cdd5e3; border-radius: 8px; }
+    input { font: inherit; font-size: 13.5px; padding: 7px 9px; border: 1px solid var(--line-2); border-radius: 8px; }
     button { font: inherit; font-size: 13.5px; padding: 7px 13px; border-radius: 8px; border: 1px solid var(--primary); background: var(--primary); color: #fff; cursor: pointer; white-space: nowrap; }
     button.ghost { background: #fff; color: var(--primary); }
     button:disabled { opacity: .5; cursor: default; }
@@ -25,32 +20,37 @@
     .check header { display: flex; align-items: center; gap: 10px; }
     .check h2 { font-size: 15px; margin: 0; flex: 1; }
     .check .cost { font-size: 12px; color: var(--muted); }
-    .pill { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #eef1f7; color: var(--muted); white-space: nowrap; }
-    .pill.run { background: #e8eefc; color: var(--primary); }
+    .pill { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--bg-2); color: var(--muted); white-space: nowrap; }
+    .pill.run { background: var(--moss-soft); color: var(--primary); }
     .pill.pass { background: #e3f3e9; color: var(--ok); }
     .pill.fail { background: #fbe6ea; color: var(--bad); }
     .pill.wait { background: #fff3dc; color: var(--warn); }
     .check p.what { margin: 6px 0 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
-    ol.ev { margin: 8px 0 0; padding: 8px 10px 8px 30px; background: #f8f9fc; border-radius: 8px; font: 12.5px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; max-height: 320px; overflow: auto; }
+    ol.ev { margin: 8px 0 0; padding: 8px 10px 8px 30px; background: var(--bg-2); border-radius: 8px; font: 12.5px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; max-height: 320px; overflow: auto; }
     ol.ev:empty { display: none; }
     ol.ev li.ok { color: var(--ok); } ol.ev li.bad { color: var(--bad); } ol.ev li.warn { color: var(--warn); }
     .sub { margin-top: 8px; display: grid; gap: 6px; }
     .sub .row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
     .sub .row span:first-child { flex: 1; }
-    dialog { border: 1px solid #b9c3d6; border-radius: 12px; padding: 20px 22px; max-width: 520px; width: 90%; font-size: 14px; line-height: 1.5; }
+    dialog { border: 1px solid var(--line-2); border-radius: 12px; padding: 20px 22px; max-width: 520px; width: 90%; font-size: 14px; line-height: 1.5; }
     dialog h3 { margin: 0 0 8px; font-size: 16px; }
     dialog .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
-    code { background: #eef1f7; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+    code { background: var(--bg-2); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
   </style>
 </head>
 <body>
-  <header class="ib-top">
-    <a href="./index.html">← Agents</a>
-    <span class="ib-title">Spec checks (8.6)</span>
-    <span class="sp"></span>
-    <a href="./settings.html">AI model settings</a>
+  <header class="ib-bar">
+    <a class="ib-brand" href="../index.html" aria-label="IndustryBridge home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17c3-6.5 7-9.5 10-9.5s7 3 10 9.5"/><path d="M6.5 16.5v-4M10 16.5V10M14 16.5V10M17.5 16.5v-4"/></svg><span>IndustryBridge</span></a>
+    <nav aria-label="Agent pages">
+      <a href="./">Agents</a>
+      <a href="./trust.html">Trust card</a>
+      <a href="./spec-checks.html" aria-current="page">Spec checks</a>
+      <a href="./agent-manifest.json">Published files</a>
+      <a href="./settings.html">AI model</a>
+    </nav>
   </header>
   <main>
+    <h1 style="font:600 30px/1.1 var(--font-display);letter-spacing:-.03em;margin:8px 0 0">Open Agentic Web checks</h1>
     <p class="intro">Each check below runs here, in your browser, and shows its evidence. Most use test networks with a
       free mock model (<code>spec-checks/</code>), so they cost nothing and give the same result every time. Check 2 makes
       one real call through the free site router.</p>
@@ -66,7 +66,7 @@
   <dialog id="consent">
     <h3>Contact another site?</h3>
     <p id="consent-text"></p>
-    <p style="font-size:13px;color:#5b6b86">Its published files are downloaded and run here. It gets no key and none of your private data.</p>
+    <p style="font-size:13px;color:var(--muted)">Its published files are downloaded and run here. It gets no key and none of your private data.</p>
     <div class="btns"><button type="button" class="ghost" value="decline">Decline</button><button type="button" value="allow">Allow</button></div>
   </dialog>
 
@@ -76,17 +76,16 @@
 
     const $ = (id) => document.getElementById(id);
     const AGENTS = new URL("./", location.href).href.replace(/\/$/, "");
-    const LIVE = "https://neohxy.github.io/industrybridge-prototype/agents";
+    const LIVE = "https://moyu0717.github.io/industrybridge-platform/agents";
     const SITE_ROUTER = "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/agent-llm";
-    const SITE_TOKEN = "ib-site-default"; // public marker for the site router, not a secret (see index.html)
-    const LIVE_PEER = "https://ib-sponsor-scout.netlify.app/sponsor_scout";
-    const LOCAL_PEER = "http://localhost:8766/sponsor_scout";
+    const SITE_TOKEN = "ib-site-default"; // public marker for the site router, not a secret (see page.js)
+    const LIVE_PEER = "https://neohxy.github.io/industrybridge-prototype/peers/sponsor-scout/sponsor_scout";
     const SENTINEL = "sk-spec-check-NOT-A-REAL-KEY-7f3a"; // stands in for a visitor's key in checks 4 and 5
     const PRIVATE = { user_id: "u-spec-check-0001", email: "organiser@example.com" };
     const fixture = (name) => `${AGENTS}/spec-checks/${name}`;
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const hostOf = (u) => { try { return new URL(u).host; } catch { return String(u); } };
-    $("peer-url").value = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? LOCAL_PEER : LIVE_PEER;
+    $("peer-url").value = LIVE_PEER;
 
     // Every request this page makes, so checks can show what went where.
     const NET = [];

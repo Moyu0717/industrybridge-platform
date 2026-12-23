@@ -1,0 +1,38 @@
+# Records real agent runs for "Watch a saved run" on the agents page and commits them to the branch it runs on.
+name: Record saved runs
+
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Comma separated run ids (blank = all, see agents/test/record.mjs)"
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install Playwright (Chromium)
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null
+          npx playwright install --with-deps chromium
+      - name: Record
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          IDS: ${{ inputs.ids }}
+        run: |
+          (python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &) ; sleep 1
+          node agents/test/record.mjs http://127.0.0.1:8099/agents/ "$IDS"
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add agents/examples && git diff --cached --quiet || { git commit -m "Saved agent runs for the agents page" && git pull --rebase && git push; }
