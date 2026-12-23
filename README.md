@@ -142,7 +142,7 @@ Every push runs all of this ([workflow](.github/workflows/tests.yml)):
 ## Limits we know about
 
 - The AI runs on free model quotas. At a busy moment a live answer can take longer or fail; the page says so and you can try again.
-- Expert data is a small sample: 11 experts, 9 companies, 26 papers.
+- Expert data is a sample: 94 Malaysian researchers (OpenAlex, 362 papers) and 22 solution companies from public records, plus 8 fictional experts and 2 fictional companies. The real ones have not joined: the shortlist says so, and the database refuses an email address for them until they claim their profile.
 - The AI's scores are a first reading. The page always says that a person decides.
 - The Proposal Analyst can see who sent a bid. It is told to judge only what the bid says, but the names are not hidden from it yet.
 - A signed link in Jira works for anyone who can read that work item, so use a space only the right people can see.
