@@ -45,6 +45,7 @@ async function play(name, viewport) {
     await page.waitForSelector('#og-o-jury:has-text("2 entries")', { timeout: 30000 });
     ok('two demo teams hand in', await page.locator(`#og-open >> text=${ENTRIES[0].title}`).count() > 0); await fits('the open hackathon');
     await page.click('#og-o-jury'); await page.waitForSelector('[data-ojury] >> nth=1', { timeout: 60000 }); ok('the AI jury reads both', true); await shot();
+    ok('the name of an entry has room', await page.locator('.og-entry > div:first-child').first().evaluate(x => x.offsetWidth) > 180);
     /* ---- the student sees the same hackathon ---- */
     ok('the bar offers the student side', await bar(/switch to student/), await said());
     await page.click('.tr-next [data-do=student]'); await page.waitForSelector('#ev-hero'); await bar(/sign up/);

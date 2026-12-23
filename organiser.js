@@ -53,6 +53,7 @@
 .og-row>div{min-width:0}.og-row b{display:block;font-size:13.5px}.og-row small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .og-row.on{border-color:var(--ok-line);background:var(--ok-soft)}
 button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit}
+@media (max-width:640px){.og-entry{flex-wrap:wrap}.og-entry>div:first-child{flex:1 0 100%}.og-entry .og-acts{margin:0}}
 .og-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .og-form{display:grid;gap:12px}.og-form .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .og-msg{font-size:12.5px;margin:0;color:var(--muted)}.og-msg.bad{color:var(--bad)}.og-msg.ok{color:var(--ok)}
@@ -619,7 +620,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       return sec('Student hackathon', pill(g.status, g.status === 'open' ? 'ok' : ''), `
         <p><b>${esc(g.name)}</b></p>
         <dl class="og-kv"><dt>Shown as</dt><dd>${esc(g.host_org || '–')}</dd><dt>Sign-ups close</dt><dd>${day(g.deadline_registration)}</dd><dt>Entries close</dt><dd>${day(g.deadline_submission)}</dd><dt>Prize</dt><dd>${rm(g.prize_pool_rm)}</dd><dt>Teams</dt><dd>${o.teams}</dd></dl>
-        ${o.subs.length ? `<div class="og-list">${o.subs.map(s => `<div class="og-row"><div><b>${esc(s.title)}</b><small>${esc((s.teams && s.teams.team_name) || 'Team')} · ${when(s.submitted_at)}</small></div>
+        ${o.subs.length ? `<div class="og-list">${o.subs.map(s => `<div class="og-row og-entry"><div><b>${esc(s.title)}</b><small>${esc((s.teams && s.teams.team_name) || 'Team')} · ${when(s.submitted_at)}</small></div>
           <div class="og-acts" style="flex:none">${s.final ? pill(`your decision: ${s.final.recommendation || s.status} ${s.final.total}/30`, REC[s.final.recommendation] || 'ok') : s.ai ? pill(`AI jury ${s.ai.total}/30`, REC[s.ai.recommendation]) : S.jury.waiting[s.id] ? '<span class="og-note"><span class="og-spin"></span> the jury is reading</span>' : pill('not read yet')}
             ${s.ai ? `<button class="btn ghost sm" type="button" data-ojury="${s.id}">${s.final ? 'See why' : 'Read and decide'}</button>` : ''}</div></div>`).join('')}</div>`
           : `<p class="og-note">No entry yet. Teams find the hackathon on Discover, sign up and hand in there. Entries appear here by themselves.</p>`}
