@@ -3248,7 +3248,6 @@ var JIRA_AGENTS = { "jira.notify": jiraNotify, "jira.create": jiraCreate };
 var ALLOWED_ORIGINS = [
   /^https:\/\/neohxy\.github\.io$/,
   /^https:\/\/moyu0717\.github\.io$/,
-  /^https:\/\/[a-z0-9-]+\.netlify\.app$/,
   /^http:\/\/localhost(:\d+)?$/,
   /^http:\/\/127\.0\.0\.1(:\d+)?$/
 ];
