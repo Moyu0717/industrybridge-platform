@@ -183,7 +183,16 @@ export function mountAgentMap(el, { network, links = {}, labels = {}, siteLabel 
   const agentAbove = (id) => { for (let i = 0; id && i < 40; i++) { const s = spans.get(id); if (!s) return null; if (s.agent) return s; id = s.parent; } return null; };
 
   function apply(ev) {
-    if (!ev || ev.phase === "update") return;
+    if (!ev) return;
+    if (ev.phase === "update") {
+      // the shared free models have a per-minute limit: say why nothing moves for a few seconds
+      if (ev.kind === "model_call" && ev.waitingMs && spans.get(ev.id)?.waited !== ev.waitingMs) {
+        const sp = spans.get(ev.id); if (sp) sp.waited = ev.waitingMs;
+        step({ title: "The free AI models are busy", detail: `Trying again in ${Math.round(ev.waitingMs / 1000)} seconds`, cls: "sub" });
+        paint();
+      }
+      return;
+    }
     const { phase, kind } = ev;
     if (kind === "run" && phase === "start") reset();
     if (phase === "start" && ev.id) spans.set(ev.id, { parent: ev.parent, kind, agent: kind === "agent" ? ev.agent : null, host: ev.origin });

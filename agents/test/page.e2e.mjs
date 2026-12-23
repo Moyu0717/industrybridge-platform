@@ -23,7 +23,7 @@ const call = (name, args) => sse([{ choices: [{ index: 0, delta: { role: "assist
   { choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] }]);
 
 const browser = await chromium.launch();
-async function open(viewport, url = BASE) {
+async function open(viewport, url = BASE, busyOnce = false) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: SHOTS ? 2 : 1 });
   const seen = { ai: 0, peer: [], errors: [] };
   page.on("pageerror", (e) => seen.errors.push(String(e)));
@@ -34,6 +34,8 @@ async function open(viewport, url = BASE) {
     await new Promise((r) => setTimeout(r, 250));
     if (server === "agent-llm") {
       seen.ai++;
+      // the first call finds the shared models busy, as happens when two people ask at once
+      if (busyOnce && seen.ai === 1) return route.fulfill({ status: 503, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify({ error: { message: "The agent models are busy right now.", type: "unavailable" } }) });
       const sys = body.messages.filter((m) => m.role === "system").map((m) => String(m.content)).join("\n");
       const called = (n) => body.messages.some((m) => (m.tool_calls || []).some((c) => c.function.name === n));
       const out = sys.includes("IndustryBridge concierge")
@@ -65,12 +67,14 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
 const nodeClass = (page, name) => page.locator(".am-node", { hasText: name }).first().getAttribute("class");
 
 { // desktop: a sample question that needs the partner website
-  const { page, seen } = await open({ width: 1366, height: 860 });
+  const { page, seen } = await open({ width: 1366, height: 860 }, BASE, true);
   await shot(page, "1-start");
   ok(await page.locator(".ib-ask").count() === 3, "three sample questions on the first screen");
   ok(await page.locator(".am-node").count() === 7 && !/object Object|undefined/.test(await page.locator("#ib-map").innerText()), "the map shows 4 agents, 2 data services and the partner, all with names");
   await page.locator(".ib-ask", { hasText: "sponsor" }).click();
-  await page.waitForSelector(".ns-consent .ib-trust", { timeout: 15000 });
+  await page.waitForFunction(() => /free AI models are busy/.test(document.querySelector("#ib-steps")?.innerText || ""), null, { timeout: 8000 });
+  ok(true, "a busy AI service is explained, and the page tries again by itself");
+  await page.waitForSelector(".ns-consent .ib-trust", { timeout: 30000 });
   const prompt = await page.locator(".ns-consent").last().innerText();
   ok(/Ask Sponsor Scout, an agent on another website\?/.test(prompt) && /Trust card/.test(prompt), "the page asks before it contacts the partner, with its trust card");
   ok(seen.peer.length === 0, "nothing was fetched from the partner before the answer");

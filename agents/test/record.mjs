@@ -12,7 +12,8 @@ const only = (process.argv[3] || "").split(",").filter(Boolean);
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../examples");
 const RUNS = [
   { id: "pcb", title: "a factory looks for experts", question: "We are a Melaka factory and need help detecting defects on our PCB line with cameras. Who could help?", needs: ["search_experts", "search_partners"] },
-  { id: "sponsors", title: "an organiser looks for sponsors", question: "Who could sponsor a fintech hackathon in Penang for 150 students?", needs: ["search_library"] },
+  { id: "sponsors", title: "an organiser looks for sponsors", question: "Who could sponsor an AI hackathon in Johor Bahru for 150 students?", needs: ["search_library"] },
+  { id: "student", title: "a student looks for a hackathon", question: "Find AI hackathons in Malaysia I can join as a student.", needs: ["search_programs"] },
 ];
 const KEEP = ["phase", "kind", "id", "parent", "origin", "peerOrigin", "agent", "method", "url", "status", "durationMs", "brand", "network", "respModel", "tool", "toolKind", "error"];
 
@@ -48,7 +49,8 @@ for (const run of RUNS.filter((r) => !only.length || only.includes(r.id))) {
     }, KEEP);
     const tools = events.filter((e) => e.kind === "mcp_call" && e.phase === "end" && e.status !== "error").map((e) => e.args?.name);
     const shown = (await page.locator(".ns-msg.bot").last().innerText()).trim();
-    const good = run.needs.every((n) => tools.includes(n)) && answer.length > 120 && !/^⚠/.test(shown);
+    const broken = events.some((e) => e.phase === "end" && e.status === "error");
+    const good = !broken && run.needs.every((n) => tools.includes(n)) && answer.length > 120 && !/^⚠/.test(shown);
     console.log(`${run.id} try ${attempt}: ${good ? "kept" : "not kept"}; tools ${tools.join(", ")}; ${events.length} events; ${Math.round((Date.now() - t0) / 1000)} s\n${shown.slice(0, 1800)}\n`);
     if (!good) console.log(lines.slice(-8).join("\n"));
     if (good) {
@@ -58,6 +60,7 @@ for (const run of RUNS.filter((r) => !only.length || only.includes(r.id))) {
       done = true;
     }
     await page.close();
+    await new Promise((r) => setTimeout(r, 65000)); // the free models count per minute: start each run with a fresh minute
   }
   if (!done) failed++;
 }

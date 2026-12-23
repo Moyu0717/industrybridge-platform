@@ -25,7 +25,7 @@ const LABELS = {
 const ASKS = [
   { who: "Company", text: "We are a Melaka factory and need help detecting defects on our PCB line with cameras. Who could help?" },
   { who: "Student", text: "Find AI hackathons in Malaysia I can join as a student." },
-  { who: "Organiser", text: "Who could sponsor a fintech hackathon in Penang for 150 students?" },
+  { who: "Organiser", text: "Who could sponsor an AI hackathon in Johor Bahru for 150 students?" },
 ];
 
 for (const [k, v] of Object.entries(LABELS)) displayNames[k] = v.name;

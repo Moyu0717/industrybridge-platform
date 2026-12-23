@@ -278,7 +278,7 @@
         if (info.kind === "network") { decision = d; log(`you chose: ${d}`); }
         return d;
       };
-      const r = await engine.runTurn("Who could sponsor a fintech hackathon in Penang for 150 students?", { slyData: { ...PRIVATE } });
+      const r = await engine.runTurn("Who could sponsor an AI hackathon in Johor Bahru for 150 students?", { slyData: { ...PRIVATE } });
       consentLog = null;
       const peerReqs = NET.filter((n) => n.at >= start && hostOf(n.url) === peerOrigin);
       log(fetchedBeforeAnswer === null ? "no approval was asked" : `requests to ${peerOrigin} before you answered: ${fetchedBeforeAnswer}`, fetchedBeforeAnswer === 0 ? "ok" : "bad");
