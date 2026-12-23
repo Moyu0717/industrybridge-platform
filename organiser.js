@@ -57,7 +57,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
 .og-sec{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.og-sec h3{font-size:14.5px;margin:0;display:flex;gap:8px;align-items:center}
 .og-sec p{margin:0;font-size:13.5px}
 .og-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;font-size:13px;margin:0}.og-kv dt{color:var(--muted)}.og-kv dd{margin:0}
-.og-tags{display:flex;gap:6px;flex-wrap:wrap}.og-tags .badge{max-width:100%;height:auto;white-space:normal;text-align:left}
+.og-tags{display:flex;gap:6px;flex-wrap:wrap}.og-tags .badge{max-width:100%;height:auto;min-height:26px;padding-block:6px;line-height:1.3;white-space:normal;text-align:left}#og-ch,#og-jury{margin-top:16px}
 .og-warn{border:1px solid var(--warn-line,#e6c66a);background:var(--warn-soft,#fff7e0);border-radius:10px;padding:10px 12px;font-size:13px}
 .og-steps{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 2px}
 .og-step{flex:1 1 90px;padding:7px 8px;border-radius:8px;border:1px solid var(--line);font-size:11.5px;text-align:center;color:var(--muted);background:var(--bg)}
