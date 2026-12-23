@@ -274,7 +274,7 @@ export function mountApp(root, { engine, trace, manifest }) {
   const net = engine.top?.network;
   const title = manifest?.networks?.[0]?.description || net?.name || "Agent network";
   const needsByok = !engine.mockLLM && (!engine.byokKey || engine.byokKey === "demo");
-  const setupMessage = `To start, add an AI provider key. In ⚙ ${AI_MODEL_SETTINGS_LABEL}, choose a provider, create a key on its site, and paste it into the API key field. Then select Save and start. Your key is saved in this browser.`;
+  const setupMessage = `To start, add an AI provider key. In ${AI_MODEL_SETTINGS_LABEL}, choose a provider, create a key on its site, and paste it into the API key field. Then select Save and start. Your key is saved in this browser.`;
   const chatSlot = root.querySelector('[data-ns-slot="chat"]');
   const agentsSlot = root.querySelector('[data-ns-slot="agents"]');
   const activitySlot = root.querySelector('[data-ns-slot="activity"]');
@@ -316,7 +316,7 @@ export function mountApp(root, { engine, trace, manifest }) {
     </div>`;
   const settingsHtml = `
     <details class="ns-settings"${needsByok ? " open" : ""}>
-      <summary>⚙ ${AI_MODEL_SETTINGS_LABEL}</summary>
+      <summary>${AI_MODEL_SETTINGS_LABEL}</summary>
       ${settingsBodyHtml}
     </details>`;
 
@@ -325,12 +325,12 @@ export function mountApp(root, { engine, trace, manifest }) {
       ${theme.logo ? `<img class="ns-logo" src="${theme.logo}" alt="logo">` : ""}
       <div class="ns-title">${escapeHtml(manifest?.brand || net?.name || "neuro-san-web")}</div>
       ${engine.mockLLM
-        ? `<div class="ns-llmbadge mock" title="The default router is a deterministic mock — it ignores the model name. Add a real key + router in ⚙ settings.">⚠ MOCK LLM — no real model</div>`
+        ? `<div class="ns-llmbadge mock" title="The default router is a deterministic mock — it ignores the model name. Add a real key + router in settings.">MOCK LLM — no real model</div>`
         : needsByok
           ? `<div class="ns-llmbadge error" title="${escapeHtml(setupMessage)}">API key required</div>`
         : `<div class="ns-llmbadge pending" title="Configured router: ${escapeHtml(engine.top?.llm?.baseUrl || "")}. It will be verified by the first response.">LLM configured — awaiting verification</div>`}
       <div class="ns-breadcrumb" id="ns-breadcrumb">${escapeHtml(location.host)}</div>
-      <button class="ns-devtoggle" id="ns-devtoggle" title="Show the technical execution trace">⚙ Developer</button>
+      <button class="ns-devtoggle" id="ns-devtoggle" title="Show the technical execution trace">Developer</button>
     </div>`;
   const chatHtml = `
     <div class="ns-chat">
@@ -458,7 +458,7 @@ export function mountApp(root, { engine, trace, manifest }) {
               badge.title = `A model call from ${ev.origin || "a linked network"} reached the mock router.`;
             } else {
               badge.className = "ns-llmbadge mock";
-              badge.textContent = "⚠ MOCK LLM — no real model";
+              badge.textContent = "MOCK LLM — no real model";
               badge.title = "The endpoint returned the nsDeploy mock model.";
             }
           } else if (routingViolation) {
@@ -577,7 +577,7 @@ export function mountApp(root, { engine, trace, manifest }) {
       requestAnimationFrame(() => { msgs.scrollTop = msgs.scrollHeight; });
     } catch (err) {
       turnStatusController.clear();
-      addBubble(msgs, "bot", "⚠️ " + err.message);
+      addBubble(msgs, "bot", "Problem: " + err.message);
     } finally {
       turnStatusController.clear();
       if (activeTurnStream === stream) activeTurnStream = null;
@@ -614,7 +614,7 @@ export function mountApp(root, { engine, trace, manifest }) {
   });
 
   // Developer mode: the technical execution trace is hidden by default. Reveal it
-  // with the ⚙ Developer toggle or ?dev=1; the choice persists in this browser.
+  // with the Developer toggle or ?dev=1; the choice persists in this browser.
   const devToggle = root.querySelector("#ns-devtoggle");
   const store = (() => { try { return window.localStorage; } catch { return null; } })();
   let devOn = new URLSearchParams(location.search).get("dev") === "1" || store?.getItem("nsweb-dev") === "1";
@@ -854,7 +854,7 @@ export function mountApp(root, { engine, trace, manifest }) {
     if (trust?.verdict === "red") {
       const el = document.createElement("div");
       el.className = "ns-msg bot ns-consent";
-      el.innerHTML = `<div class="ns-consent-title">⛔ Not contacting <b>${escapeHtml(info.peerLabel)}</b></div>` +
+      el.innerHTML = `<div class="ns-consent-title">Not contacting <b>${escapeHtml(info.peerLabel)}</b></div>` +
         `<div class="ns-consent-sub">${escapeHtml(info.peerOrigin)}</div>` + (trust.html || "") +
         `<div class="ns-consent-done">✕ Blocked by the trust check</div>`;
       msgs.appendChild(el);
@@ -871,7 +871,7 @@ export function mountApp(root, { engine, trace, manifest }) {
     el.className = "ns-msg bot ns-consent";
     el.innerHTML =
       // IndustryBridge change: the page's own title and reason when it gives one (describePeer).
-      `<div class="ns-consent-title">${info.title ? escapeHtml(info.title) : `🔗 Contact <b>${escapeHtml(info.peerLabel)}</b> on your behalf?`}</div>` +
+      `<div class="ns-consent-title">${info.title ? escapeHtml(info.title) : `Contact <b>${escapeHtml(info.peerLabel)}</b> on your behalf?`}</div>` +
       (info.why ? `<div class="ns-consent-why">${escapeHtml(info.why)}</div>` : "") +
       `<div class="ns-consent-sub">${escapeHtml(info.peerOrigin)}${tokens && !info.title ? " · est. " + escapeHtml(tokens) + escapeHtml(cost) : ""}</div>` +
       (info.requestText && info.phase !== "discover" ? `<div class="ns-consent-req">“${escapeHtml(info.requestText.slice(0, 140))}”</div>` : "") +
@@ -1072,7 +1072,7 @@ export function mountApp(root, { engine, trace, manifest }) {
     const hasKey = keyEl.value.trim().length > 0;
     if (hasKey && isMockRouter(routerEl.value.trim())) {
       hintEl.className = "ns-hint warn";
-      hintEl.textContent = `⚠ This router is the MOCK (ignores your key). It will be switched to the real proxy ${byokRouter || ""} when you save.`;
+      hintEl.textContent = `This router is the MOCK (ignores your key). It will be switched to the real proxy ${byokRouter || ""} when you save.`;
     } else if (isMockRouter(routerEl.value.trim())) {
       hintEl.className = "ns-hint";
       hintEl.textContent = `Mock router (no key needed). To use a real LLM, enter a key — it will route via ${byokRouter || "the proxy"}.`;
@@ -1161,7 +1161,7 @@ export function mountApp(root, { engine, trace, manifest }) {
       setProfileHint(message, "warn");
       root.querySelector(".ns-settings").open = true;
       (key ? root.querySelector("#ns-apply") : keyEl).focus();
-      addBubble(msgs, "bot", `⚠️ ${message}`);
+      addBubble(msgs, "bot", `Problem: ${message}`);
       return false;
     }
     if (lacksModel(requireActiveKey, router, key, model)) {
@@ -1174,7 +1174,7 @@ export function mountApp(root, { engine, trace, manifest }) {
       root.querySelector(".ns-settings").open = true;
       if (unapplied) root.querySelector("#ns-apply").focus();
       else focusModelField();
-      addBubble(msgs, "bot", `⚠️ ${message}`);
+      addBubble(msgs, "bot", `Problem: ${message}`);
       return false;
     }
     if (!model) return true;
