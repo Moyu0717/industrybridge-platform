@@ -73,6 +73,14 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   await w.answer('POST', '/rest/v1/rpc/challenge_brief', {}, { p_ch: c.id }); await w.idle();
   check('models busy: the step goes back and says so', w.store.get('challenges').find(x => x.id === c.id).status === 'draft' && w.activity.some(a => a.how === 'busy'));
 }
+{   // a search that breaks off must not start itself again: it would use up the free models
+  const asked = [], w = createWorld({ data, recorded: { ...story, llm: {} }, kind: 'company', kv: memory(), pace: 0,
+    net: mockNet({ fail: (url, body) => /the Matchmaker/.test(JSON.stringify(body)) && !!asked.push(1) }) });
+  await w.jira.addLabel(HARD.key);
+  await Promise.race([w.idle(), new Promise(r => setTimeout(r, 5000))]);
+  const c = w.store.get('challenges').find(x => x.title === HARD.title), n = asked.length, text = w.jira.items().find(i => i.key === HARD.key).comments.map(x => x.text).join('\n');
+  check('models busy during the search: it stops, and the work item says so', c.status === 'briefed' && n > 0 && n <= 4 && /models are busy, so there is no shortlist yet/.test(text), `${c.status}, asked ${n} times`);
+}
 {
   const { w } = world('student'), me = w.me;
   const progs = (await get(w, 'programs?select=*&status=eq.open')).body, p = c => progs.find(x => x.code === c);
@@ -132,7 +140,7 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   const rpc = (x, fn, args = {}) => x.answer('POST', '/rest/v1/rpc/' + fn, {}, args), text = () => w.jira.items().find(i => i.key === HARD.key).comments.map(c => c.text).join('\n===\n');
   await w.jira.addLabel(HARD.key); await w.idle();
   const c = () => w.store.get('challenges').find(x => x.title === HARD.title), id = c().id;
-  check('open: the comment says that nobody fits well and offers the hackathon', /Nobody fits well: the best match is \d\d out of 100/.test(text()), text().slice(-600));
+  check('open: the comment says once that nobody fits and offers the hackathon', text().match(/Nobody on IndustryBridge fits this problem yet\. Open it to students/g)?.length === 1 && c().status === 'shortlisted', text().slice(-600));
   const shown = (await rpc(w, 'open_text', { p_ch: id })).body;
   check('open: students would read the brief, not the company', shown.length >= 40 && shown.length <= 500 && !/Kenanga/i.test(shown), shown);
   check('open: a text of two words is refused', /40 to 500/.test((await rpc(w, 'open_to_students', { p_ch: id, p_text: 'Fix it' })).body.message));

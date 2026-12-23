@@ -652,7 +652,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
         <p class="og-note">Everyone can read this, so check it: no names, no secrets. The rest of your problem stays private. The Program Designer gets only this text.</p>
         <div class="og-acts"><button class="btn primary" type="submit">Write the hackathon</button><button class="btn ghost" type="button" id="og-o-no">Cancel</button></div></form>`);
     return sec('Open it to students', o.weak ? pill('suggested', 'ok') : '', `
-        <p>${o.weak ? (o.best ? `Nobody on the shortlist fits well: the best match is ${o.best} out of 100. ` : 'Nobody on the shortlist fits. ') + 'Students can take the problem instead.' : 'Students can take the problem as a hackathon, instead of the experts and companies above.'} The agents write the plan and the judging rubric, teams hand in what they built, and an AI jury reads the entries.${back}</p>
+        <p>${o.weak ? (o.best ? `Nobody on the shortlist fits well: the best match is ${o.best} out of 100. ` : 'Nobody on IndustryBridge fits this problem. ') + 'Students can take the problem instead.' : 'Students can take the problem as a hackathon, instead of the experts and companies above.'} The agents write the plan and the judging rubric, teams hand in what they built, and an AI jury reads the entries.${back}</p>
         ${p && p.status === 'failed' ? `<p class="og-msg bad">The last plan failed: ${esc(p.error || 'unknown error')}</p>` : ''}
         <div class="og-acts"><button class="btn ${o.weak ? 'primary' : 'ghost'}" type="button" id="og-o-open">Open it to students</button><span class="og-note">You check the text before anyone sees it.</span></div>`);
   }

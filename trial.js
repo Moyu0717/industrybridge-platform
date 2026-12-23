@@ -204,7 +204,7 @@
         const jira = t.jira_links.find(l => l.challenge_id === newest.id);
         if (/ing$/.test(s) && s !== 'receiving' && s !== 'negotiating' && s !== 'selecting') return jira ? `The agents are working on ${esc(jira.issue_key)}. Their answers come back as comments.` : 'The agents are working on your own problem, live. It takes up to a minute.';
         const fit = s === 'shortlisted' ? Math.max(0, ...t.candidates.filter(k => k.challenge_id === newest.id).map(k => k.score || 0)) : 100;
-        if (fit < 60) return `${jira ? 'The shortlist is a comment in Jira. ' : ''}Nobody fits this problem well: ${open.replace('Open', 'open')} and press Open it to students.`;
+        if (fit < 60) return `${jira ? 'The answer is a comment in Jira. ' : ''}Nobody fits this problem well: ${open.replace('Open', 'open')} and press Open it to students.`;
         if (jira && s === 'shortlisted') return `The shortlist is a comment on ${esc(jira.issue_key)} now. Its link opens the page where you tick whom to invite.`;
         if (onIndex() && document.body.dataset.view === 'jira' && !t.jira_links.some(l => l.issue_key === 'FAC-16')) return 'Next: FAC-16, a very different problem. Open it and add the label too.';
         if (s === 'briefed') return `${open} and press Find solvers.`;
