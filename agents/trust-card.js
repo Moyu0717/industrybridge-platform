@@ -8,7 +8,6 @@
 
 export const TRUST_URL = "https://iobdfmahakcpimtktvbv.supabase.co/functions/v1/ib-trust";
 const LABEL = { green: "Same as before", amber: "Check carefully", red: "Do not allow" };
-const ICON = { green: "🟢", amber: "🟡", red: "🔴" };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -40,7 +39,7 @@ export function trustCardHtml(card) {
     ["Red checks before", String(c.history?.red_checks ?? 0)],
   ];
   return `<div class="ib-trust ib-trust-${v}" data-verdict="${v}" role="group" aria-label="Trust card">` +
-    `<div class="ib-trust-head">${ICON[v]} <b>Trust card: ${LABEL[v]}</b> <span>${esc(card?.network || "")} · ${esc(card?.origin || "")}</span></div>` +
+    `<div class="ib-trust-head"><i class="ib-trust-dot" aria-hidden="true"></i><b>Trust card: ${LABEL[v]}</b> <span>${esc(card?.network || "")} · ${esc(card?.origin || "")}</span></div>` +
     `<ul class="ib-trust-reasons">${(card?.reasons || []).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` +
     `<table class="ib-trust-checks">${rows.map(([k, x]) => `<tr><td>${esc(k)}</td><td>${esc(x)}</td></tr>`).join("")}</table>` +
     (card?.sri?.network ? `<div class="ib-trust-sri">network ${esc(card.sri.network.slice(0, 22))}…</div>` : "") +
@@ -51,6 +50,8 @@ export const TRUST_CSS = `
 .ib-trust{border-radius:10px;padding:8px 10px;margin:6px 0 8px;font-size:12px;line-height:1.4;border:1px solid}
 .ib-trust-green{background:#f0fdf4;border-color:#22c55e}.ib-trust-amber{background:#fffbeb;border-color:#f59e0b}
 .ib-trust-red{background:#fef2f2;border-color:#ef4444;color:#7f1d1d}
+.ib-trust-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:#f59e0b}
+.ib-trust-green .ib-trust-dot{background:#22c55e}.ib-trust-red .ib-trust-dot{background:#ef4444}
 .ib-trust-head span{color:#6b7280;font-family:ui-monospace,monospace;font-size:11px}
 .ib-trust-reasons{margin:4px 0;padding-left:18px}.ib-trust-checks{border-collapse:collapse;margin:4px 0}
 .ib-trust-checks td{padding:1px 8px 1px 0}.ib-trust-sri,.ib-trust-note{color:#6b7280;font-size:11px}

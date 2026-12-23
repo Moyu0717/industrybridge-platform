@@ -179,7 +179,7 @@ const SV={
     priceCard(acc?'Agreed price':'Your sealed bid','wait')+`<div class="btns" style="display:grid"><button class="ghost block" id="edit" ${D.deadlinePassed?'disabled':''}>Edit my bid</button></div><p class="note">${D.challenge.bid_deadline?'You can change it until '+date(D.challenge.bid_deadline)+'.':'You can change it until the company decides.'}</p></section>${marketBox(num(p.cost_rm))}`)},
   countered:()=>page(sHero(),bidSummary('Your current bid')+qnaBox(),counterBox(false)+priceCard('Your bid','off')+'</section>'),
   selected:()=>{const m=D.milestones||{},ms=split(m.text),p=D.proposal||{};
-    return page(sHero(),`<div class="banner ok pop"><div class="eyebrow" style="color:var(--lime)">Decision</div><h2 style="font-size:1.6rem">🎉 You've been selected</h2>
+    return page(sHero(),`<div class="banner ok pop"><div class="eyebrow" style="color:var(--lime)">Decision</div><h2 style="font-size:1.6rem">You've been selected</h2>
     <p>${esc(D.challenge.owner||'The company')} chose your bid. The project has started; the company will contact you to book a kick-off meeting.</p>
     ${ms.length?`<h3 style="margin-top:14px">Project milestones</h3><ol class="steps">${ms.map(x=>`<li><span>${esc(x)}</span></li>`).join('')}</ol>`:'<p class="note">Milestones appear here as soon as the company confirms them.</p>'}
     ${m.start?`<p class="note">Start ${esc(m.start)}${m.end?' · end '+esc(m.end):''}</p>`:''}</div>${bidSummary('Agreed bid')}`,
@@ -268,7 +268,7 @@ function clientPage(){
   const c=D.challenge,bids=(D.bids||[]).slice().sort((a,b)=>(num(b.ai_score)||0)-(num(a.ai_score)||0)||num(a.cost_rm)-num(b.cost_rm)),sel=bids.find(b=>b.decision==='selected'),m=market();
   const pins=bids.filter(b=>!b.decision||b.decision==='selected').map(b=>({v:num(b.cost_rm),label:String(b.solver_name).replace(/^((Profesor|Prof\.) Madya |Profesor |Ts\. |Dr\. |Ir\. )+/,'').split(' ').slice(0,2).join(' ')}))
     .concat(bids.filter(b=>b.counterOpen&&num(b.counter_price)).map(b=>({v:num(b.counter_price),cls:'ctr'})));
-  const main=`${sel?`<div class="banner ok pop"><h2>🎉 Selected: ${esc(sel.solver_name)}</h2><p>The Bid Room is closed. ${D.engagement?esc(D.engagement.agreement_type||'')+' · '+esc(D.engagement.start_date)+' → '+esc(D.engagement.end_date):''}</p>
+  const main=`${sel?`<div class="banner ok pop"><h2>Selected: ${esc(sel.solver_name)}</h2><p>The Bid Room is closed. ${D.engagement?esc(D.engagement.agreement_type||'')+' · '+esc(D.engagement.start_date)+' → '+esc(D.engagement.end_date):''}</p>
       ${D.engagement&&D.engagement.milestones?`<ol class="steps">${split(D.engagement.milestones).map(x=>`<li><span>${esc(x)}</span></li>`).join('')}</ol>`:''}</div>`:''}
     <section class="box"><h2>Sealed bids <span class="note" style="font-weight:400">· ${bids.length} received</span></h2>
     ${m&&pins.length?mktBar(pins,true):''}
