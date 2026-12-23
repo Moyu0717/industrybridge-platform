@@ -303,6 +303,26 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       const open = store.get('jobs').find(j => j.kind === 'jury.panel' && ['queued', 'running'].includes(j.status) && j.payload.submission_id === s.id);
       return open ? open.id : addJob('jury.panel', { submission_id: s.id, is_demo: s.is_demo });
     },
+    // the funding step (20261224600000_funding.sql)
+    save_funding_facts({ p_ch, p_facts }) {
+      const c = mine(p_ch), facts = agents.fundingFacts(p_facts);
+      if (!facts) stop('Please answer all the questions about your company.');
+      rest.insert('funding_facts', { challenge_id: c.id, facts, saved_by: me, updated_at: now() }, { conflict: ['challenge_id'], merge: true });
+      return facts;
+    },
+    request_funding_draft({ p_ch, p_scheme, p_proposal }) {
+      const c = step(p_ch, ['receiving', 'comparing', 'selecting', 'negotiating', 'engaged']), p = one('proposals', p_proposal), all = store.get('funding_drafts').filter(d => d.challenge_id === c.id);
+      if (!agents.FUNDING_DRAFTS.includes(p_scheme)) stop('There is no draft for this scheme.');
+      if (!store.get('funding_facts').some(f => f.challenge_id === c.id)) stop('Answer the questions about your company first.');
+      if (!p || p.challenge_id !== c.id || !['submitted', 'selected'].includes(p.status)) stop('Pick a bid of this challenge.');
+      if (c.selected_proposal_id && c.selected_proposal_id !== p.id) stop('You already selected another solver.');
+      const busy = all.find(d => d.status === 'writing');
+      if (busy) return busy.id;
+      if (all.length >= 6) stop('Six drafts were written today for this problem. Try again tomorrow.');
+      const [d] = rest.insert('funding_drafts', { challenge_id: c.id, proposal_id: p.id, scheme: p_scheme, status: 'writing', asked_by: me });
+      addJob('funding.draft', { draft_id: d.id, challenge_id: c.id });
+      return d.id;
+    },
     register_solo({ p_program }) {
       const g = one('programs', p_program);
       if (!g) stop('This program does not exist.', 404);
@@ -523,7 +543,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
 
   /* ---------------- the worker: runs the agents ---------------- */
   const AGENTS = { ...agents.BRIDGE_AGENTS, ...agents.JIRA_AGENTS, 'jury.panel': agents.juryPanel, 'program.design': agents.programDesigner,
-    ...agents.NEGOTIATION_AGENTS, 'hall.teams': agents.teamBuilder, 'poster.design': agents.posterDesigner };
+    ...agents.NEGOTIATION_AGENTS, 'hall.teams': agents.teamBuilder, 'poster.design': agents.posterDesigner, 'funding.draft': agents.fundingWriter };
   agents.bridgeEnv.linkSecret = () => 'trial';
   const db = {
     async select(t, q) { return rest.handle('GET', `${t}?${q}`, {}, null).body; },

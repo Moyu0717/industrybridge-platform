@@ -171,7 +171,7 @@
   /* ---------------- the bar: what this is, what to try next, what the agents just did ---------------- */
   const HOW = { live: 'live answer', recorded: 'recorded answer', rule: 'demo rule', note: '', busy: 'busy' };
   const NAMES = { scoper: 'Scoper', matchmaker: 'Matchmaker', guardian_messenger: 'Messenger', messenger: 'Messenger', proposal_analyst: 'Proposal Analyst', project_planner: 'Project Planner', program_designer: 'Program Designer', jury_panel: 'AI jury', jira_bridge: 'Jira bridge',
-    procurement: 'Price agents', team_builder: 'Team builder', poster_designer: 'Art director' };
+    procurement: 'Price agents', team_builder: 'Team builder', poster_designer: 'Art director', funding_writer: 'Funding Writer' };
   const nameOf = a => NAMES[a.agent] || a.agent;
   const bar = {
     el: null, hold: 0,
@@ -238,6 +238,8 @@
       if (c.status === 'selecting') return `Now bargain or pick a bid in the ${link(room, 'Bid Room')}, or let ${toProblem(c.id, 'the agents talk price')}.`;
       if (c.status === 'negotiating') return `The solver answers your counter-offer in the ${link(room, 'Bid Room')}. Then accept a bid.`;
       if (c.status === 'engaged' && !(t.engagements || []).some(g => g.challenge_id === c.id && (g.milestones || []).length)) return 'Picked. The Project Planner is writing the milestones.';
+      if (t.funding_drafts.some(d => d.challenge_id === c.id && d.status === 'writing')) return 'The Funding Writer is writing the application. The money in it comes from the rules, not from the AI.';
+      if (c.status === 'engaged' && !t.funding_drafts.some(d => d.challenge_id === c.id)) return `Picked. ${toProblem(c.id, 'My challenges')} has the milestones and, below them, the government funding that could pay a part. Let the agent write a draft.`;
       if (c.status === 'engaged') return `Picked. The milestones are in ${toProblem(c.id, 'My challenges')}. Next: the ${link(at('jira'), 'Jira bridge')}, or post a problem of your own and the agents answer it live.`;
       return `${toProblem(c.id, 'My challenges')} shows the sample problem.`;
     }

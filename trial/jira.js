@@ -63,6 +63,7 @@ export function createJira({ rest, store, one, set, cand, me, agents, addJob, sa
       if (c) table === 'scores' ? queue(c.id, 'final', 'final:' + row.id, { score_id: row.id }) : queue(c.id, 'judged', 'judged:' + row.id, { review_id: row.id });
     }
     if (table === 'qna' && op === 'INSERT') queue(row.challenge_id, 'question', 'question:' + row.id, { qna_id: row.id });
+    if (table === 'funding_drafts' && op === 'UPDATE' && row.status === 'ready' && before.status !== 'ready') queue(row.challenge_id, 'funding', 'funding:' + row.id, { draft_id: row.id });
     if (table === 'engagements' && op === 'UPDATE' && (row.milestones || []).length && !(before.milestones || []).length) queue(row.challenge_id, 'planned', 'planned:' + row.id, { engagement_id: row.id });
   }
 
