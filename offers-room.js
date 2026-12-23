@@ -208,17 +208,19 @@
       const cands = challengeIds.length ? await q(client.from('candidates').select('id,code,challenge_id,solver_type,expert_id,partner_id,rank,score').in('challenge_id', challengeIds)) : [];
       const exIds = cands.map((c) => c.expert_id).filter(Boolean), paIds = cands.map((c) => c.partner_id).filter(Boolean);
       const [ex, pa] = await Promise.all([
-        exIds.length ? q(client.from('experts').select('id,name,university').in('id', exIds)) : [],
-        paIds.length ? q(client.from('partners').select('id,company,state').in('id', paIds)) : [],
+        exIds.length ? q(client.from('experts').select('id,name,university,source,claimed_by').in('id', exIds)) : [],
+        paIds.length ? q(client.from('partners').select('id,company,state,source,claimed_by').in('id', paIds)) : [],
       ]);
-      const name = {}; ex.forEach((x) => { name['e' + x.id] = { n: x.name, sub: x.university }; }); pa.forEach((x) => { name['p' + x.id] = { n: x.company, sub: x.state }; });
+      // listed from public records and not joined: they have no agent here, so there is no price talk to wait for
+      const out = (x) => !x.claimed_by && ['OpenAlex', 'public web'].includes(x.source);
+      const name = {}; ex.forEach((x) => { name['e' + x.id] = { n: x.name, sub: x.university, out: out(x) }; }); pa.forEach((x) => { name['p' + x.id] = { n: x.company, sub: x.state, out: out(x) }; });
       const threads = cands.map((c) => {
         const mine = (c.expert_id && myExperts.has(c.expert_id)) || (c.partner_id && myPartners.has(c.partner_id));
         const ch = challenges.find((x) => x.id === c.challenge_id) || { id: c.challenge_id };
         const side = mine ? 'solver' : (ownedIds.has(c.challenge_id) || ch.owner_id === uid) ? 'client' : null;
         const who = name[(c.expert_id ? 'e' + c.expert_id : 'p' + c.partner_id)] || { n: c.code || 'Solver' };
         return { cand: c, ch, side, who, rows: offers.filter((o) => o.candidate_id === c.id) };
-      }).filter((t) => t.side && (t.rows.length || t.side === 'client'));
+      }).filter((t) => t.side && (t.rows.length || (t.side === 'client' && !t.who.out)));
       return { threads, challenges };
     }
 

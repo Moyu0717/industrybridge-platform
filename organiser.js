@@ -474,7 +474,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     if (!c) { if (S.ch.id === id) main.innerHTML = empty('Challenge not found.'); return; }
     const [brief, cands, props, eng, asked, plans, progs, jira] = await Promise.all([
       soft(db().from('challenge_briefs').select('*').eq('challenge_id', id).maybeSingle(), null),
-      soft(db().from('candidates').select('id,code,solver_type,rank,score,fit_topic,fit_industry,fit_recent,fit_impact,fit_capacity,evidence,risks,experts(name,title,university,faculty),partners(company,state,website),invitations(selected,guardian_result,sent_at,response,decline_reason)')
+      soft(db().from('candidates').select('id,code,solver_type,rank,score,fit_topic,fit_industry,fit_recent,fit_impact,fit_capacity,evidence,risks,experts(name,title,university,faculty,source,claimed_by),partners(company,state,website,source,claimed_by),invitations(selected,guardian_result,sent_at,response,decline_reason)')
         .eq('challenge_id', id).order('rank', { ascending: true })),
       soft(db().from('proposals').select('id,candidate_id,cost_rm,weeks,status,bid_round,submitted_at,ai_score,ai_strengths,ai_gaps,ai_questions,counter_price,counter_status').eq('challenge_id', id).order('submitted_at', { ascending: true })),
       soft(db().from('engagements').select('solver_name,start_date,end_date,milestones,status,agreement_type').eq('challenge_id', id).order('created_at', { ascending: false }).limit(1), []),
@@ -550,18 +550,21 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const group = t => cands.filter(k => k.solver_type === (t === 'research' ? 'expert' : 'partner'));
     const invState = i => !i ? '' : i.guardian_result && i.guardian_result !== 'ok' ? pill({ opted_out: 'opted out: not sent', too_soon: 'invited recently: not sent', no_contact: 'no contact: not sent' }[i.guardian_result] || i.guardian_result, 'bad')
       : i.response ? pill(i.response, i.response === 'interested' ? 'ok' : 'bad') : i.sent_at ? pill('invited', 'ok') : i.selected ? pill('ticked', 'warn') : '';
-    const row = k => { const i = inv(k), sent = i && i.sent_at, org = k.solver_type === 'expert' ? [k.experts && k.experts.title, k.experts && k.experts.faculty, k.experts && k.experts.university].filter(Boolean).join(', ') : [k.partners && k.partners.state, k.partners && k.partners.website].filter(Boolean).join(' · ');
-      return `<label class="og-row" style="align-items:flex-start;cursor:${pickable && !sent ? 'pointer' : 'default'}">
-        ${pickable ? `<input type="checkbox" data-tick="${k.id}" ${sent ? 'checked disabled' : S.ch.ticks[k.id] ? 'checked' : ''} style="margin-top:3px">` : ''}
+    // listed from public records (OpenAlex, company sites) and nobody has claimed the profile: shown, never written to
+    const notJoined = k => { const s = k.experts || k.partners || {}; return !s.claimed_by && ['OpenAlex', 'public web'].includes(s.source); };
+    const row = k => { const i = inv(k), out = notJoined(k), sent = i && i.sent_at, org = k.solver_type === 'expert' ? [k.experts && k.experts.title, k.experts && k.experts.faculty, k.experts && k.experts.university].filter(Boolean).join(', ') : [k.partners && k.partners.state, k.partners && k.partners.website].filter(Boolean).join(' · ');
+      return `<label class="og-row" style="align-items:flex-start;cursor:${pickable && !sent && !out ? 'pointer' : 'default'}">
+        ${pickable ? `<input type="checkbox" ${out ? 'disabled title="Has not joined IndustryBridge, so cannot be invited"' : `data-tick="${k.id}"`} ${sent ? 'checked disabled' : S.ch.ticks[k.id] ? 'checked' : ''} style="margin-top:3px">` : ''}
         <div style="flex:1"><b>${esc(nameOf(k))} <span class="og-note">· ${k.score ?? '–'}/100</span></b><small>${esc(org)}</small>
           <small>Topic ${k.fit_topic ?? '–'} · industry ${k.fit_industry ?? '–'} · recent ${k.fit_recent ?? '–'} · impact ${k.fit_impact ?? '–'} · capacity ${k.fit_capacity ?? '–'}</small>
-          ${k.evidence ? `<small style="color:inherit">${esc(k.evidence)}</small>` : ''}${k.risks ? `<small>Risk: ${esc(k.risks)}</small>` : ''}</div>${invState(i)}</label>`; };
+          ${k.evidence ? `<small style="color:inherit">${esc(k.evidence)}</small>` : ''}${k.risks ? `<small>Risk: ${esc(k.risks)}</small>` : ''}</div>${out ? pill('public record · not joined') : invState(i)}</label>`; };
     return `<section class="card panel og-sec" style="margin-top:12px">
       <h3>Shortlist ${pill('by the Matchmaker')}</h3>
       ${pickable ? `<div class="og-acts" role="radiogroup" aria-label="Route"><label><input type="radio" name="og-track" value="research" ${track === 'research' ? 'checked' : ''}> Research: ${group('research').length} experts</label>
         <label><input type="radio" name="og-track" value="partner" ${track === 'partner' ? 'checked' : ''}> Partner: ${group('partner').length} companies</label></div>` : ''}
       <div class="og-list">${(pickable ? group(track) : cands).map(row).join('') || '<p class="og-note">Nobody on this route.</p>'}</div>
-      ${pickable ? `<div class="og-acts"><button class="btn primary" data-step="invite">Invite the ticked ${track === 'research' ? 'experts' : 'companies'}</button><span class="og-note">The Guardian skips anyone who opted out or was invited in the last week; the Messenger writes each email.</span></div>` : ''}
+      ${pickable ? `<div class="og-acts"><button class="btn primary" data-step="invite">Invite the ticked ${track === 'research' ? 'experts' : 'companies'}</button><span class="og-note">The Guardian skips anyone who opted out or was invited in the last week; the Messenger writes each email.</span></div>
+      ${group(track).some(notJoined) ? '<p class="og-note">“Not joined” means the profile was made from public records. We show the match, but we do not write to them until they claim it.</p>' : ''}` : ''}
     </section>`;
   }
   function askedHtml(c, cands, asked, nameOf, ref) {

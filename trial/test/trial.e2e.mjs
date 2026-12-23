@@ -77,6 +77,8 @@ if (LIVE) {
   await page.waitForSelector("text=The Proposal Analyst's comparison", { timeout: 30000 });
   const said = await page.textContent('#og-ch-main');
   ok('company: the comparison names the bidders', /Lensa Automation/.test(said) && !/\bB[123]\b/.test(said), said.slice(-900));
+  ok('company: real people and companies are marked as not joined, demo solvers are not', await page.locator('.og-row:has-text("not joined")').count() > 0
+    && !await page.locator('.og-row:has-text("demo"):has-text("not joined")').count());
   await page.click('#bell'); await page.waitForSelector('#bell-read');
   ok('company: the bell lists the three bids', (await page.textContent('#modal-body')).match(/A bid is in/g)?.length === 3);
   await page.click('#bell-read');
@@ -197,6 +199,9 @@ if (LIVE) {
   await page.click('#pt-form [type=submit]');
   await page.waitForSelector('#of-body .thread >> text=Refused by the server', { timeout: 40000 });
   ok('price talks: a counter under a solver\'s lowest price is refused, and the number stays secret', !/60,?000/.test(await page.textContent('#of-body')), (await page.innerText('#of-body')).slice(0, 900));
+  ok('price talks: nobody waits for a real person or company', !await page.locator('#of-body .thread:has-text("Universiti")').count() && await page.locator('#of-body .thread').count() >= 3);
+  await page.waitForSelector('.tr-bar >> text=Only you can accept one', { timeout: 30000 });   // the agents are done: offers wait, or a solver (a person too) has said yes
+  if (!await page.locator('.pill.accepted').count()) { page.once('dialog', d => d.accept()); await page.locator('#of-body [data-accept]').first().click(); }
   ok('price talks: a person accepts, no agent does', await page.waitForSelector('.pill.accepted', { timeout: 30000 }).then(() => true, () => false));
   ok('price talks: the sample story needs no model call', v.seen.model === 0, String(v.seen.model));
   ok('price talks: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
