@@ -97,7 +97,7 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   await w3.jira.addLabel(HARD.key); await w3.idle();
   const hard = () => w3.store.get('challenges').find(c => c.title === HARD.title), best = Math.max(0, ...w3.store.get('candidates').filter(k => k.challenge_id === hard().id).map(k => k.score));
   must(hard().status === 'shortlisted', HARD.key + ': ' + hard().status); say(`  best match ${best} of 100`);
-  if (best >= 60) say('  WARNING: the best match is not weak, so the page does not suggest the hackathon by itself');
+  must(best < 60, `somebody fits ${HARD.key} (${best} of 100), so it cannot show what happens when nobody does: choose another problem in hackathon.js`);
   const text = await call(w3, 'open_text', { p_ch: hard().id }); say('  students read: ' + text);
   const pid = await call(w3, 'open_to_students', { p_ch: hard().id, p_text: text }), design = w3.store.get('ai_plans').find(p => p.id === pid);
   must(design.status === 'ready' && ['plan', 'milestones', 'rubric'].every(k => design.sections[k] === 'ready'), 'hackathon: ' + JSON.stringify(design.sections));

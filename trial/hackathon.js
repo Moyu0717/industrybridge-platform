@@ -1,29 +1,32 @@
-/* IndustryBridge · trial: the sample problem that hardly anybody on the list fits, and who hands in an entry for it.
- * All made up. The two demo teams follow a fixed rule: they enter as soon as the company publishes the hackathon, so a visitor
+/* IndustryBridge · trial: the sample problem that nobody on the list fits, and who hands in an entry for it.
+ * All made up. The people and companies in the sample do machine vision, soldering and factory automation, so this problem is about
+ * something else on purpose: the Matchmaker's own scores stay low (trial/tools/record.mjs stops when they do not).
+ * The two demo teams follow a fixed rule: they enter as soon as the company publishes the hackathon, so a visitor
  * does not wait weeks. The third entry is the sample a visitor on the student side can fill in with one click.
  */
 export const HARD = {
-  key: 'FAC-16', title: 'Cold-room pump stops at night and nobody knows until morning',
-  description: 'We keep our glue and photo film in a cold room at 5 degrees. The pump that moves the cold water has stopped without warning three times this year, always at night. '
-    + 'The last time we threw away material worth RM 38,000. Once a week a technician listens to the pump and writes in a notebook what he hears. '
-    + 'We have that notebook and two years of hourly room temperatures, but no sensor on the pump. The room is noisy and has no network cable. '
-    + 'We want a warning before the pump stops, cheap enough to repeat it on four more pumps.',
+  key: 'FAC-16', title: 'New line workers cannot read our safety notices',
+  description: 'About 60 of our 140 line workers come from Nepal, Bangladesh and Myanmar. Our safety notices are on paper, in Malay and English only, and they change about twice a month. '
+    + 'Last quarter three new workers cleaned a tray with the wrong chemical because they guessed from the picture. Nobody was hurt. '
+    + 'Today a supervisor explains with hand signs, and we never know who understood. Phones stay in the lockers during the shift, but every worker has one at the hostel. '
+    + 'We want everybody to understand a new notice before the next shift, and we want to see who did not, without buying a big system.',
 };
 
 export const ENTRIES = [
-  { team: 'Team Sejuk (demo)', members: ['Tan Jia Hui', 'Arjun Nair', 'Farah Hanim Zulkifli'], title: 'Pump Ear',
-    description: 'A clip-on listener for the pump. A vibration sensor and a microphone on a RM 85 board record ten seconds every five minutes. The first healthy week becomes the pump\'s own normal; after that the board compares each recording with it, on the board itself, and sends one phone message over the mobile network when the sound drifts for an hour. '
-      + 'We tried it for nine days on two canteen fridge pumps and on one old pump whose bearing we loosened on purpose: the warning came 26 hours before that pump stalled, with one false alarm when a trolley hit the pipe. '
-      + 'Not tried yet: a room at 5 degrees, and a pump that fails for another reason than its bearing. Parts list, wiring and code are in the repository.' },
-  { team: 'Team Nota (demo)', members: ['Lee Wen Jie', 'Nurul Izzah Mohd Noor'], title: 'Cold Room Logbook',
-    description: 'No new hardware. The technician photographs the notebook page, the app reads the handwriting and puts the notes on one chart with the hourly room temperature. When the temperature climbs faster than on any normal night, the app sends an email to the shift leader. '
-      + 'On made-up data for two years it noticed two of three stops, about three hours after the pump had already stopped, so it saves the material but does not warn before the pump fails. '
-      + 'The handwriting was read correctly on 31 of 40 lines. Simple to start tomorrow, costs nothing per pump.' },
+  { team: 'Team Faham (demo)', members: ['Tan Jia Hui', 'Arjun Nair', 'Farah Hanim Zulkifli'], title: 'Hear It First',
+    description: 'The supervisor photographs a notice and the app splits it into short steps. One volunteer per language records the steps by voice, so no machine translation decides about safety. '
+      + 'Workers open a link at the hostel, listen in Nepali, Bengali or Burmese, and tap the right one of three pictures at the end. The supervisor sees who listened and who tapped wrong. '
+      + 'We tried it with 14 international students who speak no Malay: 13 did the right thing after listening, 5 of 14 with the paper notice. Recording one notice took a volunteer 11 minutes. '
+      + 'Not tried yet: a real factory, and a day when no volunteer is free. The code is in the repository.' },
+  { team: 'Team Papan (demo)', members: ['Lee Wen Jie', 'Nurul Izzah Mohd Noor'], title: 'Picture Board',
+    description: 'No phone and no app. We drew the twelve most common safety rules as large picture signs with one colour for each chemical, made for the office printer and hung at the machine. '
+      + 'In a survey 16 of 20 students understood the signs without any text. A sign costs about RM 4. '
+      + 'A new notice still needs somebody to draw a picture, which took us about an hour, and the board does not show who understood it.' },
 ];
 
 /** The student side: filled into the form with one click, sent only when the visitor presses Submit. */
-export const SAMPLE_ENTRY = { title: 'Current Watch', app_url: '',
-  description: 'We never touch the pump. A RM 60 clamp goes around its power cable and measures the current once a second. A pump that starts to stick draws more current and starts more often, and this shows days before anyone hears it. '
-    + 'A small model on the clamp\'s board learns the normal pattern for one week and turns a lamp at the door yellow, then red, and sends a phone message. '
-    + 'We tested it on a water pump in our lab: with the outlet slowly blocked, yellow came 40 minutes before the pump switched itself off, and there was no false alarm in five days. '
-    + 'Four more pumps need four more clamps and no new wiring. Open question: how to tell a sticking pump from a warm day, when the pump also works harder.' };
+export const SAMPLE_ENTRY = { title: 'Buddy Card', app_url: '',
+  description: 'A new notice goes to one buddy in each language group first, as a short voice message in simple English. The buddy explains it at the hostel in the own language. '
+    + 'Before the next shift every worker holds a card to a tablet at the gate and answers one picture question. Green means go in, red means that the buddy explains it again, and the supervisor sees the list. '
+    + 'We played it through with 18 students in five languages: the new rule reached everybody in one evening, and the question caught two people who had misunderstood it. The tablet costs about RM 600 and works without internet. '
+    + 'Open question: a buddy who explains it wrongly gives the whole group the same mistake, so somebody else has to write the question.' };

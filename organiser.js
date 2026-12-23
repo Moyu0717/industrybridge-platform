@@ -424,7 +424,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     if (S.ch.id && S.ch.id !== 'new' && !list.some(c => c.id === S.ch.id)) S.ch.id = null;
     box.innerHTML = `<div class="og-grid"><div id="og-ch-main"></div><div class="og-list">
         <button class="btn primary" id="og-ch-new" type="button">Post a new problem</button>
-        ${list.length ? list.map(c => `<button type="button" class="og-row${c.id === S.ch.id ? ' on' : ''}" data-ch="${c.id}"><div><b>${esc(c.title)}</b><small>${esc(c.code || 'new')} · ${esc(c.budget_band || 'budget not set')} · ${day(c.created_at)}</small></div>${pill(c.status, WORKING[c.status] ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</button>`).join('') : '<p class="og-note">No challenges yet.</p>'}
+        ${list.length ? list.map(c => `<button type="button" class="og-row${c.id === S.ch.id ? ' on' : ''}" data-ch="${c.id}"><div><b>${esc(c.title)}</b><small>${esc(c.code || 'new')} · ${esc(c.budget_band || 'budget not set')} · ${day(c.created_at)}</small></div>${c.selected_track === 'open' ? pill('open to students', 'ok') : pill(c.status, WORKING[c.status] ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</button>`).join('') : '<p class="og-note">No challenges yet.</p>'}
       </div></div>`;
     $('#og-ch-new').onclick = () => { S.ch.id = 'new'; renderChallenges(); };
     box.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { Object.assign(S.ch, { id: b.dataset.ch, opening: null, reopen: null, text: '' }); renderChallenges(); });
@@ -485,22 +485,22 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const open = await openData(c, brief, cands, props, plans[0], progs[0], jira[0]);
     if (S.ch.id !== id) return;   // another challenge, or the form, was opened while this one loaded
     const flow = open.prog ? OPEN_FLOW : FLOW, work = WORKING[c.status];
+    const first = open.prog || open.plan || open.weak || S.ch.opening === c.id;   // what to do next stands on top
     const now = !open.prog ? stepOf(c.status) : open.subs.some(s => s.final) ? 7 : open.subs.some(s => s.ai) ? 6 : open.subs.length ? 5 : 4;
     const nameOf = k => k.solver_type === 'expert' ? ((k.experts && k.experts.name) || 'Expert') : ((k.partners && k.partners.company) || 'Company');
     const inv = k => [].concat(k.invitations || [])[0] || null;
     const ref = c.code || c.id;
     main.innerHTML = `<section class="card panel og-sec">
-        <h3>${esc(c.title)} ${pill(c.status, work ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</h3>
-        <p class="og-note">${esc(c.code || 'New challenge')} · ${esc(c.budget_band || 'budget not set')} · ${esc(c.location_state || '')}${c.deadline ? ' · needed by ' + day(c.deadline) : ''} · ${c.confidentiality === 'public' ? 'public' : 'invited solvers only'}</p>
+        <h3>${esc(c.title)} ${open.prog ? pill('open to students', 'ok') : pill(c.status, work ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</h3>
+        <p class="og-note">${[c.code || 'New challenge', c.budget_band || 'budget not set', c.location_state, c.deadline && 'needed by ' + day(c.deadline), c.confidentiality === 'public' ? 'public' : open.prog ? 'students read only the text you approved' : 'invited solvers only'].filter(Boolean).map(esc).join(' · ')}</p>
         <div class="og-steps" aria-label="Bridge Match steps">${flow.map((f, i) => `<span class="og-step ${i < now ? 'done' : i === now ? 'now' : ''}">${f[0]}</span>`).join('')}</div>
         ${work ? `<p class="og-msg"><span class="og-spin"></span> ${work} This page updates by itself.</p>` : ''}
         <details><summary class="og-note" style="cursor:pointer">Your problem as you wrote it</summary><p style="white-space:pre-wrap;margin-top:8px">${esc(c.problem_text)}</p></details>
         <p class="og-msg" id="og-c-msg"></p>
       </section>
-      ${open.prog ? openHtml(c, open) : ''}
-      ${briefHtml(c, brief)}
-      ${shortHtml(c, cands, nameOf, inv)}
-      ${open.prog ? '' : openHtml(c, open)}
+      ${first ? openHtml(c, open) : ''}
+      ${open.prog ? foldHtml(c, brief, cands, nameOf) : briefHtml(c, brief) + shortHtml(c, cands, nameOf, inv)}
+      ${first ? '' : openHtml(c, open)}
       ${askedHtml(c, cands, asked, nameOf, ref)}
       ${bidsHtml(c, cands, props, nameOf, ref)}
       ${eng.length ? engHtml(eng[0]) : ''}`;
@@ -536,10 +536,16 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
         ${b.recommended_track === 'open' ? '<span class="og-note">The Open route is a student hackathon. Start it below.</span>' : ''}</div>
     </section>`;
   }
+  /** With the hackathon open, the brief and the shortlist are only there to look back at. */
+  function foldHtml(c, b, cands, nameOf) {
+    return `<section class="card panel og-sec" style="margin-top:12px"><details><summary class="og-note" style="cursor:pointer">The brief and the shortlist from before</summary>
+      <div class="og-sec" style="margin-top:10px"><p>${esc((b && b.brief_summary) || '')}</p>${b && b.success_kpi ? `<p><b>Goal:</b> ${esc(b.success_kpi)}</p>` : ''}
+      ${cands.length ? `<p class="og-note">${cands.map(k => `${esc(nameOf(k))} ${k.score ?? '–'}/100`).join(' · ')}</p>` : ''}</div></details></section>`;
+  }
   function shortHtml(c, cands, nameOf, inv) {
     if (!cands.length) return c.status === 'shortlisted' ? `<section class="card panel og-sec" style="margin-top:12px"><h3>Shortlist</h3><p class="og-note">The Matchmaker found nobody who fits yet. Rewrite the brief or try again.</p></section>` : '';
     const pickable = ['shortlisted', 'invited', 'receiving'].includes(c.status);
-    const track = S.ch.ticks.track || c.selected_track || 'research';
+    const track = S.ch.ticks.track || (c.selected_track !== 'open' && c.selected_track) || 'research';
     const group = t => cands.filter(k => k.solver_type === (t === 'research' ? 'expert' : 'partner'));
     const invState = i => !i ? '' : i.guardian_result && i.guardian_result !== 'ok' ? pill({ opted_out: 'opted out: not sent', too_soon: 'invited recently: not sent', no_contact: 'no contact: not sent' }[i.guardian_result] || i.guardian_result, 'bad')
       : i.response ? pill(i.response, i.response === 'interested' ? 'ok' : 'bad') : i.sent_at ? pill('invited', 'ok') : i.selected ? pill('ticked', 'warn') : '';
