@@ -60,6 +60,9 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   const w1 = open('company', kv.copy()), took = await w1.jira.addLabel('FAC-15'); await w1.idle();
   const fac = w1.store.get('challenges').find(c => c.title === w1.jira.items().find(i => i.key === 'FAC-15').title);
   must(took.ok && fac && fac.status === 'shortlisted', 'FAC-15: ' + (fac ? fac.status : took.message));
+  const lim = w1.store.get('candidates').find(k => k.challenge_id === fac.id && code(k) === 'DX01');   // the visitor's likely next step
+  must(lim, 'DX01 is not on the shortlist of FAC-15');
+  await w1.answer('POST', '/rest/v1/rpc/challenge_invite', {}, { p_ch: fac.id, p_track: 'research', p_candidates: [lim.id] }); await w1.idle();
   say('compare'); await rpc('challenge_compare', { p_ch: ch.id }); must(status() === 'selecting', 'no comparison');
   for (const b of data.bids) {   // one plan per possible winner
     say('plan for ' + b.candidate_ref);

@@ -249,11 +249,12 @@ function jiraPick(j){
   if(!['shortlisted','invited','receiving'].includes(j.status))return '';
   const of=t=>j.candidates.filter(k=>k.type===(t==='research'?'expert':'partner'));
   if(!j.candidates.length)return `<section class="box"><h2>Shortlist</h2><p class="note">Nobody on IndustryBridge fits this problem yet. Add detail to ${esc(j.issue.key)} in Jira and add the label again.</p></section>`;
-  const t=JT.track=JT.track||j.selected_track||(j.brief&&j.brief.recommended_track==='partner'?'partner':'research'),left=of(t).some(k=>!k.invited),held=j.candidates.filter(k=>JT.asked.includes(k.id)&&!k.invited);
+  const can=x=>of(x).some(k=>!k.only_shown),best=j.brief&&j.brief.recommended_track==='partner'?'partner':'research',other=best==='partner'?'research':'partner';
+  const t=JT.track=JT.track||j.selected_track||(can(best)||!can(other)?best:other),left=of(t).some(k=>!k.invited),held=j.candidates.filter(k=>JT.asked.includes(k.id)&&!k.invited);
   return `<section class="box" id="jpick"><h2>Whom do you want to invite?</h2><p class="note">Nobody is contacted before you press the button. Each one gets a single email from IndustryBridge.</p>
     <div class="seg" style="margin:12px 0">${[['research','University experts'],['partner','Solution companies']].map(x=>`<label><input type="radio" name="jt" value="${x[0]}" ${t===x[0]?'checked':''}> ${x[1]} (${of(x[0]).length})</label>`).join('')}</div>
     <ul class="list">${of(t).map(k=>`<li><label class="check" style="margin:0"><input type="checkbox" data-jk="${esc(k.id)}" ${k.invited?'checked disabled':k.only_shown?'disabled':JT.ids.has(k.id)?'checked':''}><span><b>${esc(k.name)}</b> <span class="note">· ${k.score==null?'–':esc(k.score)}/100${k.org?' · '+esc(k.org):''}</span>${k.invited?` <span class="pill g">${k.response?esc(k.response):'Invited'}</span>`:''}${k.evidence?`<br><span class="note">${esc(k.evidence)}</span>`:''}</span></label></li>`).join('')||'<li class="note">Nobody on this route.</li>'}</ul>
-    ${of(t).some(k=>k.only_shown)?'<p class="note" style="margin-top:10px">In the trial, real people and companies are only shown. The ones marked “demo” can be invited.</p>':''}
+    ${of(t).some(k=>k.only_shown)?'<p class="note" style="margin-top:10px">In the trial, real people and companies are only shown. The ones marked “demo” can be invited, and no email leaves this browser.</p>':''}
     ${held.length?`<p class="note" style="margin-top:10px;color:var(--open)">No email went to ${esc(held.map(k=>k.name).join(', '))}. They opted out, were invited in the last week or have no contact address, or the AI was busy. In the last case, try again in a minute.</p>`:''}
     <div class="btns"><button class="lime" id="jinvite" ${left?'':'disabled'}>Invite the ticked ${t==='research'?'experts':'companies'}</button></div><p class="err" id="jerr"></p></section>`;
 }
