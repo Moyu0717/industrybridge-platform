@@ -244,16 +244,16 @@
   /** The links in the bar that do more than open a page. */
   async function run(what) {
     const w = await trial.ready, t = w.tables(), fac = t.programs.filter(p => p.challenge_id && p.status === 'open').pop();
+    if ((what === 'fill' || what === 'feedback') && onIndex()) await IB.refreshPrograms();   // right after signing up the page may still be loading the new team
     if (what === 'student') return start('student', fac && 'p-' + fac.id);
     if (what === 'company') return start('company', 'challenges');
     if (!onIndex()) { location.href = 'index.html#programs'; return; }
-    await IB.refreshPrograms();   // right after signing up the page may still be loading the new team
-    const tab = what === 'fill' ? 'submissions' : 'feedback', show = () => { IB.openWorkspace(fac.id); setTab('programs', tab); };
-    show();
+    IB.openWorkspace(fac.id);
+    setTab('programs', what === 'fill' ? 'submissions' : 'feedback');
     for (let i = 1; what === 'fill' && i < 60; i++) {
       const f = document.getElementById('ws-sub-form');
       if (f && f.offsetParent) { f.querySelector('#ws-sub-title').value = w.sampleEntry.title; f.querySelector('#ws-sub-desc').value = w.sampleEntry.description; f.scrollIntoView({ block: 'center' }); return; }
-      if (i % 10 === 0) show();
+      if (i % 10 === 0) { IB.openWorkspace(fac.id); setTab('programs', 'submissions'); }
       await new Promise(r => setTimeout(r, 100));
     }
   }
