@@ -34,6 +34,7 @@ The trial needs no sign-up. It uses made-up people and sample data, stays in you
 | Side | Do this | You will see |
 | --- | --- | --- |
 | [Company, Jira bridge](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company#jira) | Open `FAC-15`, press **Add the label industrybridge**. Then follow the link in the shortlist comment and invite Dr. Lim. | Brief, shortlist and invitation arrive as comments on the work item |
+| [Company, a problem nobody fits](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company#jira) | Open `FAC-16` and add the label. Follow the bar at the bottom: **Open it to students**, check the text, publish. Then ask the AI jury, or switch to Student and hand in an entry yourself. | The best match is weak, and the comment says so. The problem becomes a student hackathon, and every verdict comes back to the same work item |
 | [Company, bids](https://moyu0717.github.io/industrybridge-platform/index.html?trial=company) | Open `CH001` under **My challenges**, press **Compare the bids**, then accept one or send a counter-offer. | Three sealed bids scored against the brief, then a plan with milestones |
 | Company, your own problem | **My challenges**, **Post a new problem**, write anything. | A live brief from the public AI router, usually within seconds |
 | [Organiser](https://moyu0717.github.io/industrybridge-platform/index.html?trial=organiser) | Open the draft in **Program plan** and create the program, add the dates in **Design & publish**, publish it. | One line becomes a hackathon that students can find and join |
@@ -108,6 +109,7 @@ We enter the **Open Innovation** track: the project joins industry, research and
 
 - The **Jira bridge**: the web endpoint, two database migrations, the comments and signed pages, and the page that sets it up
 - **IndustryBridge for Jira**, a Forge app with an issue panel, a project page and Rovo agents ([`jira-app/`](jira-app/)). We also entered this app in Codegeist 2026
+- **A problem nobody fits goes to students**: one approval turns it into a published hackathon with a rubric and a prize, without the company's name. The AI jury's verdicts and the final decision return to the work item in Jira
 - The **trial without an account**: the server's agents running in the browser, the recorder and the replay
 - The agents page with a live map of who is working, and permission questions in plain words
 - Publishing: a program made from one line gets its dates and prize, goes live and shows up on Discover
