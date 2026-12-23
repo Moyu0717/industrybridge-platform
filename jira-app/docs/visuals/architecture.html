@@ -1,0 +1,92 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+:root{--w:1920px;--h:1080px}
+.head{position:absolute;left:72px;right:72px;top:54px;display:flex;align-items:flex-end;justify-content:space-between}
+.head h1{font:700 52px/1 var(--fd);letter-spacing:-.045em;color:#fff;margin-top:14px}
+.cols{position:absolute;left:72px;right:72px;top:176px;bottom:112px;display:grid;grid-template-columns:1fr 1.02fr 1.12fr;gap:96px}
+.col{border-radius:22px;padding:24px 24px 22px;display:flex;flex-direction:column;gap:13px;position:relative}
+.col.jira{background:rgba(255,255,255,.025);border:1px solid var(--line)}
+.col.forge{background:rgba(169,199,106,.07);border:1.5px solid rgba(169,199,106,.55)}
+.col.ib{background:rgba(255,255,255,.025);border:1px dashed #4a4d45}
+.ch{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.ch b{font:650 24px/1 var(--fd);letter-spacing:-.02em;color:#fff}
+.tag{font:600 12px/1 var(--fm);letter-spacing:.12em;text-transform:uppercase;padding:7px 10px;border-radius:999px}
+.tag.new{background:var(--lime);color:#14180d}.tag.old{border:1px solid #4a4d45;color:var(--muted)}.tag.cust{border:1px solid var(--line);color:var(--muted)}
+.n{background:#161714;border:1px solid #2c2f29;border-radius:14px;padding:13px 16px}
+.forge .n{background:#141711;border-color:#35402a}
+.n h3{font:650 19px/1.2 var(--fd);color:#fff;letter-spacing:-.01em;display:flex;justify-content:space-between;gap:10px}
+.n h3 code.in{color:#d7dacf;background:rgba(169,199,106,.12);border:1px solid rgba(169,199,106,.35);padding:3px 7px;border-radius:6px;font-size:12px}
+.n h3 code{font:600 13px var(--fm);color:var(--lime);letter-spacing:.02em;align-self:center}
+.n p{font:450 14.5px/1.42 var(--fb);color:#b9bcb3;margin-top:5px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chips span{font:550 12.5px/1 var(--fm);padding:5px 8px;border-radius:7px;background:#23261f;color:#d7dacf}
+.forge .chips span{background:#232b19;color:var(--lime2)}
+.n.tight{padding:10px 14px}
+.rx{display:inline-block;margin-top:7px;font:600 12px/1 var(--fm);letter-spacing:.04em;padding:5px 8px;border-radius:7px;border:1px solid rgba(169,199,106,.4);color:var(--lime)}
+.col>.n{flex:1}.n.tight p{margin-top:3px}
+svg.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.wl{font:600 12.5px var(--fm);fill:#cfd1ca;letter-spacing:.03em}
+.foot{position:absolute;left:72px;right:72px;bottom:40px;display:flex;gap:14px}
+.foot div{flex:1;border-top:1px solid var(--line);padding-top:12px;font:450 15px/1.4 var(--fb);color:#b9bcb3}
+.foot b{color:#fff;font-weight:600}
+</style></head><body><div class="bg"></div><div class="grid"></div>
+<div class="head"><div><div class="eyebrow">Architecture</div><h1>How IndustryBridge for Jira works</h1></div>
+<div class="brand" style="font-size:26px"><span data-logo></span>IndustryBridge</div></div>
+<div class="cols">
+  <div class="col jira" id="cJ">
+    <div class="ch"><b>Your Jira Cloud site</b><span class="tag cust">Customer</span></div>
+    <div class="n" id="jPanel"><h3>Issue panel <code>jira:issuePanel</code></h3><p>One panel, one tab per agent.</p>
+      <div class="chips"><span>Bridge plan</span><span>Brief &amp; route</span><span>Student team</span><span>Hackathon</span><span>Proposals</span></div></div>
+    <div class="n" id="jPage"><h3>Project page <code>jira:projectPage</code></h3><p>IndustryBridge overview: challenges by stage, key numbers, agent flow, trends. Read-only.</p></div>
+    <div class="n" id="jRovo"><h3>Rovo chat <code>rovo:agent</code></h3><p>IndustryBridge Concierge and six specialists answer "Who can solve this issue?" with 10 actions.</p></div>
+    <div class="n" id="jMcp"><h3>Other Rovo agents <code>rovo:mcp</code></h3><p>9 IndustryBridge tools exposed over MCP, read-only.</p></div>
+    <div class="n tight" id="jIssue"><h3>Jira issue data</h3><p>Comments, labels <span style="font-family:var(--fm);color:var(--lime2)">ib-*</span>, issue properties, linked issues. Written only on a user's click.</p></div>
+  </div>
+  <div class="col forge" id="cF">
+    <div class="ch"><b>Atlassian Forge</b><span class="tag new">Built at Codegeist 2026</span></div>
+    <div class="n" id="fUI"><h3>UI Kit frontends <code>render: native</code></h3><p>Issue panel and project page, React on Forge UI Kit.</p></div>
+    <div class="n" id="fRes"><h3>Resolver function <code>Node.js 22</code></h3><p>Panel and page calls: plan, brief, team, hackathon, proposals, overview.</p></div>
+    <div class="n" id="fAct"><h3>10 action functions <code>action</code></h3>
+      <div class="chips"><span>bridge-plan</span><span>find-experts</span><span>find-companies</span><span>find-research</span><span>scope-issue</span><span>suggest-team</span><span>design-hackathon</span><span>compare-proposals</span><span>verify-agent</span><span>post-plan</span></div></div>
+    <div class="n" id="fCore"><h3>Shared core <code>src/lib</code></h3><p>Same matching code for panel, agent and MCP, so every surface gives the same answer. Never invents results.</p></div>
+    <div class="n tight" id="fJira"><h3>requestJira, as the user <code>read/write:jira-work</code></h3><p>Jira's own permissions apply. Two scopes, nothing more.</p></div>
+  </div>
+  <div class="col ib" id="cI">
+    <div class="ch"><b>IndustryBridge backend</b><span class="tag old">Existed before</span></div>
+    <div class="n tight" id="bMatch"><h3>ib-match <code class="in">in: issue text, confidential</code></h3><p>Experts and solution companies, matched on research fields, publications and past projects.</p></div>
+    <div class="n tight" id="bLLM"><h3>agent-llm <code class="in">in: issue text, confidential</code></h3><p>Brief, route, hackathon design. Only providers that do not train on data.</p></div>
+    <div class="n tight" id="bRes"><h3>ib-research <code class="in">in: public topic words</code></h3><p>Papers with Malaysian authors, from OpenAlex.</p></div>
+    <div class="n tight" id="bData"><h3>ib-data <code class="in">in: derived skill words</code></h3><p>Past Malaysian hackathons. Student lists need sign-in, so Jira shows roles.</p></div>
+    <div class="n tight" id="bTrust"><h3>ib-trust <code class="in">in: agent address only</code></h3><p>Trust card for a partner's AI agent address.</p></div>
+    <div class="n tight" id="bDB"><h3>Supabase Postgres</h3><p>Row Level Security; the app holds only the public key.</p></div>
+  </div>
+</div>
+<svg class="wires" id="w"></svg>
+<div class="foot">
+  <div><b>One egress address.</b> The manifest declares a single backend host; nothing else is called.</div>
+  <div><b>Confidential by default.</b> Issue text stays in IndustryBridge; only models that do not train on data see it.</div>
+  <div><b>No silent writes.</b> Comments, labels and new issues happen only when a user clicks.</div>
+  <div><b>No fake results.</b> If the backend fails, the app shows the error.</div>
+</div>
+<script src="logo.js"></script>
+<script>
+const W=document.getElementById('w');const r=id=>document.getElementById(id).getBoundingClientRect();
+let s=`<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a9c76a"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8a8d84"/></marker></defs>`;
+function wire(a,b,label,{y1=.5,y2=.5,col='#a9c76a',dash='',back=false,lx=0}={}){
+  const A=r(a),B=r(b);const x1=A.right,ya=A.top+A.height*y1,x2=B.left,yb=B.top+B.height*y2,mx=(x1+x2)/2;
+  s+=`<path d="M${x1} ${ya} C${mx} ${ya},${mx} ${yb},${x2-2} ${yb}" fill="none" stroke="${col}" stroke-width="2" ${dash?`stroke-dasharray="${dash}"`:''} marker-end="url(#${col=='#a9c76a'?'a':'b'})" ${back?'marker-start="url(#b)"':''}/>`;
+  if(label){const y=(ya+yb)/2;const w=label.length*7.9+16;s+=`<rect x="${mx-w/2+lx}" y="${y-12}" width="${w}" height="22" rx="11" fill="#0b0b0a" stroke="#30332d"/><text x="${mx+lx}" y="${y+4}" text-anchor="middle" class="wl">${label}</text>`;}
+}
+wire('jPanel','fUI','',{});wire('jPage','fUI','',{y2:.75});
+wire('jRovo','fAct','',{});wire('jMcp','fAct','',{y2:.7});
+// Forge -> Jira (writes back) drawn left-going
+(()=>{const A=r('fJira'),B=r('jIssue');const x1=A.left,y=A.top+A.height/2,x2=B.right,yb=B.top+B.height/2,mx=(x1+x2)/2;
+ s+=`<path d="M${x1} ${y} C${mx} ${y},${mx} ${yb},${x2+2} ${yb}" fill="none" stroke="#8a8d84" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#b)"/>`;
+ const t='asUser, on click';const w=t.length*7.9+16;s+=`<rect x="${mx-w/2}" y="${(y+yb)/2-12}" width="${w}" height="22" rx="11" fill="#0b0b0a" stroke="#30332d"/><text x="${mx}" y="${(y+yb)/2+4}" text-anchor="middle" class="wl">${t}</text>`;})();
+['bMatch','bLLM','bRes','bData','bTrust'].forEach((b,i)=>wire('fCore',b,'',{y1:.25+i*.14,y2:.35}));
+// internal: res/act -> core
+const v=(a,b)=>{const A=r(a),B=r(b);const x=A.left+A.width*.5;s+=`<line x1="${x}" y1="${A.bottom}" x2="${x}" y2="${B.top-2}" stroke="#a9c76a" stroke-width="2" marker-end="url(#a)"/>`};
+v('fUI','fRes');v('fRes','fAct');v('fAct','fCore');v('fCore','fJira');
+W.innerHTML=s;
+</script></body></html>
