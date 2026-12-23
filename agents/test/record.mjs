@@ -50,7 +50,7 @@ for (const run of RUNS.filter((r) => !only.length || only.includes(r.id))) {
     const tools = events.filter((e) => e.kind === "mcp_call" && e.phase === "end" && e.status !== "error").map((e) => e.args?.name);
     const shown = (await page.locator(".ns-msg.bot").last().innerText()).trim();
     const broken = events.some((e) => e.phase === "end" && e.status === "error");
-    const good = !broken && run.needs.every((n) => tools.includes(n)) && answer.length > 120 && !/^⚠/.test(shown);
+    const good = !broken && run.needs.every((n) => tools.includes(n)) && answer.length > 120 && !/^Problem:/.test(shown);
     console.log(`${run.id} try ${attempt}: ${good ? "kept" : "not kept"}; tools ${tools.join(", ")}; ${events.length} events; ${Math.round((Date.now() - t0) / 1000)} s\n${shown.slice(0, 1800)}\n`);
     if (!good) console.log(lines.slice(-8).join("\n"));
     if (good) {
