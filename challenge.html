@@ -55,7 +55,9 @@ const COL=t=>t==='Partner'?'var(--ptn)':'var(--exp)';
 const TRACK=t=>t==='Partner'?'<span class="pill p">Partner Match</span>':'<span class="pill r">Research Match</span>';
 const IP_OPTIONS=['Company owns all IP','Company owns; solver keeps background IP','Shared (joint IP)','Solver owns; company gets a licence'];
 const ndaKey=()=>'ib-nda-'+P.inv;
-const date=v=>esc(String(v||'').slice(0,10));
+const SAY={Shortlisted:'Choose who to invite',Invited:'Invites sent',Receiving:'Taking bids',Comparing:'Comparing bids',Selecting:'Choose a winner',Engaged:'Solver chosen'};   // the same words as My challenges
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const date=v=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(v||''));return m?`${+m[3]} ${MON[m[2]-1]} ${m[1]}`:esc(String(v||''))};
 function busy(b,on,t){if(!b)return;b.disabled=on;if(on){b.dataset.l=b.innerHTML;b.innerHTML='<span class="spin"></span> '+t}else if(b.dataset.l)b.innerHTML=b.dataset.l}
 function err(m,id='err'){const e=$(id);if(e)e.textContent=m||''}
 function sureClick(btn,label){if(btn.dataset.sure)return true;btn.dataset.sure=1;const old=btn.innerHTML;btn.innerHTML=label;setTimeout(()=>{if(btn.isConnected){delete btn.dataset.sure;btn.innerHTML=old}},4000);return false}
@@ -77,7 +79,7 @@ function mktBar(pins,tall){
 function track(steps,now){return `<div class="track" aria-label="Progress">${steps.map((s,i)=>`<span class="${i<now?'done':i===now?'now':''}">${s}</span>`).join('')}</div>`}
 function page(hero,main,side){return `${hero}<div class="layout"><div>${main}</div><aside class="side">${side}</aside></div>${footer()}`}
 function footer(){
-  if(CLIENT)return `<div class="foot">Client view of the Bid Room. It uses the same IndustryBridge database as the app, so every action shows there at once. Keep this link private.</div>`;
+  if(CLIENT)return `<div class="foot">Company view of the Bid Room. It uses the same IndustryBridge database as the app, so every action shows there at once. Keep this link private.</div>`;
   const q=new URLSearchParams({inv:P.inv,k:P.k}).toString(), cd=D.cand;
   return `<div class="foot">Sealed bid: other solvers never see your price, and you never see theirs. You received this because IndustryBridge matched your public ${cd&&cd.solver_type==='Partner'?'company projects':'papers and grants'} to this challenge and the company chose to invite you.
   ${cd&&cd.solver_type!=='Partner'&&cd.solver_id?`<a href="profile.html?e=${encodeURIComponent(cd.solver_id)}">See or claim your profile</a> · `:''}<a href="optout.html?${q}">Stop invitations</a></div>`;
@@ -283,8 +285,8 @@ function wireJira(){
 function cHero(){
   const c=D.challenge,bids=D.bids||[],sel=bids.find(b=>b.decision==='selected');
   const now=sel?4:bids.some(b=>b.counterOpen||/accepted|revised/i.test(b.counter_status))?2:bids.length?1:0;
-  return `<div class="eyebrow">Client · Bid Room${/^[0-9a-f-]{36}$/i.test(c.challenge_id)?'':' · '+esc(c.challenge_id)}</div><h1>${esc(c.title)}</h1>
-  <div class="pills">${D.jira?`<span class="pill g">From Jira · ${esc(D.jira.issue.key)}</span>`:''}${c.owner_org?`<span class="pill">${esc(c.owner_org)}</span>`:''}${c.budget_band?`<span class="pill">Budget ${esc(c.budget_band)}</span>`:''}${c.bid_deadline?`<span class="pill o">Bids close ${date(c.bid_deadline)}</span>`:''}<span class="pill g">${esc(c.status)}</span></div>
+  return `<div class="eyebrow">Company · Bid Room${/^[0-9a-f-]{36}$/i.test(c.challenge_id)?'':' · '+esc(c.challenge_id)}</div><h1>${esc(c.title)}</h1>
+  <div class="pills">${D.jira?`<span class="pill g">From Jira · ${esc(D.jira.issue.key)}</span>`:''}${c.owner_org?`<span class="pill">${esc(c.owner_org)}</span>`:''}${c.budget_band?`<span class="pill">Budget ${esc(c.budget_band)}</span>`:''}${c.bid_deadline?`<span class="pill o">Bids close ${date(c.bid_deadline)}</span>`:''}<span class="pill g">${esc(SAY[c.status]||c.status)}</span></div>
   ${D.jira&&D.jira.hackathon?track(['Brief','Shortlist','Open to students','Entries','AI jury','Your decision'],(h=>h.entries.some(e=>e.final!=null)?5:h.entries.some(e=>e.ai!=null)?4:h.entries.length?3:2)(D.jira.hackathon)):D.jira?track(['Brief','Shortlist','Invited','Bids in','Counter-offer','Selected'],now||bids.length?now+2:{invited:2,inviting:2,shortlisted:1,scouting:1}[D.jira.status]||0):track(['Invited','Sealed bids in','Counter-offer','Selected'],now)}`;
 }
 function cBid(b,decided){
@@ -335,7 +337,7 @@ function clientPage(){
     <dl class="mini"><dt>Teams</dt><dd>${esc(h.teams)}</dd><dt>Shown as</dt><dd>${esc(h.shown_as||'–')}</dd><dt>Sign-ups close</dt><dd>${date(h.deadline_registration)}</dd><dt>Entries close</dt><dd>${date(h.deadline_submission)}</dd>${h.prize_pool_rm!=null?`<dt>Prize</dt><dd>${rm(h.prize_pool_rm)}</dd>`:''}</dl></section>
     <section class="box"><div class="panel-k">How it works</div><ol class="steps"><li><span><b>Teams</b> find the hackathon on Discover, sign up and hand in there.</span></li><li><span><b>Five AI judges</b> score an entry when you ask them, and keep the dissent.</span></li><li><span><b>You decide.</b> Each result is also a comment on ${esc(j.issue.key)} in Jira.</span></li></ol></section>`)}
   const side=`<section class="box statusbox ${sel?'ok':'wait'}"><div class="panel-k">Bid Room</div><div class="big">${bids.length} bid${bids.length===1?'':'s'}</div>
-    <dl class="mini">${lo?`<dt>Lowest</dt><dd>${rm(lo)}</dd>`:''}${m?`<dt>Market</dt><dd>${rm(m[0])} – ${rm(m[1])}</dd>`:''}${c.bid_deadline?`<dt>Bids close</dt><dd>${date(c.bid_deadline)}</dd>`:''}<dt>Status</dt><dd>${esc(c.status)}</dd></dl></section>
+    <dl class="mini">${lo?`<dt>Lowest</dt><dd>${rm(lo)}</dd>`:''}${m?`<dt>Market</dt><dd>${rm(m[0])} – ${rm(m[1])}</dd>`:''}${c.bid_deadline?`<dt>Bids close</dt><dd>${date(c.bid_deadline)}</dd>`:''}<dt>Status</dt><dd>${esc(SAY[c.status]||c.status)}</dd></dl></section>
     <section class="box"><div class="panel-k">How it works</div><ol class="steps">${bids.length&&!sel?'<li><span><b>Government funding</b> may pay a part of a bid. Check it <a href="index.html#challenges">in My challenges</a> before you accept.</span></li>':''}<li><span><b>Accept this bid</b> selects the solver and closes the Bid Room.</span></li><li><span><b>Counter-offer</b> sends one final price and terms; the solver accepts, revises or withdraws.</span></li><li><span>Everything here also shows ${j?'as comments on '+esc(j.issue.key)+' in Jira':'in the IndustryBridge app'}.</span></li></ol></section>`;
   return page(cHero(),main,side);
 }
@@ -365,7 +367,7 @@ async function load(){
 function render(){
   clearInterval(poll);
   $('app').innerHTML=CLIENT?clientPage():(SV[view]||SV.open)();
-  $('tag').textContent=CLIENT?'Bid Room · client view':'Bid Room · sealed bid';
+  $('tag').textContent=CLIENT?'Bid Room · company view':'Bid Room · sealed bid';
   document.title=(D.challenge&&D.challenge.title?D.challenge.title+' · ':'')+'Bid Room · IndustryBridge';
   if(CLIENT)wireClient();else wireSolver();
   if(CLIENT||(D.cand&&!['optedout','declined','bid'].includes(view)))poll=setInterval(check,5000);

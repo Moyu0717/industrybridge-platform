@@ -82,10 +82,11 @@
     confidentiality: { public: 'Public', invited: 'Invited only' },
   };
   const human = v => typeof v === 'string' && /^[a-z_]+$/.test(v) ? v.charAt(0).toUpperCase() + v.slice(1).replace(/_/g, ' ') : v;
-  // 2026-12-15T07:28:44Z → 2026-12-15 15:28 (this browser's time), as the old pages showed
+  // 2026-12-15T07:28:44Z → 15 Dec 2026, 15:28 (this browser's time)
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function when(v) {
     const d = new Date(v), p = n => String(n).padStart(2, '0');
-    return isNaN(d) ? v : `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    return isNaN(d) ? v : `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
   function msText(v) {
     if (v == null) return '';
