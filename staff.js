@@ -424,6 +424,7 @@
     const inv = e.target.closest('[data-md-inv]');
     if (inv) { busy(inv, true); try { await q(db().from('mentor_invites').update({ status: inv.dataset.to, responded_at: new Date().toISOString() }).eq('id', inv.dataset.mdInv), 'Invite'); toast(inv.dataset.to === 'accepted' ? 'Invite accepted' : 'Invite declined'); renderMentor(); } catch (err) { toast(err.message); busy(inv, false); } return; }
     const c = e.target.closest('[data-md-cancel]');
+    if (c && !c.dataset.sure) { c.dataset.sure = 1; c.textContent = 'Tap again to cancel'; setTimeout(() => { if (c.isConnected && !c.disabled) { delete c.dataset.sure; c.textContent = 'Cancel'; } }, 4000); return; }
     if (c) { busy(c, true); try { await q(db().from('mentor_slots').update({ status: 'cancelled' }).eq('id', c.dataset.mdCancel), 'Slot'); toast('Slot cancelled'); renderMentor(); } catch (err) { toast(err.message); busy(c, false); } return; }
     if (e.target.closest('#md-ask')) {
       const b = e.target.closest('#md-ask'); busy(b, true);

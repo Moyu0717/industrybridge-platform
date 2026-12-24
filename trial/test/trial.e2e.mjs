@@ -1,7 +1,7 @@
 // The one-click trial as a visitor uses it, in a browser.
 //   node trial/test/trial.e2e.mjs [http://127.0.0.1:8099/]        the models are stand-ins, no other request may leave the page
 //   node trial/test/trial.e2e.mjs http://127.0.0.1:8099/ live     one new problem, answered by the real public model router
-//   ONLY=start,company,organiser,student,phone,talks,funding,poster,team,solvers,mentor,admin,change,certs   just these parts (they do not depend on each other)
+//   ONLY=start,company,organiser,student,phone,talks,funding,poster,team,solvers,mentor,admin,change,certs,project   just these parts (they do not depend on each other)
 // Serve the repo root first: python3 -m http.server 8099
 import { createRequire } from 'node:module';
 import { mockNet } from './mock-net.mjs';
@@ -188,6 +188,7 @@ if (LIVE) {
   v = await visitor(); page = v.page;
   await v.pick(2, 'text=Find your next event');
   for (const [hash, text] of [['programs', 'Melaka Smart Factory AI Sprint'], ['leaderboard', 'Aina Sofea'], ['planner', 'Next submission']]) await v.go(hash, `text=${text} >> visible=true`);
+  await v.go('programs', '[data-ws-open] >> visible=true'); await page.locator('[data-ws-open]:visible').first().click(); await page.waitForSelector('#ws-sub-few', { state: 'attached' }); ok('student: a team that is too small is told so', /at least 3 people. Your team has 1/.test(await page.textContent('#ws-sub-few')));
   await v.go('hall', 'text=Lobby >> visible=true');
   ok('student: programs, leaderboard, planner and Meetup Hall open', true);
   await page.click('.hud-br [data-room-board]'); await page.click('[data-room-open] >> nth=0');   // the buttons must not sit under the trial bar
@@ -421,6 +422,43 @@ if (LIVE) {
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.locator('#modal [data-cert-dl]').click()]);
   ok('certificates: the student sees it and saves the picture', /Aina Sofea/.test(await page.getAttribute('#modal .cert-view img', 'alt')) && /CERT-7K2M9Q/.test(await page.textContent('#modal')) && /\.png$/.test(file.suggestedFilename()), file.suggestedFilename());
   ok('certificates: student: no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.done();
+  }
+
+  if (part('project')) {
+  /* ---- after a bid was chosen: both sides, to the stars ---- */
+  v = await visitor(); page = v.page;
+  await v.pick(1, '[data-step=compare]');
+  await page.goto(BASE + 'challenge.html?ch=CH001');
+  await page.locator('[data-accept]').first().click(); await page.locator('[data-accept]').first().click();
+  await page.waitForSelector('#project [data-pj=done]', { timeout: 40000 });
+  ok('project: the Bid Room shows the plan with its steps', await page.locator('#project .pj-list li').count() >= 3);
+  await page.goto(BASE + 'index.html#challenges'); await page.waitForSelector('.og-next >> text=1 milestone delivered');
+  await page.click('#bell'); await page.waitForSelector('#bell-read');
+  ok('project: the bell says what was delivered', /delivered “/.test(await page.textContent('#modal-body'))); await page.click('#bell-read'); await page.keyboard.press('Escape');
+  const accept = page.locator('#og-project [data-pj=done]');
+  await page.locator('#og-eng').scrollIntoViewIfNeeded(); await v.shot('project-company');
+  await page.click('#og-project [data-pj=pending]'); await accept.waitFor({ timeout: 25000 });
+  ok('project: sent back, then delivered again', true);
+  for (let i = 0; i < 8 && !await page.locator('#og-project [data-pj=end]').count(); i++) { await accept.click({ timeout: 25000 }); await page.waitForFunction(n => [...document.querySelectorAll('#og-project .pj-tag')].filter(x => x.textContent === 'Accepted').length === n, i + 1); }
+  ok('project: the box on top follows', /Every milestone is accepted/.test(await page.textContent('.og-next')));
+  await page.click('#og-project [data-pj=end]'); await page.waitForSelector('#og-project >> text=Finished on');
+  await page.click('#og-project [data-star="4"]');
+  ok('project: ended and rated by the company', await page.waitForSelector('#og-project >> text=Your rating').then(() => page.locator('#og-project .pj-stars .on').count()) === 4);
+  ok('project: company, nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.done();
+  v = await visitor({ width: 390, height: 800 }); page = v.page;
+  await v.pick('expert', '.inv');
+  await page.locator('.inv a.btn').first().click(); await page.click('#cAccept'); await page.waitForSelector('#project [data-pj=delivered]', { timeout: 40000 });
+  await page.locator('#project').scrollIntoViewIfNeeded(); await v.shot('project-solver');
+  ok('project: fits a phone', await v.wide() <= 0, String(await v.wide()));
+  const parts = await page.locator('#project .pj-list li').count();
+  for (let i = 0; i < parts; i++) { await page.locator('#project [data-pj=delivered]:enabled').first().click(); await page.waitForFunction(n => [...document.querySelectorAll('#project .pj-tag')].filter(x => x.textContent === 'Accepted').length === n && !document.querySelector('#project button:disabled'), i + 1, { timeout: 25000 }); }
+  await page.waitForSelector('#project [data-star]', { timeout: 15000 });
+  await v.shot('project-solver-end');
+  await page.click('#project [data-star="5"]');
+  ok('project: the solver delivers all of it, the company ends it, the solver rates', await page.waitForSelector('#project >> text=Your rating').then(() => page.locator('#project .pj-stars .on').count()) === 5);
+  ok('project: solver, nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
   await v.done();
   }
 

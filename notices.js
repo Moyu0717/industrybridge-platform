@@ -40,16 +40,18 @@
       soft(db().from('challenges').select('id,code,title').eq('owner_id', me).limit(50)),
     ]);
     const pid = progs.map(p => p.id), cid = chs.map(c => c.id), prog = id => progs.find(p => p.id === id).name, ch = id => chs.find(c => c.id === id).title;
-    const [subs, mentors, bids, questions] = await Promise.all([
+    const [subs, mentors, bids, questions, projects] = await Promise.all([
       pid.length ? soft(db().from('submissions').select('id,program_id,title,submitted_at').in('program_id', pid).eq('status', 'submitted').limit(50)) : [],
       pid.length ? soft(db().from('mentor_invites').select('id,program_id,created_at').in('program_id', pid).eq('status', 'requested').limit(50)) : [],
       cid.length ? soft(db().from('proposals').select('id,challenge_id,cost_rm,weeks,submitted_at,status').in('challenge_id', cid).eq('status', 'submitted').limit(50)) : [],
       cid.length ? soft(db().from('qna').select('id,challenge_id,question,answer,asked_at').in('challenge_id', cid).is('answer', null).limit(50)) : [],
+      cid.length ? soft(db().from('engagements').select('id,challenge_id,solver_name,milestones,status').in('challenge_id', cid).eq('status', 'active').limit(50)) : [],
     ]);
     subs.forEach(s => out.push({ id: 'sub-' + s.id, from: prog(s.program_id), when: ago(s.submitted_at), text: `“${s.title}” is waiting for your review.`, go: 'studio-manage', prog: s.program_id, at: +new Date(s.submitted_at) }));
     mentors.forEach(m => out.push({ id: 'men-' + m.id, from: prog(m.program_id), when: ago(m.created_at), text: 'Someone asked to mentor this program.', go: 'studio-manage', prog: m.program_id, at: +new Date(m.created_at) }));
     bids.forEach(b => out.push({ id: 'bid-' + b.id + b.submitted_at, from: ch(b.challenge_id), when: ago(b.submitted_at), text: `A bid is in${b.cost_rm ? `: ${ringgit(b.cost_rm)}${b.weeks ? `, ${b.weeks} weeks` : ''}` : ''}.`, go: 'challenges', at: +new Date(b.submitted_at) }));
     questions.forEach(x => out.push({ id: 'qna-' + x.id, from: ch(x.challenge_id), when: ago(x.asked_at), text: `A solver asks: “${x.question.length > 120 ? x.question.slice(0, 117) + '…' : x.question}”`, go: 'challenges', at: +new Date(x.asked_at) }));
+    projects.forEach(g => [].concat(g.milestones || []).filter(m => m && m.status === 'delivered').forEach(m => out.push({ id: `ms-${g.id}-${m.n}`, from: ch(g.challenge_id), when: 'now', text: `${g.solver_name || 'The solver'} delivered “${m.title}”. Check it.`, go: 'challenges', at: Date.now() })));
     return out.sort((a, b) => b.at - a.at);
   }
 
@@ -81,10 +83,12 @@
     return out;
   }
   async function solverNotes() {
-    return (await soft(db().rpc('my_invitations'))).filter(x => (x.challenge || {}).status !== 'closed').filter(x => x.counterOpen || !x.decision && !x.proposal && !x.response && !x.deadlinePassed).map(x => {
+    const all = await soft(db().rpc('my_invitations')), won = all.filter(x => x.decision === 'selected' && x.proposal);
+    const over = won.length ? await soft(db().from('engagements').select('id,proposal_id,status,end_date').in('proposal_id', won.map(x => x.proposal.proposal_id)).neq('status', 'active').is('solver_rating', null)) : [];
+    return over.map(g => ({ id: 'over-' + g.id, from: won.find(x => x.proposal.proposal_id === g.proposal_id).challenge.title, when: 'now', text: `The project ${g.status === 'done' ? 'is finished' : 'was cancelled'}. Rate the company.`, go: 'bridge-inbox', at: Date.now() })).concat(all.filter(x => (x.challenge || {}).status !== 'closed').filter(x => x.counterOpen || !x.decision && !x.proposal && !x.response && !x.deadlinePassed).map(x => {
       const at = x.sent_at || new Date().toISOString();
       return { id: (x.counterOpen ? `co-${x.proposal.counter_price}-` : 'inv-') + x.cand_id, from: x.challenge.title, when: ago(at), text: x.counterOpen ? `The company answers your bid with ${x.proposal.counter_price ? ringgit(x.proposal.counter_price) : 'other terms'}.` : `${x.challenge.owner} invites you to bid.`, go: 'bridge-inbox', at: +new Date(at) };
-    });
+    }));
   }
   async function mentorNotes() {
     const [invites, slots] = await Promise.all([

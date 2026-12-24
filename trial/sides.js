@@ -49,6 +49,8 @@ export function createSides(w) {
   const ownerOf = k => { const s = one('experts', k.expert_id) || one('partners', k.partner_id); return s && s.claimed_by; };
   const isSolver = k => !!k && same(ownerOf(k), actor());
   const owns = ch => { const c = one('challenges', ch); return !!c && c.owner_id === actor(); };
+  const solves = g => isSolver(one('candidates', (one('proposals', g.proposal_id) || {}).candidate_id));
+  const project = id => { const g = one('engagements', id); if (!g || !owns(g.challenge_id) && !solves(g)) stop('not found', 404); return g; };
   const hosts = id => { const g = one('programs', id); return !!g && (server() || g.host_id === actor()); };
   const invited = k => { const i = first('invitations', x => x.candidate_id === k.id); return !!(i && (i.sent_at || i.response)) || store.get('proposals').some(p => p.candidate_id === k.id); };
   const inTeam = t => store.get('team_members').some(m => m.team_id === t && m.user_id === actor());
@@ -121,6 +123,29 @@ export function createSides(w) {
     hall_pool({ p_program }) {
       const c = rows('hall_consents', x => x.program_id === p_program);
       return { waiting: c.filter(x => soloTeam(p_program, x.user_id)).length, joined: c.some(x => x.user_id === actor()) };
+    },
+
+    /* ---- 20261225500000_engagement_progress.sql ---- */
+    engagement_milestone({ p_id, p_n, p_status }) {
+      const g = project(p_id), old = g.milestones.find(m => m.n === p_n);
+      if (g.status !== 'active') stop('This project is closed.');
+      if (!old) stop(`There is no milestone ${p_n}.`);
+      if (!(solves(g) && old.status === 'pending' && p_status === 'delivered' || owns(g.challenge_id) && old.status === 'delivered' && ['done', 'pending'].includes(p_status))) stop('This step is not possible.');
+      return set('engagements', g.id, { milestones: g.milestones.map(m => m.n === p_n ? { ...m, status: p_status } : m) })[0].milestones;
+    },
+    engagement_close({ p_id, p_status }) {
+      const g = project(p_id);
+      if (!owns(g.challenge_id)) stop('not found', 404);
+      if (g.status !== 'active') stop('This project is closed.');
+      if (!['done', 'cancelled'].includes(p_status)) stop('Unknown status.');
+      if (p_status === 'done' && g.milestones.some(m => m.status !== 'done')) stop('Accept every milestone first.');
+      set('engagements', g.id, { status: p_status, end_date: now().slice(0, 10) });
+    },
+    engagement_rate({ p_id, p_stars }) {
+      const g = project(p_id);
+      if (g.status === 'active') stop('You can rate the project after it has ended.');
+      if (!(p_stars >= 1 && p_stars <= 5)) stop('Give 1 to 5 stars.');
+      set('engagements', g.id, { [owns(g.challenge_id) ? 'client_rating' : 'solver_rating']: p_stars });
     },
 
     /* ---- 20261212300200_team_builder.sql ---- */
@@ -338,6 +363,21 @@ export function createSides(w) {
       as(team.leader_id, () => rpc.book_mentor_slot({ p_slot: s.id, p_team: team.id, p_topic: topic }));
       rule(nameOf(team.leader_id), 'booked your free time');
     },
+    /** The project runs: a demo solver delivers the next milestone, a demo company accepts it and ends the project after the last one. */
+    async 'trial.project'({ engagement_id }) {
+      await sleep(6000 * pace);
+      const g = one('engagements', engagement_id), k = g && one('candidates', (one('proposals', g.proposal_id) || {}).candidate_id);
+      if (!k || g.status !== 'active') return;
+      if (kind === 'company') {
+        const m = !g.milestones.some(x => x.status === 'delivered') && g.milestones.find(x => x.status === 'pending');
+        if (!m) return;
+        as(ownerOf(k), () => rpc.engagement_milestone({ p_id: g.id, p_n: m.n, p_status: 'delivered' }));
+        return rule(g.solver_name, `delivered “${m.title}”`);
+      }
+      const owner = one('challenges', g.challenge_id).owner_id, m = g.milestones.find(x => x.status === 'delivered');
+      if (m) { as(owner, () => rpc.engagement_milestone({ p_id: g.id, p_n: m.n, p_status: 'done' })); rule(COMPANY, `accepted “${m.title}”`); }
+      if (one('engagements', g.id).milestones.every(x => x.status === 'done')) { as(owner, () => rpc.engagement_close({ p_id: g.id, p_status: 'done' })); rule(COMPANY, 'ended the project'); }
+    },
     async 'trial.invite_answer'({ invite_id }) {
       await sleep(5000 * pace);
       const i = one('mentor_invites', invite_id), g = i && one('programs', i.program_id);
@@ -352,6 +392,7 @@ export function createSides(w) {
   function onWrite(table, op, row, before) {
     if (table === 'posters' && row.layers && row.layers.facts && row.layers.facts.link) row.layers.facts.link = `${site}?program=${encodeURIComponent((one('programs', row.program_id) || {}).code || row.program_id)}`;
     if (table === 'team_proposals' && op === 'INSERT' && kind === 'student' && row.members.includes(me)) addJob('trial.team_answers', { proposal_id: row.id });
+    if (table === 'engagements' && op === 'UPDATE' && row.status === 'active' && (kind === 'company' ? row.milestones.some(m => m.status === 'pending') : row.milestones.some(m => m.status === 'delivered'))) addJob('trial.project', { engagement_id: row.id });
     if (actor() !== me) return;
     if (SOLVER.has(kind)) {
       if (table === 'proposals' && row.status === 'submitted' && (op === 'INSERT' || row.submitted_at !== before.submitted_at)) addJob('trial.company_reply', { candidate_id: row.candidate_id });
