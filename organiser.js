@@ -220,16 +220,10 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   const deGrid = $('#view-studio-design .design-grid'); if (deGrid) deGrid.before(deBar);
 
   const brief = t => { t = String(t || ''); return t.length < 220 ? t : t.slice(0, 220).replace(/\s+\S*$/, '') + '…'; };
-  // the tagline of the poster copy agent, broken into lines short enough for the space beside the title
-  function posterLines(text) {
-    const out = [];
-    String(text || '').toUpperCase().replace(/[.!]+$/, '').split(/\s+/).forEach(w => { const l = out[out.length - 1]; if (l && (l + ' ' + w).length <= 14) out[out.length - 1] = l + ' ' + w; else out.push(w); });
-    return out.length > 1 && out.length <= 6 && out.every(l => l.length <= 15) ? out : null;
-  }
   function fillDraft(r) {
     Object.assign(draft, { title: r.name, track: r.theme || '', prize: r.prize_pool_rm == null ? '' : rm(r.prize_pool_rm).replace('RM ', 'RM'), format: FMT[r.format] || 'Format not set',
       location: r.venue || (r.format === 'online' ? 'Online' : 'Venue not set'), closes: isoDay(r.deadline_registration), ends: isoDay(r.deadline_submission),
-      tag: brief(r.description), posterLines: D.lines, posterImg: null, artImg: null });
+      tag: brief(r.description), posterText: D.tagline, scene: '', posterImg: null });
   }
   async function renderDesignPage() {
     editingDetails = false;
@@ -238,7 +232,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     D.id = D.row && D.row.id;
     if (D.row) {
       const [mods, plan] = await Promise.all([soft(db().from('modules').select('id').eq('program_id', D.id)), soft(db().from('ai_plans').select('draft').eq('program_id', D.id).limit(1))]);
-      D.mods = mods.length; D.lines = posterLines(plan[0] && plan[0].draft && plan[0].draft.poster_copy && plan[0].draft.poster_copy.tagline);
+      D.mods = mods.length; D.tagline = (plan[0] && plan[0].draft && plan[0].draft.poster_copy && plan[0].draft.poster_copy.tagline) || null;
       fillDraft(D.row);
       deBar.innerHTML = D.list.length > 1
         ? `<div class="og-acts"><label for="og-dprog" class="og-note">Your draft program</label><select class="field-select" id="og-dprog" style="max-width:360px">${D.list.map(r => `<option value="${r.id}"${r.id === D.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`
@@ -261,8 +255,6 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       $('#ready-list').innerHTML = '<li><a class="btn primary block" href="#studio-plan">Start with a plan</a></li>';
       return;
     }
-    if (!draft.prize) $('#studio-poster .sp-prize').hidden = true;
-    if (!draft.closes) $('#studio-poster .sp-meta b').textContent = 'Date to be set';
     const ready = [['Poster ready', true], ['Registration date set', !!r.deadline_registration], ['Submission date set', !!r.deadline_submission], [`${D.mods} milestone${D.mods === 1 ? '' : 's'} planned`, D.mods > 0]];
     $('#ready-list').innerHTML = ready.map(([t, ok]) => `<li><span class="tick${ok ? '' : ' no'}">${I(ok ? 'check' : 'info')}</span>${t}</li>`).join('');
     const all = ready.every(x => x[1]);
