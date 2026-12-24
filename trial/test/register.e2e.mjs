@@ -73,7 +73,7 @@ for (const phone of [false, true]) {
   await p.waitForSelector('#rg-msg.bad:has-text("registered already")'); v.db.refuse = null;
   ok(at + 'what the server refuses is said on the page', await v.view() === 'register' && await p.locator('#rg-go').isEnabled());
   await p.evaluate(() => localStorage.removeItem('ib-after')); await p.click('#rg-go'); await p.waitForFunction(() => document.body.dataset.view === 'challenges' && !document.documentElement.classList.contains('starting'), null, { timeout: 15000 });
-  ok(at + 'then the site opens for the chosen role', await p.innerText('#role-pill') .then(t => /client/i.test(t)) && v.db.sent.p_role === 'client' && v.db.sent.p_organisation === 'Lumi Foods' && v.db.sent.p_name === 'Aina Sofea', JSON.stringify(v.db.sent));
+  ok(at + 'then the site opens for the chosen role', await p.innerText('#role-pill') .then(t => /company/i.test(t)) && v.db.sent.p_role === 'client' && v.db.sent.p_organisation === 'Lumi Foods' && v.db.sent.p_name === 'Aina Sofea', JSON.stringify(v.db.sent));
   await p.reload(); await p.waitForFunction(() => document.body.dataset.view && !document.documentElement.classList.contains('starting'), null, { timeout: 15000 });
   ok(at + 'and the form does not come back', await v.view() === 'challenges' && !(await v.views()).includes('view-register'));
   ok(at + 'no page error, and nothing was written past the form', !v.errors.length && !v.db.wrote.length, [...v.errors, ...v.db.wrote].join('\n'));

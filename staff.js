@@ -176,7 +176,7 @@
     await loadManaged();
     if (!T.managed.length) {
       mgBox.innerHTML = head('<a href="#studio-plan">Studio</a> / Manage programs', 'Manage', 'programs', 'Teams, submissions, scores and mentors for the programs you host.') +
-        empty('You do not host a program yet. A program you create, or a listed event an admin lets you claim, shows up here.');
+        empty('No programs yet.<br><a class="btn primary" href="#studio-plan" style="margin-top:14px">Create a program</a>');
       return;
     }
     const p = T.managed.find(x => x.id === T.mgCur);
@@ -534,7 +534,7 @@ body = '<div id="rq-roles"></div>';
 
   // ---------- S36: grant roles ----------
   const GRANTABLE = ['mentor', 'client', 'expert', 'partner', 'admin'];
-  const LABEL = { mentor: 'Mentor', client: 'Client / organiser', expert: 'Expert', partner: 'Partner', admin: 'Admin' };
+  const LABEL = { mentor: 'Mentor', client: 'Company / Organiser', expert: 'Expert', partner: 'Partner', admin: 'Admin' };
   async function renderRoles() {
     const box = $('#gr-body'); box.innerHTML = empty('Loading people…');
     const [cards, roles] = await Promise.all([cardsOf(), soft(db().from('user_roles').select('user_id,role'))]);

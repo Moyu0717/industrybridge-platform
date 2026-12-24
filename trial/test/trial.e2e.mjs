@@ -38,7 +38,7 @@ async function visitor(viewport = { width: 1280, height: 800 }) {
   /** Opens every page in the menu: none may say that a button is missing, and none may have a button that only pretends. */
   const menu = async () => {
     const bad = [];
-    for (const h of await page.$$eval('.mainnav a[data-nav]', l => l.filter(a => a.offsetParent).map(a => a.dataset.nav))) {
+    for (const h of await page.$$eval('.mainnav a[data-nav]', l => l.filter(a => !a.closest('[hidden]')).map(a => a.dataset.nav))) {
       await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(700);
       const x = await page.evaluate(() => ({ view: document.body.dataset.view, text: document.querySelector('.view:not([hidden])').innerText, fake: [...document.querySelectorAll('[data-toast]')].filter(b => b.offsetParent).map(b => b.dataset.toast) }));
       if (x.view !== h) bad.push(`${h} opens ${x.view}`);

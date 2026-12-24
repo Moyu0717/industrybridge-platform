@@ -67,6 +67,8 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
 .og-step{flex:1 1 90px;padding:7px 8px;border-radius:8px;border:1px solid var(--line);font-size:11.5px;text-align:center;color:var(--muted);background:var(--bg)}
 .og-step.done{color:var(--ok);border-color:var(--ok-line);background:var(--ok-soft)}
 .og-step.now{color:var(--ink,#111);border-color:var(--ink,#111);font-weight:600}
+.og-bar{margin:8px 0 4px}.og-bar p{display:flex;justify-content:space-between;gap:12px;font-size:13px}.og-bar p span{color:var(--muted)}
+.og-bar div{display:flex;gap:4px;margin-top:7px}.og-bar i{flex:1;height:5px;border-radius:99px;background:var(--line)}.og-bar i.done{background:var(--moss)}.og-bar i.now{background:var(--ink)}
 .og-next{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:8px 0 4px;padding:12px 14px;border-radius:12px;background:var(--ok-soft);border:1px solid var(--ok-line)}
 .og-next p{flex:1 1 240px;margin:0;font-size:14px}.og-next p b{display:block;font-size:12px;color:var(--ok);margin-bottom:1px}
 .og-tip{display:inline}.og-tip summary{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:2px;border:1px solid var(--line);border-radius:50%;font-size:11px;font-weight:600;cursor:pointer;list-style:none;vertical-align:middle}.og-tip summary::-webkit-details-marker{display:none}.og-tip[open] summary{margin-right:6px}
@@ -88,7 +90,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   // new views, after Manage programs
   const NEW_VIEWS = {
     jury: head('<a href="#studio-manage">Studio</a> / Jury panel', 'AI jury', 'panel', 'Five AI judges score first. You decide.') + '<div id="og-jury"></div>',
-    challenges: head('Bridge Match / Client', 'My', 'challenges', 'Post a problem. AI finds who can solve it.') + '<div id="og-ch"></div>',
+    challenges: head('Bridge Match / Company', 'My', 'challenges', 'Post a problem. AI finds who can solve it.') + '<div id="og-ch"></div>',
   };
   const anchor = $('#view-studio-manage');
   Object.entries(NEW_VIEWS).reverse().forEach(([v, html]) => {
@@ -432,7 +434,10 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   ];
   const WORKING = { briefing: 'The Scoper and the Router are writing the brief and scoring the three routes…', scouting: 'The Matchmaker is searching experts and companies and writing the evidence…',
     inviting: 'The Guardian is checking opt-outs and the Messenger is writing each invitation…', comparing: 'The Proposal Analyst is comparing the bids…' };
-  const stepOf = st => FLOW.findIndex(f => f[1].includes(st));
+  // the same statuses in plain words, for the badge
+  const SAY = { draft: 'draft', briefing: 'writing the brief', briefed: 'brief ready', scouting: 'finding solvers', shortlisted: 'choose who to invite', inviting: 'sending invites', invited: 'invites sent',
+    receiving: 'taking bids', comparing: 'comparing bids', selecting: 'choose a winner', negotiating: 'negotiating', engaged: 'solver chosen', closed: 'closed' };
+  const stepOf = st => Math.max(0, FLOW.findIndex(f => f[1].includes(st)));
   async function renderChallenges() {
     const box = $('#og-ch'); if (!ME) { box.innerHTML = signedOut(); return; }
     try { const x = sessionStorage.getItem('ib-open-ch'); if (x) { if (x !== S.ch.id) S.ch = { id: x, ticks: {} }; sessionStorage.removeItem('ib-open-ch'); }
@@ -441,7 +446,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     if (S.ch.id && S.ch.id !== 'new' && !list.some(c => c.id === S.ch.id)) S.ch.id = null;
     box.innerHTML = `<div class="og-grid"><div id="og-ch-main"></div><div class="og-list">
         <button class="btn primary" id="og-ch-new" type="button">Post a new problem</button>
-        ${list.length ? list.map(c => `<button type="button" class="og-row${c.id === S.ch.id ? ' on' : ''}" data-ch="${c.id}"><div><b>${esc(c.title)}</b><small>${esc(c.code || 'new')} · ${esc(c.budget_band || 'budget not set')} · ${day(c.created_at)}</small></div>${c.selected_track === 'open' ? pill('open to students', 'ok') : pill(c.status, WORKING[c.status] ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</button>`).join('') : '<p class="og-note">No challenges yet.</p>'}
+        ${list.length ? list.map(c => `<button type="button" class="og-row${c.id === S.ch.id ? ' on' : ''}" data-ch="${c.id}"><div><b>${esc(c.title)}</b><small>${esc(c.code || 'new')} · ${esc(c.budget_band || 'budget not set')} · ${day(c.created_at)}</small></div>${c.selected_track === 'open' ? pill('open to students', 'ok') : pill(SAY[c.status] || c.status, WORKING[c.status] ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</button>`).join('') : '<p class="og-note">No challenges yet.</p>'}
       </div></div>`;
     $('#og-ch-new').onclick = () => { S.ch.id = 'new'; renderChallenges(); };
     box.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { Object.assign(S.ch, { id: b.dataset.ch, opening: null, reopen: null, text: '' }); renderChallenges(); });
@@ -535,9 +540,9 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const ref = c.code || c.id;
     const next = first || work ? null : nextStep(c, cands, props, eng, ref);
     main.innerHTML = `<section class="card panel og-sec">
-        <h3>${esc(c.title)} ${open.prog ? pill('open to students', 'ok') : pill(c.status, work ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</h3>
+        <h3>${esc(c.title)} ${open.prog ? pill('open to students', 'ok') : pill(SAY[c.status] || c.status, work ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</h3>
         <p class="og-note">${[c.code || 'New challenge', c.budget_band || 'budget not set', c.location_state, c.deadline && 'needed by ' + day(c.deadline), c.confidentiality === 'public' ? 'public' : open.prog ? 'students read only the text you approved' : 'invited solvers only'].filter(Boolean).map(esc).join(' · ')}</p>
-        <div class="og-steps" aria-label="Bridge Match steps">${flow.map((f, i) => `<span class="og-step ${i < now ? 'done' : i === now ? 'now' : ''}">${f[0]}</span>`).join('')}</div>
+        <div class="og-bar"><p><b>Step ${now + 1} of ${flow.length}: ${flow[now][0]}</b>${flow[now + 1] ? `<span>Next: ${flow[now + 1][0]}</span>` : ''}</p><div aria-hidden="true">${flow.map((f, i) => `<i class="${i < now ? 'done' : i === now ? 'now' : ''}"></i>`).join('')}</div></div>
         ${nextHtml(next)}
         ${work ? `<p class="og-msg"><span class="og-spin"></span> ${work} This page updates by itself.</p>` : ''}
         <details><summary class="og-note" style="cursor:pointer">Your problem as you wrote it</summary><p style="white-space:pre-wrap;margin-top:8px">${esc(c.problem_text)}</p></details>

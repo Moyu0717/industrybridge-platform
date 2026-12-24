@@ -80,6 +80,16 @@ main{position:relative;z-index:1}
 .nav-menu button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;font:600 13.5px var(--font-body);color:var(--fg)}
 .nav-menu button:hover,.nav-menu button:focus-visible{background:var(--accent-soft)}
 .mainnav .active{color:#fff}
+/* A company's menu in two groups (groupNav): solve a problem, run a hackathon */
+.nav-dd>button{display:flex;align-items:center;gap:6px;padding:0 14px;border:0;background:none;cursor:pointer;font:600 12px var(--font-body);letter-spacing:.11em;text-transform:uppercase;color:rgba(255,255,255,.66);position:relative;height:100%;white-space:nowrap}
+.nav-dd>button:hover,.nav-dd:hover>button,.nav-dd.open>button{color:#fff}
+.nav-dd:has(.nav-menu .active)>button{color:#fff}
+.nav-dd:has(.nav-menu .active)>button::after{content:"";position:absolute;left:14px;right:14px;bottom:14px;height:2px;border-radius:2px;background:var(--moss-pale)}
+.nav-dd.open .nav-menu{display:grid}
+.nav-menu a{padding:9px 12px;border-radius:8px;font:600 13.5px var(--font-body);color:var(--fg);white-space:nowrap}
+.nav-menu a:hover,.nav-menu a:focus-visible{background:var(--accent-soft)}
+.mainnav .nav-menu a.active{color:var(--moss-deep);background:var(--accent-soft)}
+.mainnav .nav-menu a.active::after{display:none}
 .mainnav .active::after{content:"";position:absolute;left:14px;right:14px;bottom:14px;height:2px;border-radius:2px;background:var(--moss-pale)}
 .dd-menu{position:fixed;z-index:40;min-width:230px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 18px 44px rgba(20,20,15,.16)}
 .dd-menu a{display:flex;flex-direction:column;padding:9px 12px;border-radius:7px;font-weight:600;font-size:13.5px}
@@ -113,11 +123,11 @@ body:is([data-view=signin],[data-view=register]) :is(.mainnav,.top-actions,.role
 /* Narrower laptops: tighten the nav so the account button stays on screen */
 @media (max-width:1680px) and (min-width:901px){
   .topbar-in{grid-template-columns:auto minmax(0,1fr) auto;gap:16px}
-  .mainnav>a,.nav-dd>a{padding:0 9px;letter-spacing:.07em}
+  .mainnav>a,.nav-dd>a,.nav-dd>button{padding:0 9px;letter-spacing:.07em}
   .mainnav .active::after{left:9px;right:9px}
 }
 @media (max-width:1180px) and (min-width:901px){
-  .mainnav>a,.nav-dd>a{padding:0 7px;letter-spacing:.03em;font-size:11.5px}
+  .mainnav>a,.nav-dd>a,.nav-dd>button{padding:0 7px;letter-spacing:.03em;font-size:11.5px}
   .mainnav .active::after{left:7px;right:7px}
   .brand-wrap .role-pill{display:none}
 }
@@ -127,7 +137,9 @@ body:is([data-view=signin],[data-view=register]) :is(.mainnav,.top-actions,.role
   .mainnav .active::after{bottom:6px}
   .mainnav{order:3;width:100%;margin:0 -12px;height:44px;overflow-x:auto;scrollbar-width:none}
   .mainnav::-webkit-scrollbar{display:none}
-  .nav-menu,.nav-chev{display:none!important}
+  .nav-dd:not(.nav-group) :is(.nav-menu,.nav-chev){display:none!important}
+  .mainnav:has(.nav-group){overflow:visible}
+  .nav-dd:has(.nav-menu .active)>button::after{bottom:6px}
 }
 @media (max-width:480px){.brand-wrap .role-pill{display:none}}
 /* Wider screens where this role's nav still does not fit (fitTopbar adds .nav-2row): nav moves to its own row */
@@ -435,6 +447,8 @@ body:is([data-view=signin],[data-view=register]) :is(.mainnav,.top-actions,.role
   .cf-facts>div{grid-template-columns:92px minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.cf-card{transition:none}}
+/* A short laptop screen: less air above the cards, so their buttons show without scrolling */
+@media (min-width:761px) and (max-height:820px){#view-discover{padding-top:18px}#spotlight .cf{margin-top:6px}.cf-banner{height:92px}.cf-stage{height:454px}}
 /* Home header: title + compact next-deadline pill, then filters above the carousel */
 .home-head{max-width:1132px;margin:6px auto 0;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .home-title{font-family:var(--font-display);font-size:clamp(30px,4vw,46px);font-weight:700;letter-spacing:-.04em;line-height:1;margin:10px 0 0}
@@ -770,7 +784,7 @@ body:is([data-view=signin],[data-view=register]) :is(.mainnav,.top-actions,.role
 .pager{display:flex;gap:6px}
 .pager .icon-btn{width:32px;height:32px}
 body:is([data-view=hall],[data-view=register]) #ib-agents-launcher{display:none!important}
-@media (max-width:640px){#ib-agents-launcher{font-size:0!important;width:46px;height:46px;padding:0!important;display:grid!important;place-items:center;bottom:max(14px,env(safe-area-inset-bottom,0px))!important;right:14px!important}#ib-agents-launcher::before{content:"\2726";font-size:20px}}
+@media (max-width:900px){#ib-agents-launcher{font-size:0!important;width:46px;height:46px;padding:0!important;display:grid!important;place-items:center;bottom:max(14px,env(safe-area-inset-bottom,0px))!important;right:14px!important}#ib-agents-launcher::before{content:"\2726";font-size:20px}}
 .cal-scroll{overflow-x:auto;border-top:1px solid var(--line)}
 .planner-grid>*{min-width:0}
 .cal{min-width:660px;display:grid;grid-template-columns:64px repeat(7,1fr)}
@@ -2945,7 +2959,7 @@ function refreshAvatars(){hydrateAvatars();renderPlanner();renderModules();rende
 const VIEWS=['signin','discover','event','programs','archive','planner','leaderboard','hall','studio-plan','studio-design','studio-manage','sponsors','bridge-inbox','bridge-opps','bridge-admin'];
 /* Roles: Client (was organizer) · Solvers: Research Expert, Student Talent, Solution Partner · Bridge Admin. The AI Agent Team is not a login. */
 const PEOPLE={
-  client:{name:'Aisyah Rahman',label:'Client',sub:'Client · Melaka Semicon Assembly (demo)'},
+  client:{name:'Aisyah Rahman',label:'Company / Organiser',sub:'Company / Organiser · Melaka Semicon Assembly (demo)'},
   expert:{name:'Dr. Choo Yun Huoy',label:'Research Expert',sub:'Solver · Research Expert, FAIX UTeM'},
   student:{name:'Xin Yi Neoh',label:'Student Talent',sub:'Solver · Student Talent, Team AI Forge'},
   partner:{name:'Nusantara Vision',label:'Solution Partner',sub:'Solver · Solution Partner (demo company)'},
@@ -3021,7 +3035,31 @@ function navIntoView(){const n=$('.mainnav'),a=n&&$('.active',n);if(!a||n.scroll
 let mpPending=false;
 function setTB(){document.documentElement.style.setProperty("--tb",($(".topbar")?.offsetHeight||68)+"px")}
 /* Keep the account button on screen: if this role's nav does not fit beside the logo and icons, give it its own row */
+/* A company has eight pages: from 641px on, the menu shows them in two groups. On a phone, and for every other role, they stay in one row. */
+const NAV_GROUPS=[['Solve a problem',['challenges','jira']],['Run a hackathon',['studio-plan','studio-design','studio-manage','jury','sponsors']]];
+let navFlat=null;
+function groupNav(){
+  const n=$('.mainnav');if(!n)return;
+  const on=role==='client'&&innerWidth>640,now=!!$('.nav-group',n);if(on===now)return;
+  if(!on){n.replaceChildren(...navFlat);return}
+  navFlat=[...n.children];
+  let last=$('a[data-nav="discover"]',n);
+  NAV_GROUPS.forEach(([name,pages],i)=>{
+    const links=pages.map(v=>$(`a[data-nav="${v}"]`,n)).filter(a=>a&&!a.hidden);if(!links.length)return;
+    const g=document.createElement('div');g.className='nav-dd nav-group';
+    g.innerHTML=`<button type="button" aria-expanded="false" aria-controls="nav-g${i}">${name}<svg class="i sm nav-chev" aria-hidden="true"><use href="#i-chev-down"/></svg></button><div class="nav-menu" id="nav-g${i}"></div>`;
+    $('.nav-menu',g).append(...links);last.after(g);last=g;
+  });
+}
+function shutNav(but){$$('.nav-group').forEach(g=>{if(g!==but){g.classList.toggle('open',false);$('button',g).setAttribute('aria-expanded','false')}})}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.nav-group>button'),g=b&&b.parentNode;shutNav(g);
+  if(b){b.setAttribute('aria-expanded',String(g.classList.toggle('open')));g.classList.toggle('shut',false);return}
+  const a=e.target.closest('.nav-group .nav-menu a');if(a){const d=a.closest('.nav-group');d.classList.add('shut');a.blur();d.addEventListener('mouseleave',()=>d.classList.toggle('shut',false),{once:true})}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')shutNav()});
 function fitTopbar(){
+  groupNav();
   const t=$('.topbar'),n=$('.mainnav'),a=$('.top-actions');if(!t||!n||!a)return;
   t.classList.remove('nav-2row');
   if(innerWidth>900&&a.offsetParent){
@@ -4685,7 +4723,7 @@ function spStackHTML(){
 function renderSponsors(){
   if(!$('#sp-topics'))return;
   const topic=spState.topic,list=spAll(topic),label=topic==='All'?'all topics':topic,evs=HACKATHON_ARCHIVE.filter(a=>topic==='All'||a.topic===topic);
-  $('#sp-topics').innerHTML=SP_TOPICS.map(t=>`<button type="button" data-sp-topic="${t}" class="${t===topic?'on':''}" aria-pressed="${t===topic}">${t==='All'?'All topics':t}<small>${HACKATHON_ARCHIVE.filter(a=>t==='All'||a.topic===t).length}</small></button>`).join('');
+  $('#sp-topics').innerHTML=SP_TOPICS.filter(t=>t==='All'||t===topic||HACKATHON_ARCHIVE.some(a=>a.topic===t)).map(t=>`<button type="button" data-sp-topic="${t}" class="${t===topic?'on':''}" aria-pressed="${t===topic}">${t==='All'?'All topics':t}<small>${HACKATHON_ARCHIVE.filter(a=>t==='All'||a.topic===t).length}</small></button>`).join('');
   const named=evs.filter(a=>a.sponsors.length).length,prized=evs.filter(a=>a.prize).length,back=list.filter(s=>s.back).length;
   $('#sp-stats').innerHTML=`<div class="stat-c"><b>${evs.length}</b><span>Hackathons · 2024–2026</span></div><div class="stat-c"><b>${list.length}</b><span>Named sponsors</span></div><div class="stat-c"><b>${named}<small>/ ${evs.length}</small></b><span>Name a sponsor</span></div><div class="stat-c"><b>${back}</b><span>Came back another year</span></div>`;
   $('#sp-note').innerHTML=`Real events from public sources · ${prized} of ${evs.length} published a prize · <a href="#archive">see all events</a>`;
