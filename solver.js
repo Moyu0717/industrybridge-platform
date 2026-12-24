@@ -87,7 +87,7 @@
   IB.desk.draw['bridge-inbox'] = drawInbox;
 
   page({ id: 'offers', roles: ['expert', 'partner', 'client'], menuRoles: 'expert partner', label: 'Price talks',
-    html: head('Bridge Match / Price talks', 'Price', 'talks', 'Every offer and counter-offer, round by round. Agents can offer and counter. A deal only exists when a person accepts.') + '<div id="of-body" style="margin-top:20px"></div>',
+    html: head('Bridge Match / Price talks', 'Price', 'talks', 'Agents bargain. Only a person can accept.') + '<div id="of-body" style="margin-top:20px"></div>',
     async draw() {
       const box = $('#of-body'), open = V.challenge; V.challenge = null;
       if (leave.offers) { if (!open) return; leave.offers(); }
@@ -98,6 +98,6 @@
       catch (e) { box.innerHTML = empty(esc(e.message)); }
     } });
   page({ id: 'my-agent', roles: ['student', 'client', 'mentor', 'expert', 'partner', 'admin'], menuRoles: 'expert partner', label: 'My agent',
-    html: head('IB / Your account', 'My', 'agent', 'What the agent that speaks for you may do. It can answer and make offers. It can never accept a deal.') + '<div id="ma-body" style="max-width:720px;margin-top:20px"></div>',
+    html: head('IB / Your account', 'My', 'agent', 'It makes offers for you. Only you can accept.') + '<div id="ma-body" style="max-width:720px;margin-top:20px"></div>',
     draw() { IB.offers.mountMyAgent($('#ma-body')).catch(e => { $('#ma-body').innerHTML = empty(esc(e.message)); }); } });
 })();
