@@ -14,9 +14,9 @@ const fails = [];
 const ok = (label, cond, more = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${label}${cond ? '' : ' ' + more}`); if (!cond) fails.push(label); };
 
 const browser = await chromium.launch();
-async function visitor(viewport = { width: 1280, height: 800 }) {
+async function visitor(viewport = { width: 1280, height: 800 }, fail) {
   const phone = viewport.width < 500;   // a real phone: the viewport tag counts, taps instead of clicks
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: phone, hasTouch: phone }), page = await ctx.newPage(), seen = { model: 0, other: [], errors: [] }, net = mockNet();
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: phone, hasTouch: phone }), page = await ctx.newPage(), seen = { model: 0, other: [], errors: [] }, net = mockNet({ fail });
   page.on('pageerror', e => seen.errors.push(String(e)));
   if (LIB) await ctx.route(/supabase-js/, r => r.fulfill({ contentType: 'text/javascript', path: LIB }));
   await ctx.route(/\.supabase\.co\//, async r => {
@@ -142,6 +142,12 @@ if (LIVE) {
   const kept = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ib-trial')));
   ok('leaving clears the trial', !kept.length && !await page.locator('.tr-bar').count(), kept.join());
   await v.done();
+  // the models stop answering while solvers are searched: the page says so and offers the step again
+  v = await visitor(undefined, (url, body) => /You are the Matchmaker/.test(JSON.stringify(body))); page = v.page;
+  await v.pick(1, '[data-step=compare]'); await post(page); await page.waitForSelector('text=by the Scoper', { timeout: 40000 });
+  await page.click('#og-next-go');
+  ok('company: when the AI is busy the page says so and the button is still there', await page.waitForSelector('.og-next >> text=AI is busy, try again', { timeout: 60000 }).then(() => page.locator('#og-next-go:enabled:has-text("Find solvers")').count(), () => 0) === 1);
+  await v.done();
 
   }
 
@@ -215,12 +221,16 @@ if (LIVE) {
   v = await visitor(); page = v.page;
   await v.pick('company', '#pt-card');
   await page.click('#pt-form [type=submit]');
-  await page.waitForSelector('#of-body .thread >> text=Refused by the server', { timeout: 40000 });
-  ok('price talks: a counter under a solver\'s lowest price is refused, and the number stays secret', !/60,?000/.test(await page.textContent('#of-body')), (await page.innerText('#of-body')).slice(0, 900));
+  await page.waitForSelector('#of-body .thread >> text=raised to RM', { timeout: 40000 });
   ok('price talks: nobody waits for a real person or company', !await page.locator('#of-body .thread:has-text("Universiti")').count() && await page.locator('#of-body .thread').count() >= 3);
-  await page.waitForSelector('.tr-bar >> text=Only you can accept one', { timeout: 30000 });   // the agents are done: offers wait, or a solver (a person too) has said yes
+  await page.waitForSelector('.tr-bar >> text=Only you can accept one', { timeout: 30000 });
+  ok('price talks: a low bid goes up, a high one goes down, and the page says why', /raised to RM/.test(await page.innerText('#of-body')) && /asking for RM/.test(await page.innerText('#of-body')));
+  // the agents are done: offers wait, or a solver (a person too) has said yes
   if (!await page.locator('.pill.accepted').count()) { page.once('dialog', d => d.accept()); await page.locator('#of-body [data-accept]').first().click(); }
   ok('price talks: a person accepts, no agent does', await page.waitForSelector('.pill.accepted', { timeout: 30000 }).then(() => true, () => false));
+  const agreed = ((await page.locator('.pill.accepted').allInnerTexts()).join(' ').match(/RM ([\d,]+)/) || [])[1];
+  await page.goto(BASE + 'challenge.html?ch=CH001'); await page.waitForSelector('[data-accept]');
+  ok('price talks: the agreed price is the price in the Bid Room', !!agreed && (await page.innerText('body')).includes(agreed), String(agreed));
   ok('price talks: the sample story needs no model call', v.seen.model === 0, String(v.seen.model));
   ok('price talks: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
   await v.done();

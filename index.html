@@ -3973,7 +3973,7 @@ document.addEventListener('change',e=>{const k=e.target.dataset?.lib;if(k){lib[k
 document.addEventListener('click',e=>{
   if(e.target.closest('#lib-more')){const p=$('#lib-more-panel'),b=$('#lib-more');p.hidden=!p.hidden;b.setAttribute('aria-expanded',!p.hidden);return}
   if(e.target.closest('[data-lib-clear]')){Object.assign(lib,{status:'all',year:'all',type:'all',topic:'all',org:'all',sponsor:'all',prize:'all'});renderLibrary();return}
-  const tp=e.target.closest('[data-lib-tpl]');if(tp){const a=HACKATHON_ARCHIVE.find(i=>i.id===tp.dataset.libTpl);setTimeout(()=>toast(`Starting from “${a.title}”: topic and format copied. Check dates and prizes before publishing.`),60);return}
+  const tp=e.target.closest('[data-lib-tpl]');if(tp){const a=HACKATHON_ARCHIVE.find(i=>i.id===tp.dataset.libTpl);(window.IB=window.IB||{}).planSeed=`${/^[aeiou]/i.test(a.topic)?'An':'A'} ${a.topic} hackathon${a.city&&!/\(/.test(a.city)?' in '+a.city:''}, like “${a.title}”`;setTimeout(()=>toast('Copied. Change the line, then generate.'),60);return}
   const sp=e.target.closest('[data-lib-sp]');if(sp){const k=spSlug(sp.dataset.libSp);setTimeout(()=>openSponsor(k),80)}
 });
 function renderCards(){syncStatus();renderNextUp();renderCal();renderSpot();renderUp();renderArchive();renderLibrary();renderToolbar();renderSections();renderMyProgs();if(curEvent&&!$('#view-event').hidden)renderEvent()}
@@ -4771,12 +4771,13 @@ const loadSceneKit=()=>sceneKit??=import('./poster/scenes.js').then(m=>{
 });
 async function drawPoster(){
   try{
-    const m=await loadSceneKit(),year=(draft.closes.match(/\d{4}/)||[''])[0],tag=draft.posterText,auto=m.sceneFor(draft.track,draft.title,tag);
+    const m=await loadSceneKit(),year=(draft.closes.match(/\d{4}/)||[''])[0],tag=draft.posterText,auto=m.sceneFor(draft.track,draft.title,tag),fits=m.scenesFor(draft.track,draft.title,tag);
+    if(!fits.includes(draft.scene))draft.scene='';   // another title or track: the picture is chosen again
     const d={title:draft.title.includes(year)?draft.title:`${draft.title} ${year}`,track:draft.track,tagline:tag&&tag.length<=90?tag:'Innovate. Build. Solve for a smarter tomorrow.',
       dates:draft.closes?`Apply by ${longDate(draft.closes)}`:'Date to be set',place:[...new Set([draft.format,draft.location])].filter(s=>s&&!/not set$/.test(s)).join(', '),prize:draft.prize,color:draft.color,scene:draft.scene||auto,light:draft.light};
     if(!draft.posterImg)$('#studio-poster').innerHTML=m.renderScene(d,draft.style);
     $$('[data-thumb]').forEach(t=>t.innerHTML=m.renderScene(d,t.dataset.thumb));
-    $('#d-scene').innerHTML=`<option value="">Auto: ${m.SCENES[auto]}</option>`+Object.entries(m.SCENES).map(([k,n])=>`<option value="${k}"${k===draft.scene?' selected':''}>${n}</option>`).join('');
+    $('#d-scene').innerHTML=`<option value="">Auto: ${m.SCENES[auto]}</option>`+fits.map(k=>`<option value="${k}"${k===draft.scene?' selected':''}>${m.SCENES[k]}</option>`).join('');
   }catch(e){sceneKit=null;console.warn(e);if(!draft.posterImg)$('#studio-poster').innerHTML='<p class="muted" style="padding:24px">The poster could not be drawn. Reload the page to try again.</p>'}
 }
 function renderDesign(){

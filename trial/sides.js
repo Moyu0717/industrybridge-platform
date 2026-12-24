@@ -39,7 +39,7 @@ const SLOT_TOPICS = ['Our model calls every scratch a crack. How do we show it t
  * as(who, fn) runs fn as that person.
  */
 export function createSides(w) {
-  const { kind, me, rest, store, one, set, cand, stop, now, clip, sleep, pace, say, addJob, bridge, actor, as, agents, late, decision, counterOpen, publicChallenge, bidJson, site } = w;
+  const { kind, me, rest, store, one, set, cand, stop, now, clip, sleep, pace, say, addJob, bridge, actor, as, agents, late, decision, counterOpen, vsMarket, publicChallenge, bidJson, site } = w;
   const rows = (t, f) => store.get(t).filter(f), first = (t, f) => store.get(t).find(f) || null;
   const server = () => actor() === 'server';
   const card = id => first('profile_cards', c => c.id === id) || {}, nameOf = id => String(card(id).full_name || 'Somebody').replace(/ \(demo[^)]*\)/, '');
@@ -207,6 +207,7 @@ export function createSides(w) {
       if (!low && actor() === me) addJob('trial.offer_reply', { candidate_id: k.id });
       return { ok: !low, offer_id: o.id, round: o.round, status: o.status, reason: o.refusal };
     },
+    /** An accepted price becomes the solver's bid (20261224900000_deal_to_bid.sql). */
     respond_offer({ p_offer, p_action }) {
       const o = one('offers', p_offer);
       if (!['accept', 'decline', 'withdraw'].includes(p_action)) stop('action must be accept, decline or withdraw.');
@@ -219,6 +220,7 @@ export function createSides(w) {
       if (o.status !== 'open') stop(`This offer is no longer open (${o.status}).`);
       const status = { accept: 'accepted', decline: 'declined', withdraw: 'withdrawn' }[p_action];
       set('offers', o.id, { status, decided_by: server() ? null : actor(), decided_at: now() });
+      if (status === 'accepted') dealToBid(o);
       return { ok: true, offer_id: o.id, status };
     },
 
@@ -244,6 +246,23 @@ export function createSides(w) {
       set('posters', p.id, { status: 'approved' });
     },
   };
+  function dealToBid(o) {
+    const c = one('challenges', o.challenge_id), p = first('proposals', x => x.candidate_id === o.candidate_id), cost_rm = Number(o.price_rm);
+    if (p && ['selected', 'not_selected'].includes(p.status)) return;
+    const f = { cost_rm, vs_market: vsMarket(c, cost_rm), status: 'submitted', submitted_at: now(), decided_at: null, ...(o.weeks ? { weeks: o.weeks } : {}) };
+    if (p) set('proposals', p.id, { ...f, ...(counterOpen(p) ? { counter_price: cost_rm, counter_status: 'accepted' } : {}) });
+    else {
+      const said = rows('offers', x => x.candidate_id === o.candidate_id && x.side === 'solver' && x.status !== 'refused'), last = k => (said.filter(x => x[k]).pop() || {})[k];
+      rest.insert('proposals', { challenge_id: c.id, candidate_id: o.candidate_id, bid_round: 1, payment_terms: 'by_milestone', ...f, weeks: f.weeks || last('weeks') || null,
+        approach: clip(last('terms') || 'As agreed in the price talks.', 600), team: 'To be confirmed', ip_terms: 'To be agreed' });
+    }
+    rest.insert('invitations', { candidate_id: o.candidate_id, response: 'interested', responded_at: now() }, { conflict: ['candidate_id'], merge: true });
+    if (c.status === 'invited') set('challenges', c.id, { status: 'receiving' });
+  }
+  /** A declined invitation ends its price talk too. */
+  function endTalk(candidate_id) {
+    for (const o of rows('offers', x => x.candidate_id === candidate_id && x.status === 'open')) set('offers', o.id, { status: o.side === 'solver' ? 'withdrawn' : 'declined', decided_at: now() });
+  }
   function ready(id) {
     const p = one('posters', id);
     if (!p || !hosts(p.program_id)) stop('poster not found');
@@ -263,7 +282,7 @@ export function createSides(w) {
       await sleep(5000 * pace);
       const p = first('proposals', x => x.candidate_id === candidate_id), c = p && one('challenges', p.challenge_id);
       if (!p || p.status !== 'submitted' || decision(c, p) || counterOpen(p)) return;
-      if (p.counter_status) { as(c.owner_id, () => bridge.clientAccept({ ch: c.id, proposal_id: p.id })); return rule(COMPANY, 'accepted your bid'); }
+      if (p.counter_status || rows('offers', o => o.candidate_id === candidate_id).some(o => o.status === 'accepted')) { as(c.owner_id, () => bridge.clientAccept({ ch: c.id, proposal_id: p.id })); return rule(COMPANY, 'accepted your bid'); }
       const price = Math.max(500, Math.round(Number(p.cost_rm) * .9 / 500) * 500);
       as(c.owner_id, () => bridge.clientCounter({ ch: c.id, proposal_id: p.id, counter_price: price, counter_note: 'Your plan fits. Can you do it for this price if we pay by milestone?' }));
       rule(COMPANY, `answered your bid with ${rm(price)}`);
@@ -292,7 +311,7 @@ export function createSides(w) {
       }
       const lim = agents.limitsFor(c, first('procurement_limits', l => l.challenge_id === c.id)), n = live('client').length, next = agents.counterPrice(lim, price, n + 1);
       const act = fn => as(c.owner_id, fn);
-      if (next === null) { act(() => rpc.respond_offer({ p_offer: o.id, p_action: 'accept' })); return rule(COMPANY, `accepted ${rm(price)}`); }
+      if (next === null) { act(() => rpc.respond_offer({ p_offer: o.id, p_action: 'accept' })); addJob('trial.company_reply', { candidate_id: k.id }); return rule(COMPANY, `accepted ${rm(price)}`); }
       if (n >= 3) { act(() => rpc.respond_offer({ p_offer: o.id, p_action: 'decline' })); return rule(COMPANY, `declined ${rm(price)}: it has no counter-offer left`); }
       act(() => rpc.make_offer({ p_candidate: k.id, p_side: 'client', p_price_rm: next, p_note: 'Can we meet here?', p_weeks: o.weeks }));
       rule(COMPANY, `answered with ${rm(next)}`);
@@ -401,5 +420,5 @@ export function createSides(w) {
     return null;
   }
 
-  return { rpc, jobs, onWrite, afterTalks, hint };
+  return { rpc, jobs, onWrite, afterTalks, endTalk, hint };
 }

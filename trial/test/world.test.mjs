@@ -254,9 +254,16 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   const fair = await rpc(w, 'make_offer', { p_candidate: k, p_side: 'solver', p_price_rm: 90000 }); await w.idle();
   const reply = all('offers').filter(o => o.side === 'client').pop();
   check('expert: the company answers the offer by its fixed rule', fair.status < 300 && reply.status === 'open' && reply.price_rm < 90000, JSON.stringify([fair.body, all('offers').map(o => [o.side, o.round, o.price_rm, o.status])]));
+  check('expert: the story needs no model call', seen.length === 0, seen.join());
   await rpc(w, 'respond_offer', { p_offer: reply.id, p_action: 'accept' }); await w.idle();
   check('expert: a person accepts the price', all('offers').find(o => o.id === reply.id).status === 'accepted');
-  check('expert: the story needs no model call', seen.length === 0, seen.join());
+  const bid = all('proposals').find(p => p.candidate_id === k);
+  check('expert: the accepted price is the bid, and the company picks it', !!bid && Number(bid.cost_rm) === Number(reply.price_rm) && bid.status === 'selected' && !(await rpc(w, 'my_invitations')).body.some(i => !i.proposal), JSON.stringify(bid));
+  const ask = (action, x) => w2.answer('POST', '/functions/v1/bridge', {}, { action, inv: k, k: 'trial', ...x }), { w: w2 } = world('expert'), open = () => w2.store.get('offers').some(o => o.candidate_id === k && o.status === 'open');
+  const out = await ask('optout', { scope: 'All' });
+  check('expert: invitations can be stopped, and that can be undone', !!out.body.optout_id && (await ask('bid')).body.optedOut === true && (await ask('undoOptout', { optout_id: out.body.optout_id })).body.ok && (await ask('bid')).body.optedOut === false, JSON.stringify(out.body));
+  const before = open(); await ask('respond', { answer: 'declined' });
+  check('expert: a declined invitation leaves no offer to accept', before && !open());
 }
 {
   const rpc = (w, name, body = {}) => w.answer('POST', '/rest/v1/rpc/' + name, {}, body);

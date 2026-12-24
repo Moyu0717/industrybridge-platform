@@ -536,7 +536,7 @@
       const mine = S.progs.filter(p => p.enrolled);
       if (!mine.length) { toast('Join a program first: tasks belong to your team.'); return; }
       const startOpts = []; for (let h = START; h < END; h += .5) startOpts.push(`<option value="${h}"${h === 14 ? ' selected' : ''}>${fmtH(h)}</option>`);
-      const ws0 = weekStart(planner.week), dayOpts = DAYS.map((d, i) => { const x = new Date(ws0); x.setDate(ws0.getDate() + i); return `<option value="${isoDay(x)}"${i === 2 ? ' selected' : ''}>${d} ${x.getDate()} ${MON_S[x.getMonth()]}</option>`; });
+      const ws0 = weekStart(planner.week), today = isoDay(new Date()), dayOpts = DAYS.map((d, i) => { const x = new Date(ws0); x.setDate(ws0.getDate() + i); return `<option value="${isoDay(x)}"${isoDay(x) === today ? ' selected' : ''}>${d} ${x.getDate()} ${MON_S[x.getMonth()]}</option>`; });
       const memberOpts = p => (S.members[p.myTeam.id] || []).map(m => `<option value="${m.user_id}"${m.user_id === meId() ? ' selected' : ''}>${esc(nameOf(m.user_id))}</option>`).join('');
       openModal(`<h2 id="modal-title">Add task</h2>
         <form id="db-task-form" style="display:grid;gap:14px" novalidate>
