@@ -129,6 +129,8 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   /* =====================================================================
      Program plan: one sentence -> full hackathon draft
      ===================================================================== */
+  /** Brief, Plan, Design, Publish: the step this program has really reached. */
+  const steps = (view, n) => document.querySelectorAll(`#view-${view} .step`).forEach(s => { const k = Number(s.dataset.step); s.classList.toggle('done', k < n); s.classList.toggle('on', k === n); k === n ? s.setAttribute('aria-current', 'step') : s.removeAttribute('aria-current'); });
   const SECTIONS = [['plan', 'Plan'], ['milestones', 'Milestones'], ['rubric', 'Rubric'], ['poster_copy', 'Poster copy'], ['outreach', 'Outreach']];
   async function renderPlanPage() {
     if (!ME) { planBox.innerHTML = signedOut(); return; }
@@ -153,7 +155,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       catch (x) { busy(b, false, 'Generate the program'); m.className = 'og-msg bad'; m.textContent = x.message; }
     };
     planBox.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => { S.planId = b.dataset.plan; S.plan = null; renderPlanPage(); });
-    if (S.planId) pollPlan();
+    if (S.planId) pollPlan(); else steps('studio-plan', 1);
   }
   async function pollPlan() {
     const out = $('#og-plan-out'); if (!out || !S.planId) return;
@@ -162,6 +164,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     catch (e) { out.innerHTML = `<p class="og-msg bad">${esc(e.message)}</p>`; return; }
     if (!p) { out.innerHTML = empty('That draft was not found.'); return; }
     S.plan = p; out.innerHTML = planHtml(p); wirePlan(p);
+    steps('studio-plan', p.status === 'failed' ? 1 : p.program_id && !p.challenge_id ? 3 : 2);
     if (p.status === 'generating' && document.body.dataset.view === 'studio-plan') later(pollPlan, 2500);
   }
   function planHtml(p) {
@@ -170,7 +173,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const box = (k, title, body) => `<section class="card panel og-sec"><h3>${title} ${state(k)}</h3>${body || (sec[k] === 'failed' ? `<p class="og-msg bad">${esc((d.errors || {})[k] || 'This part failed.')}</p>` : '<p class="og-note">Writing…</p>')}</section>`;
     const top = p.status === 'generating' ? `<p class="og-msg"><span class="og-spin"></span> The agents are writing: each part appears here when it lands.</p>`
       : p.status === 'failed' ? `<p class="og-msg bad">The draft failed: ${esc(p.error || 'unknown error')}. Try again with another sentence.</p>`
-      : p.program_id && !p.challenge_id ? `<p class="og-msg ok">A draft program was created from this plan. <a href="#studio-design">Open Design &amp; publish</a> to add dates, the prize and publish it.</p>` : '';
+      : p.program_id && !p.challenge_id ? `<div class="og-next"><p><b>Next step</b>Your draft is created</p><a class="btn primary sm" href="#studio-design">Add dates and publish</a></div>` : '';
     const warn = (d.warnings || []).length ? `<div class="og-warn"><b>Check these before you publish:</b> the AI wrote money or dates nobody gave it.<ul style="margin:6px 0 0 18px;padding:0">${d.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '';
     const plan = pl ? `<p style="font-size:16px"><b>${esc(pl.program_name)}</b></p><p>${esc(pl.description || '')}</p>
       <dl class="og-kv"><dt>Theme</dt><dd>${esc(pl.theme || '')}</dd><dt>Objective</dt><dd>${esc(pl.objective || '')}</dd><dt>Audience</dt><dd>${esc(pl.audience || '')}</dd>
@@ -247,12 +250,19 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   const renderDesign0 = renderDesign;
   renderDesign = function () {
     renderDesign0();
-    const r = D.row; if (!ME || !r) return;
+    const r = D.row; if (!ME) return;
+    if (!r) {   // the poster is a sample: nothing here is ready
+      steps('studio-design', 1);
+      $('#ready-badge').className = 'og-note'; $('#ready-badge').textContent = 'No draft yet';   // plain text: a badge here looks like a button
+      $('#ready-list').innerHTML = '<li><a class="btn primary block" href="#studio-plan">Start with a plan</a></li>';
+      return;
+    }
     if (!draft.prize) $('#studio-poster .sp-prize').hidden = true;
     if (!draft.closes) $('#studio-poster .sp-meta b').textContent = 'Date to be set';
     const ready = [['Poster ready', true], ['Registration date set', !!r.deadline_registration], ['Submission date set', !!r.deadline_submission], [`${D.mods} milestone${D.mods === 1 ? '' : 's'} planned`, D.mods > 0]];
     $('#ready-list').innerHTML = ready.map(([t, ok]) => `<li><span class="tick${ok ? '' : ' no'}">${I(ok ? 'check' : 'info')}</span>${t}</li>`).join('');
     const all = ready.every(x => x[1]);
+    steps('studio-design', all ? 4 : 3);
     $('#ready-badge').className = 'badge ' + (all ? 'ok' : 'warn'); $('#ready-badge').innerHTML = all ? `${I('check-circle')}All set` : `${I('info')}Needs details`;
     const none = '<span class="muted">Not set yet</span>';
     const F = [['name', 'Title', 'text', esc(r.name)], ['deadline_registration', 'Registration closes', 'date', isoDay(r.deadline_registration)], ['deadline_submission', 'Submissions close', 'date', isoDay(r.deadline_submission)],
@@ -425,7 +435,8 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   const stepOf = st => FLOW.findIndex(f => f[1].includes(st));
   async function renderChallenges() {
     const box = $('#og-ch'); if (!ME) { box.innerHTML = signedOut(); return; }
-    try { const x = sessionStorage.getItem('ib-open-ch'); if (x) { if (x !== S.ch.id) S.ch = { id: x, ticks: {} }; sessionStorage.removeItem('ib-open-ch'); } } catch (e) {}   // came from the page behind a Jira comment, or from the trial's bar
+    try { const x = sessionStorage.getItem('ib-open-ch'); if (x) { if (x !== S.ch.id) S.ch = { id: x, ticks: {} }; sessionStorage.removeItem('ib-open-ch'); }
+      if (sessionStorage.getItem('ib-open-show')) { S.ch.show = true; sessionStorage.removeItem('ib-open-show'); } } catch (e) {}   // came from the page behind a Jira comment, or from the trial's bar
     const list = await soft(db().from('challenges').select('id,code,title,status,budget_band,deadline,created_at,selected_track').order('created_at', { ascending: false }).limit(50));
     if (S.ch.id && S.ch.id !== 'new' && !list.some(c => c.id === S.ch.id)) S.ch.id = null;
     box.innerHTML = `<div class="og-grid"><div id="og-ch-main"></div><div class="og-list">
@@ -487,6 +498,16 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     }
     return null;
   }
+  /** From the trial's bar: bring the part it talks about into view, once the cards that load later have found their place. */
+  async function showPart(sel) {
+    const id = S.ch.id;
+    let main;   // looked up each time: the page can be drawn again meanwhile
+    for (let i = 0, same = 0, h = 0; i < 20 && same < 3; i++) { await new Promise(r => setTimeout(r, 150)); main = $('#og-ch-main'); const now = main ? main.offsetHeight : 0; same = now && now === h ? same + 1 : 0; h = now; }
+    if (!main || S.ch.id !== id || document.body.dataset.view !== 'challenges') return;
+    const t = sel && main.querySelector(sel) || $('#og-open') || main;
+    t.scrollIntoView({ block: t.matches('button') ? 'center' : 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+    if (t.matches('button')) t.focus({ preventScroll: true });
+  }
   const nextHtml = n => !n ? '' : `<div class="og-next"><p><b>Next step</b>${n[0]}</p>${n[3] ? `<a class="btn primary sm" href="${n[3]}" target="_blank" rel="noopener">${n[1]}</a>` : n[2] ? `<button class="btn primary sm" type="button" id="og-next-go">${n[1]}</button>` : ''}</div>`;
   async function challengeDetail() {
     const main = $('#og-ch-main'); if (!main) return;
@@ -529,6 +550,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       ${bidsHtml(c, cands, props, nameOf, ref)}
       ${eng.length ? engHtml(eng[0]) : ''}`;
     wireDetail(c, cands, brief);
+    if (S.ch.show) { S.ch.show = false; showPart(next && next[2]); }
     const goNext = $('#og-next-go');
     if (goNext) goNext.onclick = () => { const t = main.querySelector(next[2]); if (!t) return;
       if (t.matches('button')) { goNext.disabled = true; t.dataset.next = 1; t.click(); return; }
@@ -639,7 +661,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     return o;
   }
   function openHtml(c, o, brief) {
-    const sec = (title, tag, body) => `<section class="card panel og-sec" id="og-open" style="margin-top:12px"><h3>${title} ${tag}</h3>${body}<p class="og-msg" id="og-o-msg"></p></section>`;
+    const sec = (title, tag, body) => `<section class="card panel og-sec" id="og-open" style="margin-top:12px;scroll-margin-top:110px"><h3>${title} ${tag}</h3>${body}<p class="og-msg" id="og-o-msg"></p></section>`;
     const back = o.jira ? ` Their results come back here and to ${esc(o.jira)}.` : ' Their results come back here.';
     if (o.prog) {
       const g = o.prog, unread = o.subs.filter(s => !s.ai && !S.jury.waiting[s.id]);

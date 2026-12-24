@@ -150,7 +150,7 @@ if (LIVE) {
   v = await visitor(); page = v.page;
   await v.pick(3, '[data-plan]');
   await page.locator('[data-plan]').first().click(); await page.click('#og-plan-create', { timeout: 15000 });
-  await page.waitForSelector('text=A draft program was created', { timeout: 15000 });
+  await page.waitForSelector('text=Your draft is created', { timeout: 15000 });
   ok('organiser: the saved plan becomes a draft program', true);
   const title = 'Campus Canteen Zero Waste Hack';
   await v.go('studio-design', `#details >> text=${title}`);

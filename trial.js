@@ -319,7 +319,7 @@
       slot.firstElementChild.onclick = choose;
       // the same button on the first screen: the sign-in card only shows after scrolling
       const copy = document.getElementById('lp-copy');
-      if (copy) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.id = 'trial-hero'; b.textContent = 'Try it without an account'; b.style.marginTop = '16px'; b.onclick = choose; copy.appendChild(b);
+      if (copy) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn primary lg'; b.id = 'trial-hero'; b.textContent = 'Try it without an account'; b.style.marginTop = '16px'; b.onclick = choose; copy.appendChild(b);
         addEventListener('scroll', () => { b.style.visibility = innerWidth > 900 && scrollY > innerHeight * .3 ? 'hidden' : ''; }, { passive: true }); }
     }
     if (!kind) return;
@@ -328,7 +328,7 @@
     el.innerHTML = `<span class="tr-tag">Trial<span> · ${PEOPLE[kind].label}</span></span><span class="tr-next" aria-live="polite">Loading the sample…</span><button type="button" data-t="log">What happened</button><button type="button" data-t="switch">Switch</button><button type="button" data-t="leave">Leave</button>`;
     el.querySelector('.tr-next').addEventListener('click', e => { const a = e.target.closest('[data-do],[data-problem]'); if (!a) return;
       if (a.dataset.do) { e.preventDefault(); return run(a.dataset.do); }
-      try { sessionStorage.setItem('ib-open-ch', a.dataset.problem); } catch (err) {}
+      try { sessionStorage.setItem('ib-open-ch', a.dataset.problem); sessionStorage.setItem('ib-open-show', '1'); } catch (err) {}
       if (onIndex() && location.hash === '#challenges') { e.preventDefault(); dispatchEvent(new Event('hashchange')); } });   // already on the page: draw it again
     el.querySelector('[data-t=log]').onclick = log;
     el.querySelector('[data-t=switch]').onclick = choose;
