@@ -29,6 +29,8 @@
     const due = p => { const r = S.reminders[p.dbId]; return r && new Date(r.remind_on + 'T00:00:00') <= now; };
     S.progs.filter(p => p.status === 'open' && !p.enrolled && +p.closes > now && (p.saved || p.notify || soon(p.closes) < 30)).forEach(p =>
       out.push({ id: (due(p) ? 'rem-' : 'reg-') + p.dbId + +p.closes, from: p.title, when: relDay(p.closes), text: `${due(p) ? 'Your reminder: registration' : 'Registration'} closes ${fmtDate(p.closes)}.${p.saved ? ' You saved this program.' : ''}`, go: 'p-' + p.id, at: +p.closes }));
+    S.certs.filter(c => c.stage === 'issued' && now - new Date(c.issued_at) < 30 * 864e5).forEach(c =>
+      out.push({ id: 'cert-' + c.id + c.issued_at, from: (S.byDb[c.program_id] || {}).title || 'Your program', when: ago(c.issued_at), text: 'Your certificate is ready.', go: 'programs', tab: 'completed', at: 0 }));
     return out.sort((a, b) => a.at - b.at);
   }
   async function hostNotes() {
@@ -79,7 +81,7 @@
     return out;
   }
   async function solverNotes() {
-    return (await soft(db().rpc('my_invitations'))).filter(x => x.counterOpen || !x.decision && !x.proposal && !x.response && !x.deadlinePassed).map(x => {
+    return (await soft(db().rpc('my_invitations'))).filter(x => (x.challenge || {}).status !== 'closed').filter(x => x.counterOpen || !x.decision && !x.proposal && !x.response && !x.deadlinePassed).map(x => {
       const at = x.sent_at || new Date().toISOString();
       return { id: (x.counterOpen ? `co-${x.proposal.counter_price}-` : 'inv-') + x.cand_id, from: x.challenge.title, when: ago(at), text: x.counterOpen ? `The company answers your bid with ${x.proposal.counter_price ? ringgit(x.proposal.counter_price) : 'other terms'}.` : `${x.challenge.owner} invites you to bid.`, go: 'bridge-inbox', at: +new Date(at) };
     });
@@ -133,7 +135,7 @@
       if (n.ask && IB.requests) IB.requests.askRole();
       else if (n.ws && IB.openWorkspace) { IB.openWorkspace(n.ws); if (n.tab) setTab('programs', n.tab); }
       else if (VIEW_ROLES[n.go] && !VIEW_ROLES[n.go].some(r => MY_ROLES.includes(r))) location.reload();   // a role given a moment ago: read it from the server
-      else go(n.go || 'programs');
+      else { go(n.go || 'programs'); if (n.tab) setTab('mph', n.tab); }
     });
   }, true);
 

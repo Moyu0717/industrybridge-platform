@@ -454,12 +454,13 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     $(`[data-ch="${S.ch.id}"]`, box)?.classList.add('on');
     await challengeDetail();
   }
-  async function postForm() {
-    const main = $('#og-ch-main');
+  /** The form for a new problem, or for one that nobody was invited to yet (c). */
+  async function postForm(c) {
+    const main = $('#og-ch-main'), GO = c ? 'Save and rewrite the brief' : 'Post and write the brief';
     const orgs = await soft(db().from('org_members').select('org_id,organisations(name)').eq('user_id', meId()));
     main.innerHTML = `<form class="card panel og-form" id="og-post">
-      <h2 style="font-size:18px;margin:0">Post a problem</h2>
-      <p class="og-note" style="margin:0">Write it like you would tell a colleague. Nothing is sent yet.</p>
+      <h2 style="font-size:18px;margin:0">${c ? 'Edit your problem' : 'Post a problem'}</h2>
+      <p class="og-note" style="margin:0">${c ? 'Nobody was invited yet. The AI writes a new brief after you save.' : 'Write it like you would tell a colleague. Nothing is sent yet.'}</p>
       <label class="field" style="margin:0">Title<input class="text-input" id="og-p-title" maxlength="140" required placeholder="e.g. Catch cracked chip packages on our line"></label>
       <label class="field" style="margin:0">The problem<textarea class="text-input" id="og-p-text" rows="5" maxlength="4000" required style="height:auto" placeholder="What happens today, what it costs you, what you have tried, what data you have."></textarea></label>
       <div class="two">
@@ -469,8 +470,13 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
         <label class="field" style="margin:0">Who may see it<select class="field-select" id="og-p-conf"><option value="invited">Invited solvers only</option><option value="public">Public (company name shown)</option></select></label>
         ${orgs.length ? `<label class="field" style="margin:0">Company<select class="field-select" id="og-p-org"><option value="">Just me</option>${orgs.map(o => `<option value="${o.org_id}">${esc((o.organisations && o.organisations.name) || 'My company')}</option>`).join('')}</select></label>` : ''}
       </div>
-      <div class="og-acts"><button class="btn primary" type="submit" id="og-p-go">Post and write the brief</button></div>
+      <div class="og-acts"><button class="btn primary" type="submit" id="og-p-go">${GO}</button>${c ? '<button class="btn ghost" type="button" id="og-p-back">Cancel</button>' : ''}</div>
       <p class="og-msg" id="og-p-msg"></p></form>`;
+    if (c) {
+      const put = (id, v) => { const el = $(id); if (!el || v == null) return; el.value = v; if (el.value !== v && el.options) { el.add(new Option(v, v)); el.value = v; } };   // a budget from Jira may not be in the list
+      put('#og-p-title', c.title); put('#og-p-text', c.problem_text); put('#og-p-budget', c.budget_band); put('#og-p-state', c.location_state); put('#og-p-deadline', c.deadline); put('#og-p-conf', c.confidentiality); put('#og-p-org', c.org_id || '');
+      $('#og-p-back').onclick = () => renderChallenges();
+    }
     $('#og-post').onsubmit = async e => {
       e.preventDefault();
       const b = $('#og-p-go'), m = $('#og-p-msg');
@@ -480,11 +486,14 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       if (row.problem_text.length < 40) { m.className = 'og-msg bad'; m.textContent = 'Tell us a bit more about the problem (at least a few sentences).'; return; }
       busy(b, true, 'Posting…'); m.className = 'og-msg'; m.textContent = '';
       try {
-        const c = await q(db().from('challenges').insert(row).select('id').single(), 'Post');
-        S.ch.id = c.id;
-        await q(db().rpc('challenge_brief', { p_ch: c.id }), 'Brief');
-        toast('Posted: the Scoper is writing the brief'); renderChallenges();
-      } catch (x) { busy(b, false, 'Post and write the brief'); m.className = 'og-msg bad'; m.textContent = x.message; }
+        if (c) {
+          const { owner_id, ...patch } = row;
+          const [done] = await q(db().from('challenges').update(patch).eq('id', c.id).eq('status', c.status).select('id'), 'Save');
+          if (!done) throw new Error('Something changed meanwhile. Press Cancel and look again.');
+        } else S.ch.id = (await q(db().from('challenges').insert(row).select('id').single(), 'Post')).id;
+        await q(db().rpc('challenge_brief', { p_ch: S.ch.id }), 'Brief');
+        toast(`${c ? 'Saved' : 'Posted'}: the Scoper is writing the brief`); renderChallenges();
+      } catch (x) { busy(b, false, GO); m.className = 'og-msg bad'; m.textContent = x.message; }
     };
   }
   /** The one thing to do now: [what is true now, the button, the part of this page it belongs to, or a link]. A part that is a button is pressed, any other part is scrolled to. */
@@ -516,6 +525,58 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     t.scrollIntoView({ block: t.matches('button') ? 'center' : 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
     if (t.matches('button')) t.focus({ preventScroll: true });
   }
+  // While an agent works its result would overwrite "closed"; a chosen solver or an open hackathon is past closing here.
+  const canClose = (c, open) => !WORKING[c.status] && !['engaged', 'closed'].includes(c.status) && !open.prog && !open.busy;
+  // What may still change (chong, 2026-12-25): everything until the first invitation, then only the last day for bids, and nothing once a bid is in.
+  const askedOf = cands => cands.filter(k => [].concat(k.invitations || []).some(i => i.sent_at)).length;
+  const canEdit = (c, cands, props, open) => ['draft', 'briefed', 'shortlisted'].includes(c.status) && !askedOf(cands) && !props.length && !open.plan && !open.prog && !open.busy;
+  const canExtend = (c, props, open) => ['invited', 'receiving'].includes(c.status) && !props.some(p => p.status === 'submitted') && !open.prog;
+  const isoIn = n => new Date(Date.now() + 8 * 36e5 + n * 864e5).toISOString().slice(0, 10);   // days from today, in Malaysia
+  function extendBids(c) {
+    const from = [isoIn(1), c.bid_deadline || ''].sort().pop();   // never earlier than what the solvers were told
+    openModal(`<h2 id="modal-title">Last day for bids</h2><p class="muted">Invited solvers see the new date.</p>
+      <label class="field">Date<input class="text-input" type="date" id="og-ext-day" min="${from}" value="${from}"></label><p class="og-msg" id="og-ext-msg" role="alert"></p>
+      <div class="modal-actions"><button class="btn ghost" type="button" data-close>Cancel</button><button class="btn primary" type="button" id="og-ext-yes">Save</button></div>`);
+    $('#og-ext-yes').onclick = async () => {
+      const b = $('#og-ext-yes'), v = $('#og-ext-day').value, bad = t => { const m = $('#og-ext-msg'); if (m) { m.className = 'og-msg bad'; m.textContent = t; } };
+      if (!v || v < from) return bad(`Choose ${day(from)} or later.`);
+      busy(b, true, 'Saving…');
+      try {
+        const done = await q(db().from('challenges').update({ bid_deadline: v }).eq('id', c.id).eq('status', c.status).select('id'), 'Save');
+        if (!done.length) throw new Error('Something changed meanwhile. Close this window and look again.');
+        closeModal(); toast('Bids close on ' + day(v)); renderChallenges();
+      } catch (e) { busy(b, false, 'Save'); bad(e.message); }
+    };
+  }
+  function deleteProblem(c) {
+    openModal(`<h2 id="modal-title">Delete this problem?</h2><p><b>${esc(c.title)}</b></p><p class="muted">Nobody was invited yet. You cannot get it back.</p><p class="og-msg" id="og-del-msg" role="alert"></p>
+      <div class="modal-actions"><button class="btn ghost" type="button" data-close>Keep it</button><button class="btn primary" type="button" id="og-del-yes">Delete</button></div>`);
+    $('#og-del-yes').onclick = async () => {
+      const b = $('#og-del-yes'); busy(b, true, 'Deleting…');
+      try {
+        const gone = await q(db().from('challenges').delete().eq('id', c.id).eq('status', c.status).select('id'), 'Delete');
+        // the server does not allow it (yet), or somebody was invited a moment ago
+        if (!gone.length) throw new Error('This problem cannot be deleted. You can close it instead.');
+        S.ch.id = null; closeModal(); toast('Problem deleted'); renderChallenges();
+      } catch (e) { busy(b, false, 'Delete'); const m = $('#og-del-msg'); if (m) { m.className = 'og-msg bad'; m.textContent = e.message; } }
+    };
+  }
+  function closeProblem(c, cands, props) {
+    const asked = askedOf(cands), bids = props.filter(p => p.status === 'submitted').length;
+    openModal(`<h2 id="modal-title">Close this problem?</h2><p><b>${esc(c.title)}</b></p>
+      <p class="muted">${bids ? `${bids} bid${bids === 1 ? '' : 's'} will not be chosen. ` : asked ? `${asked} invited solver${asked === 1 ? '' : 's'} can no longer bid. ` : ''}You cannot open it again.</p><p class="og-msg" id="og-close-msg" role="alert"></p>
+      <div class="modal-actions"><button class="btn ghost" type="button" data-close>Keep it open</button><button class="btn primary" type="button" id="og-close-yes">Close it</button></div>`);
+    $('#og-close-yes').onclick = async () => {
+      const b = $('#og-close-yes'); busy(b, true, 'Closing…');
+      try {
+        // yesterday as the last day for bids: every page and the server refuse a bid after it
+        const patch = { status: 'closed' }; if (asked) patch.bid_deadline = isoIn(-1);
+        const done = await q(db().from('challenges').update(patch).eq('id', c.id).eq('status', c.status).select('id'), 'Close');
+        if (!done.length) throw new Error('Something changed meanwhile. Close this window and look again.');
+        closeModal(); toast('Problem closed'); renderChallenges();
+      } catch (e) { busy(b, false, 'Close it'); const m = $('#og-close-msg'); if (m) { m.className = 'og-msg bad'; m.textContent = e.message; } }
+    };
+  }
   const nextHtml = n => !n ? '' : `<div class="og-next"><p><b>Next step</b><span${/^AI is busy/.test(n[0]) ? ' class="og-msg bad" role="alert"' : ''}>${n[0]}</span></p>${n[3] ? `<a class="btn primary sm" href="${n[3]}" target="_blank" rel="noopener">${n[1]}</a>` : n[2] ? `<button class="btn primary sm" type="button" id="og-next-go">${n[1]}</button>` : ''}</div>`;
   async function challengeDetail() {
     const main = $('#og-ch-main'); if (!main) return;
@@ -546,10 +607,11 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     main.innerHTML = `<section class="card panel og-sec">
         <h3>${esc(c.title)} ${open.prog ? pill('open to students', 'ok') : pill(SAY[c.status] || c.status, work ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</h3>
         <p class="og-note">${[c.code || 'New challenge', c.budget_band || 'budget not set', c.location_state, c.deadline && 'needed by ' + day(c.deadline), c.confidentiality === 'public' ? 'public' : open.prog ? 'students read only the text you approved' : 'invited solvers only'].filter(Boolean).map(esc).join(' · ')}</p>
-        <div class="og-bar"><p><b>Step ${now + 1} of ${flow.length}: ${flow[now][0]}</b>${flow[now + 1] ? `<span>Next: ${flow[now + 1][0]}</span>` : ''}</p><div>${flow.map((f, i) => `<button type="button" data-see="${f[0]}" class="${i < now ? 'done' : i === now ? 'now' : ''}"><i></i><span>${i < now ? '✓ ' : ''}${f[0]}</span></button>`).join('')}</div></div>
+        ${c.status === 'closed' ? '' : `<div class="og-bar"><p><b>Step ${now + 1} of ${flow.length}: ${flow[now][0]}</b>${flow[now + 1] ? `<span>Next: ${flow[now + 1][0]}</span>` : ''}</p><div>${flow.map((f, i) => `<button type="button" data-see="${f[0]}" class="${i < now ? 'done' : i === now ? 'now' : ''}"><i></i><span>${i < now ? '✓ ' : ''}${f[0]}</span></button>`).join('')}</div></div>`}
         ${nextHtml(next)}
         ${work ? `<p class="og-msg"><span class="og-spin"></span> ${work} This page updates by itself.</p>` : ''}
         <details id="og-own" style="scroll-margin-top:110px"><summary class="og-note" style="cursor:pointer">Your problem as you wrote it</summary><p style="white-space:pre-wrap;margin-top:8px">${esc(c.problem_text)}</p></details>
+        ${c.status === 'closed' ? '<p class="og-note">You closed this problem. Nobody can bid on it any more.</p>' : `<div class="og-acts">${canEdit(c, cands, props, open) ? '<button class="btn ghost sm" type="button" id="og-edit">Edit</button><button class="btn ghost sm" type="button" id="og-del">Delete</button>' : ''}${canExtend(c, props, open) ? '<button class="btn ghost sm" type="button" id="og-extend">Change the last day for bids</button>' : ''}${canClose(c, open) ? '<button class="btn ghost sm" type="button" id="og-close">Close this problem</button>' : ''}</div>`}
         <p class="og-msg" id="og-c-msg"></p>
       </section>
       ${first ? openHtml(c, open, brief) : ''}
@@ -572,6 +634,9 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
         to.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
       };
     });
+    if ($('#og-edit')) { $('#og-edit').onclick = () => postForm(c); $('#og-del').onclick = () => deleteProblem(c); }
+    if ($('#og-extend')) $('#og-extend').onclick = () => extendBids(c);
+    if ($('#og-close')) $('#og-close').onclick = () => closeProblem(c, cands, props);
     const goNext = $('#og-next-go');
     if (goNext) goNext.onclick = () => { const t = main.querySelector(next[2]); if (!t) return;
       if (t.matches('button')) { goNext.disabled = true; t.dataset.next = 1; t.click(); return; }

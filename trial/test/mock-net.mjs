@@ -6,7 +6,8 @@ const text = () => `${WORDS[n++ % 10]} ${WORDS[n++ % 10]} sample ${n}`;
 function make(s, name, prompt) {
   if (s.enum) return s.enum[n++ % s.enum.length];
   switch (s.type) {
-    case 'object': return Object.fromEntries(Object.entries(s.properties || {}).map(([k, v]) => [k, make(v, k, prompt)]));
+    case 'object': if (s.properties && s.properties.one_competition) return event(prompt);
+      return Object.fromEntries(Object.entries(s.properties || {}).map(([k, v]) => [k, make(v, k, prompt)]));
     case 'array': {
       if (name === 'keywords') return ['PCB', 'solder joint', 'AOI', 'defect detection', 'machine vision', 'inspection', 'edge AI'];
       if (name === 'lanes') return /<first_round>/.test(prompt) ? [] : ['Floor makers', 'Coating shops'].map((kind, i) => ({ kind, why: 'They could solve it.', must_show: 'makes this', queries: [`sample ${kind.toLowerCase()} Malaysia`, `other ${kind.toLowerCase()} words`] }));
@@ -40,7 +41,18 @@ function hunted(prompt) {
   if (against.length) return against.map(([id, n]) => ({ id, objection: 'It may not know chip factories.', severity: is(n, 0) ? 'minor' : 'serious', ask: 'How long does one weekend part take?' }));
   return ids.map(([id, n]) => ({ id, claim: is(n, 3) ? 'It did a hall for a chip maker.' : '', quote: is(n, 3) ? 'Our last project was a hall of 900 square metres for a chip maker' : '' }));
 }
+/* Event Scout: one page about a competition far in the future, one that is a list of events. */
+const EVENTS = ['Piala Kod Kampung', 'Events this month'].map((name, i) => ({ name, url: `https://acara${i + 1}.mock-site.my/hackathon`, site: `acara${i + 1}.mock-site.my` }));
+const eventPage = e => `${e.name}\nOrganised by Kelab Demo.\nRegistration closes 5 March 2097. We build on 12-13 March 2097 in Melaka.\n${'Bring your own laptop, please. '.repeat(12)}`;
+function event(prompt) {
+  const e = EVENTS.find(x => prompt.includes(x.url)), at = (date, quote) => ({ date, quote });
+  return { one_competition: e === EVENTS[0] ? 'yes' : 'no', name: e.name, organiser: 'Kelab Demo', kind: 'hackathon', theme: 'Coding', about: 'Students build an app for a village shop.', students_can_join: 'yes', in_malaysia_or_online: 'yes', format: 'physical', place: 'Melaka',
+    registration_closes: at('2097-03-05', 'Registration closes 5 March 2097'), starts: at('2097-03-12', '12-13 March 2097'), ends: at('2097-03-13', '12-13 March 2097'), prize: { rm: 9000, quote: 'RM 9,000 to win' } };
+}
 function research({ name, arguments: a }) {
+  const e = EVENTS.find(x => x.url === a.url);
+  if (e) return a.ticket === 't:' + e.site ? { url: a.url, site: e.site, title: e.name, text: eventPage(e) } : null;
+  if (/hackathon/.test(a.query || '')) return { provider: 'mock', model: 'mock-search', companies: [], sources: [], results: EVENTS.map(x => ({ title: x.name, url: x.url, site: x.site, ticket: 't:' + x.site })) };
   if (name === 'read_company_page') { const site = new URL(a.url).hostname, c = SITES.find(x => x.site === site); return a.ticket === 't:' + site && c ? { url: a.url, site, title: c.name, text: pageOf(c) } : null; }
   const hit = SITES.filter(c => c.floor === /floor makers/.test(a.query) && a.query.startsWith('sample'));
   return { provider: 'mock', model: 'mock-search', companies: hit.map(c => ({ name: c.name, website: `https://${c.site}/`, state: '', what_they_do: '' })), sources: [], results: hit.map(c => ({ title: c.name, url: `https://${c.site}/`, site: c.site, ticket: 't:' + c.site })) };

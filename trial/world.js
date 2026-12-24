@@ -18,6 +18,7 @@ import { createJira, sampleJira, JIRA_SCHEMA } from './jira.js';
 import { ENTRIES, HARD, SAMPLE_ENTRY } from './hackathon.js';
 import { createSides, openSide, storyOf } from './sides.js';
 
+const SCOUT_QUERIES = ['student hackathon 2027 Malaysia registration open', 'university innovation competition Malaysia 2027 registration', 'AI robotics competition students Malaysia 2027'];
 const now = () => new Date().toISOString();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clip = (s, n) => String(s ?? '').trim().slice(0, n);
@@ -142,6 +143,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     if (table === 'programs' && row.status === 'open' && (op === 'INSERT' || before.status !== 'open') && hosted(row.id)) set('challenges', row.challenge_id, { program_id: row.id, selected_track: 'open' });
     if (jira) jira.onWrite(table, op, row, before);
     sides.onWrite(table, op, row, before);
+    if (table === 'certificates' && op === 'INSERT' && !row.verify_code) row.verify_code = 'CERT-' + uuid().slice(0, 6).toUpperCase();
     if (table === 'submissions' && op === 'INSERT' && !row.receipt_code) row.receipt_code = 'IB-' + uuid().slice(0, 6).toUpperCase();
   }
 
@@ -241,6 +243,16 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       const [h] = rest.insert('partner_hunts', { challenge_id: c.id, asked_by: who, is_demo: true });
       addJob('partner.hunt', { hunt_id: h.id, challenge_id: c.id, is_demo: true });
       return h.id;
+    },
+    /* Event Scout (20261225100000_event_scout.sql). The trial always asks the same three questions, so that their answers can be recorded. */
+    scout_events() {
+      if (kind !== 'admin') stop('Only an admin can start Event Scout.');
+      const all = store.get('scrape_runs'), on = all.find(r => !r.finished_at);
+      if (on) return on.id;
+      if (all.length >= 3) stop('Event Scout looked three times today. Try again tomorrow.');
+      const [r] = rest.insert('scrape_runs', {});
+      addJob('events.scout', { run_id: r.id, queries: SCOUT_QUERIES });
+      return r.id;
     },
     hunt_review({ p_find, p_action }) {
       const f = one('hunt_finds', p_find);
@@ -633,7 +645,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
 
   /* ---------------- the worker: runs the agents ---------------- */
   const AGENTS = { ...agents.BRIDGE_AGENTS, ...agents.JIRA_AGENTS, 'jury.panel': agents.juryPanel, 'program.design': agents.programDesigner,
-    ...agents.NEGOTIATION_AGENTS, 'partner.hunt': agents.partnerHunt, 'hall.teams': agents.teamBuilder, 'poster.design': agents.posterDesigner, 'funding.draft': agents.fundingWriter };
+    ...agents.NEGOTIATION_AGENTS, 'partner.hunt': agents.partnerHunt, 'hall.teams': agents.teamBuilder, 'poster.design': agents.posterDesigner, 'funding.draft': agents.fundingWriter, 'events.scout': agents.eventScout };
   agents.bridgeEnv.linkSecret = () => 'trial';
   const db = {
     async select(t, q) { return rest.handle('GET', `${t}?${q}`, {}, null).body; },

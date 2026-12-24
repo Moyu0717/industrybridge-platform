@@ -44,6 +44,12 @@ insert into public.mentor_slots (id, mentor_id, program_id, starts_at, ends_at, 
   from public.teams t join public.programs g on g.id = t.program_id, public.profiles m
   where g.code = 'P001' and t.team_name = 'Muhammad Haziq Azman (solo)' and m.email = 'm01@demo.industrybridge.test';
 
+-- ---------- the student: the certificate of a finished program ----------
+insert into public.certificates (id, program_id, user_id, verify_code, stage, issued_at)
+  select '00000000-0000-4000-8000-0000000d0001', h.program_id, h.user_id, 'CERT-7K2M9Q', 'issued', '2026-12-22 02:00+00'
+  from public.hall_records h join public.programs g on g.id = h.program_id join public.profiles p on p.id = h.user_id
+  where g.code = 'P006' and p.email = 's01@demo.industrybridge.test';
+
 -- ---------- students who wait for a team from the agents ----------
 insert into public.hall_consents (program_id, user_id, is_demo)
   select g.id, p.id, true from public.programs g, public.profiles p

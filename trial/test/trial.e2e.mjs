@@ -1,7 +1,7 @@
 // The one-click trial as a visitor uses it, in a browser.
 //   node trial/test/trial.e2e.mjs [http://127.0.0.1:8099/]        the models are stand-ins, no other request may leave the page
 //   node trial/test/trial.e2e.mjs http://127.0.0.1:8099/ live     one new problem, answered by the real public model router
-//   ONLY=start,company,organiser,student,phone,talks,funding,poster,team,solvers,mentor,admin   just these parts (they do not depend on each other)
+//   ONLY=start,company,organiser,student,phone,talks,funding,poster,team,solvers,mentor,admin,change,certs   just these parts (they do not depend on each other)
 // Serve the repo root first: python3 -m http.server 8099
 import { createRequire } from 'node:module';
 import { mockNet } from './mock-net.mjs';
@@ -358,10 +358,82 @@ if (LIVE) {
   await v.shot('mentor'); await v.done();
   }
 
+  if (part('change')) {
+  /* ---- company: edit, delete, a later last day, close ---- */
+  v = await visitor(); page = v.page;
+  await v.pick(1, '[data-step=compare]');
+  const row = t => page.locator('.og-list .og-row', { hasText: t }), closable = () => page.waitForSelector('#og-close', { timeout: 60000 });
+  await closable();
+  ok('change: with bids in, a problem can only be closed', !await page.locator('#og-edit, #og-del, #og-extend').count());
+  const live = v.seen.model;
+  await post(page); await page.waitForSelector('#og-edit', { timeout: 60000 });
+  await page.click('#og-edit');
+  ok('change: the form holds what was written', /returned lunch trays/.test(await page.inputValue('#og-p-title')) && /900 lunches/.test(await page.inputValue('#og-p-text')));
+  await page.fill('#og-p-title', 'Count returned trays with a camera'); await page.fill('#og-p-deadline', '2097-01-31'); await page.click('#og-p-go');
+  await page.waitForSelector('#og-ch-main h3:has-text("Count returned trays with a camera")'); await page.waitForSelector('#og-edit', { timeout: 60000 });
+  ok('change: saved, one problem only, and the brief was written again', await row('Count returned').count() === 1 && v.seen.model >= live + 2 && /31 Jan 2097/.test(await page.textContent('#og-ch-main')), String(v.seen.model - live));
+  await page.click('[data-step=scout]'); await page.waitForSelector('[data-step=invite]', { timeout: 60000 });
+  ok('change: still open to edits before the first invitation', await page.locator('#og-edit').count() === 1);
+  const pick = page.locator('#og-short input[type=checkbox]:not(:disabled)').first(); if (!await pick.isChecked()) await pick.check();
+  await page.locator('[data-step=invite]').first().click(); await page.waitForSelector('#og-extend', { timeout: 60000 });
+  ok('change: after an invitation, only the last day and closing', !await page.locator('#og-edit, #og-del').count() && await page.locator('#og-close').count() === 1);
+  await page.click('#og-extend'); await page.fill('#og-ext-day', '2020-01-01'); await page.click('#og-ext-yes');
+  ok('change: the last day cannot be in the past', /or later/.test(await page.textContent('#og-ext-msg')));
+  await page.fill('#og-ext-day', '2097-01-15'); await page.click('#og-ext-yes'); await page.waitForSelector('#toast:has-text("15 Jan 2097")');
+  await page.waitForSelector('#modal', { state: 'hidden' });
+  await page.click('#og-close'); await v.shot('close'); await page.click('#og-close-yes');
+  ok('change: closed, and nothing more to press', await page.waitForSelector('text=You closed this problem', { timeout: 10000 }).then(async () => !await page.locator('#og-close, #og-edit, #og-extend, .og-bar').count(), () => false));
+  await v.shot('closed');
+  await post(page); await page.waitForSelector('#og-del', { timeout: 60000 }); await v.shot('edit');
+  await page.click('#og-del'); await page.click('#og-del-yes'); await page.waitForSelector('#toast:has-text("Problem deleted")');
+  ok('change: deleted', await row('returned lunch trays').waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false));
+  ok('change: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.done();
+  }
+
+  if (part('certs')) {
+  /* ---- certificates: the organiser issues them, the student gets one ---- */
+  v = await visitor(); page = v.page;
+  await v.pick(3, '[data-plan]');
+  await v.go('studio-manage', '#mg-prog');
+  const done = await page.$$eval('#mg-prog option', l => (l.find(o => /P005/.test(o.textContent)) || {}).value), open = await page.$$eval('#mg-prog option', l => (l.find(o => /P001/.test(o.textContent)) || {}).value);
+  await page.selectOption('#mg-prog', open); await page.click('[data-mg-tab=certificates]'); await page.waitForSelector('#mg-certs, #mg-db .st-soon, #mg-db .muted');
+  ok('certificates: not while the program runs', !await page.locator('#mg-certs:not([disabled])').count());
+  await page.selectOption('#mg-prog', done); await page.click('[data-mg-tab=certificates]'); await page.waitForSelector('#mg-certs:not([disabled])', { timeout: 15000 });
+  const people = await page.locator('[data-mg-cert]').count();
+  await page.locator('[data-mg-cert]').first().click(); await page.waitForSelector('#modal .cert-view img'); await v.shot('cert-preview');
+  ok('certificates: a preview with the name on it', /^Certificate for /.test(await page.getAttribute('#modal .cert-view img', 'alt')));
+  await page.click('#modal [data-close] >> nth=-1'); await page.click('#mg-certs');
+  ok('certificates: everybody who handed something in gets one', await page.waitForSelector('#mg-certs:has-text("All issued")', { timeout: 15000 }).then(async () => people > 0 && await page.locator('[data-mg-uncert]').count() === people, () => false));
+  await v.shot('certs-issued');
+  await page.locator('[data-mg-uncert]').first().click(); await page.waitForSelector('#mg-certs:has-text("Issue 1 certificate")');
+  await page.click('#mg-certs'); await page.waitForSelector('#mg-certs:has-text("All issued")');
+  ok('certificates: one can be taken back and issued again', await page.locator('[data-mg-uncert]').count() === people);
+  ok('certificates: organiser: no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.done();
+  v = await visitor(); page = v.page;
+  await v.pick(2, 'text=Find your next event');
+  await page.click('#bell'); await page.waitForSelector('#bell-read'); const bell = await page.textContent('body');
+  ok('certificates: the student hears about it', /Your certificate is ready/.test(bell)); await page.keyboard.press('Escape');
+  await page.evaluate(() => { location.hash = 'programs'; }); await page.waitForTimeout(500);
+  await page.evaluate(() => { showMP('home'); setTab('mph', 'completed'); });
+  await page.locator('[data-cert]').first().click(); await page.waitForSelector('#modal .cert-view img'); await v.shot('cert-student');
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.locator('#modal [data-cert-dl]').click()]);
+  ok('certificates: the student sees it and saves the picture', /Aina Sofea/.test(await page.getAttribute('#modal .cert-view img', 'alt')) && /CERT-7K2M9Q/.test(await page.textContent('#modal')) && /\.png$/.test(file.suggestedFilename()), file.suggestedFilename());
+  ok('certificates: student: no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
+  await v.done();
+  }
+
   if (part('admin')) {
   /* ---- admin ---- */
   v = await visitor(); page = v.page;
   await v.pick('admin', '#ba-body >> text=Kenanga');
+  await v.go('admin-review', '#rq-scout'); await page.click('#rq-scout');
+  ok('admin: Event Scout finds competitions, from its recorded run', await page.waitForSelector('#rq-scout-say:has-text("new competitions found")', { timeout: 60000 }).then(async () => await page.locator('.st-row:has-text("Event Scout ·")').count() >= 2 && v.seen.model === 0, () => false), await page.textContent('#rq-body'));
+  await v.shot('scout');
+  const find = page.locator('.st-row', { hasText: 'Event Scout ·' }).first(), called = await find.locator('b').textContent(), left = await page.locator('.st-row:has-text("Event Scout ·")').count();
+  await find.locator('[data-to=approved]').click(); await page.waitForFunction(n => [...document.querySelectorAll('.st-row')].filter(r => /Event Scout ·/.test(r.textContent)).length === n - 1, left);
+  ok('admin: a published find is a public program', await page.evaluate(async n => !!(await IB.api.client().from('programs').select('id').eq('name', n).eq('review_status', 'approved')).data.length, called));
   const bad = await v.menu(); ok('admin: every page in the menu works', !bad, bad);
   ok('admin: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
   await v.shot('admin'); await v.done();

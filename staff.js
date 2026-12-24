@@ -128,7 +128,7 @@
   const STAGE_DB = { todo: 'to_contact', intro: 'intro_sent', talks: 'in_talks', committed: 'committed', later: 'not_now' };
   const STAGE_PAGE = Object.fromEntries(Object.entries(STAGE_DB).map(([a, b]) => [b, a]));
   async function loadManaged() {
-    let p = db().from('programs').select('id,code,name,status,kind,format,deadline_registration,deadline_submission,ends_on,host_id,review_status').order('created_at', { ascending: false });
+    let p = db().from('programs').select('id,code,name,status,kind,format,host_org,deadline_registration,deadline_submission,ends_on,host_id,review_status').order('created_at', { ascending: false });
     if (!has('admin')) p = p.eq('host_id', meId());
     T.managed = await soft(p);
     if (!T.managed.find(x => x.id === T.mgCur)) T.mgCur = T.managed[0] ? T.managed[0].id : null;
@@ -190,7 +190,7 @@
     const teamName = id => (teams.find(t => t.id === id) || {}).team_name || 'Team';
     const waiting = subs.filter(s => s.status === 'submitted').length;
     const opts = T.managed.map(x => `<option value="${x.id}"${x.id === p.id ? ' selected' : ''}>${esc(x.name)}${x.code ? ' · ' + esc(x.code) : ''}</option>`).join('');
-    const tabs = [['submissions', 'Submissions'], ['participants', 'Participants'], ['mentors', 'Mentors'], ['outreach', 'Outreach']];
+    const tabs = [['submissions', 'Submissions'], ['participants', 'Participants'], ['mentors', 'Mentors'], ['certificates', 'Certificates'], ['outreach', 'Outreach']];
     let body = '';
     if (mgTab === 'submissions') {
       body = subs.length ? `<div class="table-scroll" style="border:1px solid var(--line);border-radius:10px"><table class="stable"><thead><tr><th>Team</th><th>Project</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>
@@ -209,6 +209,8 @@
           : empty('No mentors yet. Invite a verified mentor.')}</div>
         <div class="card panel"><h3 class="panel-title" style="margin-bottom:10px">Invite a mentor</h3><p class="muted" style="font-size:12.5px;margin:0 0 10px">${reqs.length ? `${reqs.length} request${reqs.length > 1 ? 's' : ''} waiting on the left. ` : ''}Only mentors an admin verified are listed.</p>
           <div id="mg-mentor-pick">${empty('Loading mentors…')}</div></div></div>`;
+    } else if (mgTab === 'certificates') {
+      body = await certsHTML(p, teams, members, subs);
     } else {
       body = `<div class="card panel st-soon"><b>Sponsor outreach</b><p class="muted">Your outreach board lists every sponsor you contact for your programs.</p><a class="btn primary sm" href="#sponsors" data-set-tab="sponsors:outreach">Open the outreach board</a></div>`;
     }
@@ -228,6 +230,48 @@
       const box = $('#mg-poster-box');
       IB.poster.card(box, p.id, () => box.isConnected && !$('#modal').hidden);
     };
+  }
+  // ---------- certificates: everyone in a team that handed something in ----------
+  const AWARD = { winner: ['Winner', 'winner', 3], advanced: ['Finalist', 'finalist', 2] };
+  let certList = [];
+  async function certsHTML(p, teams, members, subs) {
+    const [certs, recs] = await Promise.all([
+      soft(db().from('certificates').select('id,user_id,verify_code,stage,issued_at').eq('program_id', p.id)),
+      soft(db().from('hall_records').select('id,user_id,result').eq('program_id', p.id))]);
+    await loadCards([...certs, ...recs].map(x => x.user_id));
+    const people = new Map();
+    for (const m of members) {
+      const mine = subs.filter(s => s.team_id === m.team_id && s.status !== 'rejected'); if (!mine.length) continue;
+      const best = mine.map(s => [AWARD[s.status] || ['Joined', 'participant', 1], s]).sort((a, b) => b[0][2] - a[0][2])[0];
+      people.set(m.user_id, { user: m.user_id, me: best[0][0], result: best[0][1], project: best[1].title, team: (teams.find(t => t.id === m.team_id) || {}).team_name || 'Team' });
+    }
+    // people whose result was written down before, also when their team is not in the list any more
+    const OF = { winner: 'Winner', finalist: 'Finalist', participant: 'Joined' };
+    for (const r of recs) if (!people.has(r.user_id)) people.set(r.user_id, { user: r.user_id, me: OF[r.result], result: r.result, project: null, team: '' });
+    certList = [...people.values()].map(x => ({ ...x, rec: recs.find(r => r.user_id === x.user), cert: certs.find(c => c.user_id === x.user) }));
+    if (!certList.length) return empty('Nobody to give a certificate to yet. Teams appear here after they submit.');
+    const last = p.deadline_submission || p.ends_on, over = ['closed', 'archived'].includes(p.status) || last && new Date(last + 'T23:59:59') < new Date();
+    const todo = certList.filter(x => !x.cert || x.cert.stage !== 'issued').length;
+    return `<div class="st-tools"><button class="btn primary" type="button" id="mg-certs"${over && todo ? '' : ' disabled'}>${todo ? `Issue ${todo} certificate${todo === 1 ? '' : 's'}` : 'All issued'}</button>
+        <span class="muted" style="font-size:12.5px">${!over ? `You can issue them after submissions close${last ? ' on ' + d(last) : ''}.` : todo ? 'Set the winners under Submissions first.' : 'Students find theirs under My programs.'}</span></div>
+      <div class="st-list">${certList.map((x, i) => `<div class="st-row"><div><b>${esc(nameOf(x.user))}</b><small>${esc([x.team, x.project].filter(Boolean).join(' · '))}</small></div>
+        <div class="st-acts">${badge(x.me, { Winner: 'ok', Finalist: 'accent' })}${x.cert && x.cert.stage === 'issued' ? `<span class="mtag" style="align-self:center">Issued ${d(x.cert.issued_at)}</span><button class="btn ghost sm" type="button" data-mg-uncert="${i}">Take back</button>` : ''}<button class="btn ghost sm" type="button" data-mg-cert="${i}">Preview</button></div></div>`).join('')}</div>`;
+  }
+  const certPaper = (p, x) => ({ id: 'mg-cert', title: p.name, organiser: p.host_org || 'IndustryBridge', type: p.kind === 'hackathon' ? 'Hackathon' : p.kind === 'workshop' ? 'Workshop' : 'Challenge',
+    format: { online: 'Online', physical: 'In person', hybrid: 'Hybrid' }[p.format] || '', me: x.me, holder: nameOf(x.user), date: p.ends_on || p.deadline_submission || new Date().toISOString().slice(0, 10), code: x.cert ? x.cert.verify_code : 'given when issued' });
+  async function previewCert(p, x) {
+    const c = await makeCert(certPaper(p, x));
+    openModal(`<h2 id="modal-title">${esc(nameOf(x.user))}</h2><div class="cert-view"><img src="${c.toDataURL('image/png')}" alt="Certificate for ${esc(nameOf(x.user))}, ${esc(p.name)}"></div><div class="modal-actions"><button class="btn primary" type="button" data-close>Close</button></div>`, true);
+  }
+  async function issueCerts(p) {
+    const at = new Date().toISOString(), todo = certList.filter(x => !x.cert || x.cert.stage !== 'issued');
+    // the result first: a certificate without one would have no page to stand on
+    const fresh = todo.filter(x => !x.rec), changed = todo.filter(x => x.rec && x.rec.result !== x.result);
+    if (fresh.length) await q(db().from('hall_records').insert(fresh.map(x => ({ user_id: x.user, program_id: p.id, program_name: p.name, result: x.result, project: x.project }))), 'Results');
+    for (const x of changed) await q(db().from('hall_records').update({ result: x.result, project: x.project }).eq('id', x.rec.id), 'Results');
+    await q(db().from('certificates').upsert(todo.map(x => ({ program_id: p.id, user_id: x.user, stage: 'issued', issued_at: at })), { onConflict: 'program_id,user_id' }), 'Certificates');
+    await q(db().from('programs').update({ certs_issued_at: at }).eq('id', p.id), 'Program');
+    return todo.length;
   }
   async function mentorPicker(p, invites) {
     const box = $('#mg-mentor-pick'); if (!box) return;
@@ -251,6 +295,18 @@
       try { await q(db().from('mentor_invites').insert({ program_id: T.mgCur, mentor_id: inv.dataset.mgInvite, direction: 'invite', status: 'invited', created_by: meId() }), 'Invite'); toast('Invite sent'); renderManageDB(); }
       catch (err) { toast(err.message); busy(inv, false, 'Invite'); }
       return;
+    }
+    const prog = T.managed.find(x => x.id === T.mgCur), pv = e.target.closest('[data-mg-cert]'), back = e.target.closest('[data-mg-uncert]'), all = e.target.closest('#mg-certs');
+    if (pv) { previewCert(prog, certList[pv.dataset.mgCert]); return; }
+    if (all) {
+      busy(all, true, 'Issuing…');
+      try { const n = await issueCerts(prog); toast(`${n} certificate${n === 1 ? '' : 's'} issued`); } catch (err) { toast(err.message); }
+      renderManageDB(); return;
+    }
+    if (back) {
+      busy(back, true);
+      try { await q(db().from('certificates').delete().eq('id', certList[back.dataset.mgUncert].cert.id), 'Certificate'); toast('Certificate taken back'); } catch (err) { toast(err.message); }
+      renderManageDB(); return;
     }
     const r = e.target.closest('[data-mg-inv]');
     if (r) {
@@ -409,10 +465,12 @@
     if (tab === 'events') {
       const [items, progs] = await Promise.all([
         soft(db().from('scraped_items').select('id,url,title,confidence,status,program_id,created_at,sources(label,kind)').in('status', ['new', 'review']).order('created_at', { ascending: false }).limit(100)),
-        soft(db().from('programs').select('id,code,name,source_url,source_platform,confidence,created_at').eq('review_status', 'pending').order('created_at', { ascending: false }))]);
-      body = `<div class="card panel"><h3 class="panel-title" style="margin-bottom:10px">Programs waiting for review</h3><div class="st-list">${progs.length ? progs.map(p => `<div class="st-row"><div><b>${esc(p.name)}</b><small>${esc(p.source_platform || 'found online')}${p.confidence != null ? ' · confidence ' + Math.round(p.confidence * 100) + '%' : ''} · ${d(p.created_at)}${p.source_url ? ` · <a href="${esc(p.source_url)}" target="_blank" rel="noopener">source</a>` : ''}</small></div>
+        soft(db().from('programs').select('id,code,name,host_org,deadline_registration,deadline_submission,format,venue,source_url,source_platform,confidence,created_at').eq('review_status', 'pending').order('created_at', { ascending: false }))]);
+      const own = items.filter(i => !progs.some(p => p.id === i.program_id));   // a find stands in the first list, with its program
+      body = `<div class="st-tools"><button class="btn primary" type="button" id="rq-scout">Find competitions now</button><span class="muted" id="rq-scout-say" role="status" style="font-size:12.5px">${esc(T.scoutSaid || 'Event Scout looks on the web. You decide what is published.')}</span></div>
+        <div class="card panel" style="margin-top:12px"><h3 class="panel-title" style="margin-bottom:10px">Programs waiting for review</h3><div class="st-list">${progs.length ? progs.map(p => `<div class="st-row"><div><b>${esc(p.name)}</b><small>${[p.host_org, [p.venue, p.format].filter(Boolean).join(', '), p.deadline_registration ? 'register by ' + d(p.deadline_registration) : p.deadline_submission && 'until ' + d(p.deadline_submission)].filter(Boolean).map(esc).join(' · ')}</small><small>${esc(p.source_platform || 'found online')}${p.confidence != null ? ' · confidence ' + Math.round(p.confidence * 100) + '%' : ''} · ${d(p.created_at)}${p.source_url ? ` · <a href="${esc(p.source_url)}" target="_blank" rel="noopener">source</a>` : ''}</small></div>
           <div class="st-acts"><button class="btn primary sm" type="button" data-rq-prog="${p.id}" data-to="approved">Publish</button><button class="btn ghost sm" type="button" data-rq-prog="${p.id}" data-to="rejected">Reject</button></div></div>`).join('') : empty('Nothing waiting.')}</div></div>
-        <div class="card panel" style="margin-top:16px"><h3 class="panel-title" style="margin-bottom:10px">Scraped items</h3><div class="st-list">${items.length ? items.map(i => `<div class="st-row"><div><b>${esc(i.title || i.url)}</b><small>${esc(i.sources ? (i.sources.label || i.sources.kind) : 'source')}${i.confidence != null ? ' · confidence ' + Math.round(i.confidence * 100) + '%' : ''} · ${d(i.created_at)} · <a href="${esc(i.url)}" target="_blank" rel="noopener">open</a>${i.program_id ? '' : ' · no draft program yet'}</small></div>
+        <div class="card panel" style="margin-top:16px"><h3 class="panel-title" style="margin-bottom:10px">Scraped items</h3><div class="st-list">${own.length ? own.map(i => `<div class="st-row"><div><b>${esc(i.title || i.url)}</b><small>${esc(i.sources ? (i.sources.label || i.sources.kind) : 'source')}${i.confidence != null ? ' · confidence ' + Math.round(i.confidence * 100) + '%' : ''} · ${d(i.created_at)} · <a href="${esc(i.url)}" target="_blank" rel="noopener">open</a>${i.program_id ? '' : ' · no draft program yet'}</small></div>
           <div class="st-acts">${badge(i.status, ST)}${i.program_id ? `<button class="btn primary sm" type="button" data-rq-item="${i.id}" data-prog="${i.program_id}" data-to="published">Publish</button>` : ''}<button class="btn ghost sm" type="button" data-rq-item="${i.id}" data-to="duplicate">Duplicate</button><button class="btn ghost sm" type="button" data-rq-item="${i.id}" data-to="rejected">Reject</button></div></div>`).join('') : empty('No new items. Event Scout adds them when it runs.')}</div></div>`;
     } else if (tab === 'sources') {
       const src = await soft(db().from('sources').select('*').order('created_at', { ascending: false }));
@@ -449,11 +507,21 @@ body = '<div id="rq-roles"></div>';
   const stamp = () => ({ reviewed_by: meId(), reviewed_at: new Date().toISOString() });
   rq.addEventListener('click', async e => {
     const t = e.target.closest('[data-rq-tab]'); if (t) { T.rv = t.dataset.rqTab; renderReview(); return; }
+    const go = e.target.closest('#rq-scout');
+    if (go) {
+      const say = t => { T.scoutSaid = t; const el = $('#rq-scout-say'); if (el) el.textContent = t; };
+      busy(go, true, 'Looking…');
+      try { const r = await IB.scout.run(say); say(r.added ? `${r.added} new competition${r.added === 1 ? '' : 's'} found.` : 'Nothing new this time.'); } catch (x) { say(x.message); }
+      if (T.rv === 'events') renderReview(); return;
+    }
     const b = e.target.closest('[data-rq-prog],[data-rq-item],[data-rq-src],[data-rq-app],[data-rq-claim]'); if (!b) return;
     busy(b, true);
     try {
       const to = b.dataset.to;
-      if (b.dataset.rqProg) await q(db().from('programs').update({ review_status: to }).eq('id', b.dataset.rqProg), 'Program');
+      if (b.dataset.rqProg) {
+        await q(db().from('programs').update({ review_status: to }).eq('id', b.dataset.rqProg), 'Program');
+        await soft(db().from('scraped_items').update({ status: to === 'approved' ? 'published' : 'rejected' }).eq('program_id', b.dataset.rqProg));   // the page it was found on
+      }
       if (b.dataset.rqItem) {
         if (to === 'published') await q(db().from('programs').update({ review_status: 'approved' }).eq('id', b.dataset.prog), 'Program');
         await q(db().from('scraped_items').update({ status: to }).eq('id', b.dataset.rqItem), 'Scraped item');

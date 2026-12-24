@@ -134,6 +134,9 @@ export async function recordAll({ data, net, pace = 1, say = console.log, keep =
   const w5 = open('student', memory()), sprint = w5.store.get('programs').find(p => p.code === 'P001').id;
   await call(w5, 'hall_join', { p_program: sprint }); await call(w5, 'request_team_building', { p_program: sprint });
   const team1 = w5.store.get('team_proposals')[0]; must(team1 && team1.members.length === 4, 'no team of four'); say(`  ${team1.name}: ${team1.why}`);
+  say('Event Scout');
+  const w8 = open('admin', memory()); await call(w8, 'scout_events', {});
+  const run8 = w8.store.get('scrape_runs').at(-1); must(run8.finished_at && !run8.error && run8.added > 0, 'Event Scout found nothing: ' + run8.error); say(`  ${run8.found} pages, ${run8.added} new`);
   say('compare'); await rpc('challenge_compare', { p_ch: ch.id }); must(status() === 'selecting', 'no comparison');
   for (const b of data.bids) {   // one plan per possible winner
     say('plan for ' + b.candidate_ref);
