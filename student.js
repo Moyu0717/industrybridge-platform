@@ -43,7 +43,12 @@
   const FORMAT = { online: 'Online', physical: 'In person', hybrid: 'Hybrid' };
 
   // Turn a `programs` row into the shape the existing cards, filters and event page draw.
-  function toPage(r, teamCount) {
+  // Names and texts come from other people and from the web, and the cards draw them as HTML.
+  const plain = v => typeof v === 'string' ? v.replace(/</g, '‹').replace(/>/g, '›').replace(/"/g, '”') : Array.isArray(v) ? v.map(plain) : v;
+  function toPage(row, teamCount) {
+    const r = { ...row, ...Object.fromEntries(['name', 'theme', 'sponsor_topic', 'sponsor_topic2', 'description', 'venue', 'host_org', 'tracks', 'skills'].map(k => [k, plain(row[k])])) };
+    // found by Event Scout and run by somebody who is not here: people sign up on the organiser's own page
+    const ext = !r.host_id && !r.claimed_by && /^https?:/.test(r.source_url || '') ? r.source_url : null;
     const id = r.code ? r.code.toLowerCase() : r.id, [k, poster] = lookOf(r);
     ARTMAP[id] = ARTMAP[k]; SC_KEY[id] = SC_KEY[k]; POSTER_OF[id] = POSTER_OF[k]; HOSTS[id] = r.host_org || 'IndustryBridge';
     const reg = ds(r.deadline_registration) || ds(r.deadline_submission) || '31 Dec 2099';
@@ -51,13 +56,14 @@
     const mine = S.teams.find(t => t.program_id === r.id);
     return {
       id, dbId: r.id, code: r.code, kind: /hack/i.test(r.name) ? 'Hackathon' : 'Challenge', title: r.name, lines: linesOf(r.name),
-      sub: String(r.theme || '').toUpperCase(), tags: [r.theme, r.sponsor_topic2].filter(Boolean), prize: rm(r.prize_pool_rm),
+      sub: String(r.theme || '').toUpperCase(), tags: [r.theme, r.sponsor_topic2].filter(Boolean), prize: ext && !r.prize_pool_rm ? 'See the organiser’s page' : rm(r.prize_pool_rm),
       deadline: reg, ends: end, demoTime: '11:59 PM', apply: reg.split(' ').slice(0, 2).join(' ').toUpperCase(),
-      team: r.min_team_size && r.max_team_size ? `Teams of ${r.min_team_size}–${r.max_team_size}` : 'Solo or team',
+      team: r.min_team_size && r.max_team_size && !(ext && r.min_team_size === 1 && r.max_team_size === 5) ? `Teams of ${r.min_team_size}–${r.max_team_size}` : 'Solo or team',
       format: (FORMAT[r.format] || r.format || 'Online') + (r.venue ? ' · ' + r.venue : ''), poster, logo: 'sparkle',
       blurb: r.description || '', tracks: r.tracks || [], skills: r.skills || [], exclusive: r.exclusive, dbStatus: r.status,
       teamsIn: teamCount, teams: teamCount, photos: r.photos_url, host: r.host_org, hostId: r.host_id,
-      enrolled: !!mine, myTeam: mine || null, saved: S.saved.has(r.id), notify: !!S.reminders[r.id],
+      enrolled: !!mine, myTeam: mine || null, saved: S.saved.has(r.id), notify: !!S.reminders[r.id], ext,
+      ...(ext ? { points: ['Read the rules on the organiser’s own page', 'Sign up there before the last day', 'Come back here to find teammates in the Meetup Hall'] } : {}),
     };
   }
 
@@ -233,6 +239,7 @@
     if (!S.on) { toast('Sign in to register.'); return; }
     if (p.enrolled) { closeModal(); openWorkspace(p.id); return; }
     if (!p.open) { openProgram(id); return; }
+    if (p.ext) { window.open(p.ext, '_blank', 'noopener'); return; }
     openModal(`<div><span class="eyebrow">Register</span><h2 id="modal-title">${esc(p.title)}</h2><div class="tags" style="padding:0;margin-top:2px">${p.kind} · ${esc(p.team)} · ${esc(p.format)}</div></div>
       <div class="field"><label for="reg-name">Team name <small class="muted">(optional, you can change it later)</small></label><input class="text-input" id="reg-name" maxlength="60" placeholder="${esc(myName())} (solo)"></div>
       <p class="muted" style="font-size:13px;margin:0">You register first and lead the team. Teammates join you from the Meetup Hall${p.exclusive ? '. This program is exclusive: you cannot be in another exclusive program with overlapping dates.' : '.'}</p>
@@ -261,6 +268,11 @@
     if (p.enrolled && cta) {
       cta.querySelector('a.btn.primary')?.setAttribute('data-ws-open', p.id);
       if (note) note.textContent = `${p.myTeam.team_name} is registered.`;
+    }
+    if (p.ext && !p.enrolled && cta) {
+      const b = cta.querySelector('[data-register]');
+      if (b) b.outerHTML = `<a class="btn primary" href="${esc(p.ext)}" target="_blank" rel="noopener">Sign up on the organiser’s page ${I('arrow', 'sm')}</a>`;
+      if (note) note.textContent = 'Found online by Event Scout. Check the dates on the organiser’s page.';
     }
     if (cta && p.status === 'open' && !p.enrolled) cta.insertAdjacentHTML('beforeend', `<button class="btn ghost" type="button" data-remind="${p.id}">${I('bell', 'sm')}${p.notify ? 'Reminder set' : 'Remind me'}</button>`);
   };
@@ -341,14 +353,19 @@
     const { data, error } = await db().storage.from('certificates').createSignedUrl(c.file_path, 300);
     return error ? null : data.signedUrl;
   }
+  // The certificate is drawn here, from the name, the result and the code. A file the organiser uploaded comes first.
+  const drawn = { show: showCert, save: downloadCert };
+  const paper = ev => ({ ...ev, holder: myName(), code: ev.cert.verify_code, date: ev.date || String(ev.cert.issued_at || '').slice(0, 10) });
   showCert = async function (ev) {
+    if (!ev.cert || ev.cert.stage !== 'issued') { toast('Your certificate is not issued yet.'); return; }
     const url = await certUrl(ev.cert);
+    if (!url) return drawn.show(paper(ev));
     openModal(`<div><span class="eyebrow">Certificate</span><h2 id="modal-title">${esc(ev.title)}</h2>
       <p class="muted" style="font-size:12.5px;margin:2px 0 0">${ev.me} · Verify code ${esc(ev.cert ? ev.cert.verify_code : '—')}</p></div>
-      ${url ? `<p>Your certificate is ready.</p>` : `<p class="muted">The organiser has issued your certificate, but the file is not uploaded yet.</p>`}
-      <div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button>${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">${I('save', 'sm')}Download</a>` : ''}</div>`);
+      <p>Your certificate is ready.</p>
+      <div class="modal-actions"><button class="btn ghost" type="button" data-close>Close</button><a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">${I('save', 'sm')}Download</a></div>`);
   };
-  downloadCert = showCert;
+  downloadCert = ev => ev.cert ? drawn.save(paper(ev)) : undefined;
   openPhotos = async function (ev) {
     const media = ev.programId ? await soft(db().from('event_media').select('photo_path,caption').eq('program_id', ev.programId).limit(12)) : [];
     const pics = [];

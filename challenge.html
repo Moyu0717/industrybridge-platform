@@ -86,15 +86,16 @@ function footer(){
 }
 
 /* =====================================================================  SOLVER  */
-const sigOf=d=>JSON.stringify([d.decision,d.counterOpen,d.proposal&&d.proposal.counter_price,d.proposal&&d.proposal.counter_status,d.proposal&&d.proposal.cost_rm,d.optedOut,d.milestones&&d.milestones.text,(d.qna||[]).map(q=>q.answer)]);
+const sigOf=d=>JSON.stringify([d.challenge&&d.challenge.status==='closed',d.decision,d.counterOpen,d.proposal&&d.proposal.counter_price,d.proposal&&d.proposal.counter_status,d.proposal&&d.proposal.cost_rm,d.optedOut,d.milestones&&d.milestones.text,(d.qna||[]).map(q=>q.answer)]);
 async function loadSolver(){
   D=await call('bid',P);lastSig=sigOf(D);
   const pr=D.proposal;
-  view = D.optedOut?'optedout':D.state==='locked'?'locked':D.decision?D.decision:D.counterOpen?'countered':pr?'submitted'
+  view = D.optedOut?'optedout':D.state==='locked'?'locked':D.decision?D.decision:shut()?'closed':D.counterOpen?'countered':pr?'submitted'
     :D.cand&&D.cand.response==='Declined'?'declined':D.challenge.confidentiality==='NDA first'&&!ls.get(ndaKey())?'nda':'open';
 }
+const shut=()=>/^closed$/i.test(D.challenge.status||'');
 const SOLVER_STEPS=['Invited','Your bid','Counter-offer','Decision'];
-const NOW={open:1,nda:0,bid:1,declined:1,submitted:2,countered:2,selected:4,not_selected:4,withdrawn:4,optedout:0};
+const NOW={open:1,nda:0,bid:1,declined:1,submitted:2,countered:2,selected:4,not_selected:4,withdrawn:4,closed:4,optedout:0};
 function sHero(){
   const c=D.challenge,cd=D.cand||{};
   return `<div class="eyebrow">${D.cand?'You are invited to bid':'Industry challenge'}${/^[0-9a-f-]{36}$/i.test(c.challenge_id||'')?'':' · '+esc(c.challenge_id||'')}</div>
@@ -193,6 +194,7 @@ const SV={
     priceCard('Agreed price','ok')+'</section>'+`<section class="box"><div class="panel-k">Next</div><ol class="steps"><li><span>Kick-off meeting (data access, success KPI)</span></li><li><span>${D.cand.solver_type!=='Partner'?'Agreement through your research office; add your students':'Sign the work order and plan the line visit'}</span></li><li><span>Both sides rate each other at the end</span></li></ol></section>`)},
   not_selected:()=>page(sHero(),`<div class="banner off pop"><h2>The company chose another bid</h2><p>Thank you for bidding. Your bid and match stay on record, and the Matchmaker will keep you in mind for similar challenges.</p></div>${bidSummary()}`,
     priceCard('Your bid','off')+'</section>'+(D.cand.solver_type!=='Partner'&&D.cand.solver_id?`<a class="btn ghost block" href="profile.html?e=${encodeURIComponent(D.cand.solver_id)}">Keep your profile up to date</a>`:'')),
+  closed:()=>page(sHero(),`<div class="banner off pop"><h2>The company closed this problem</h2><p>No solver was chosen, and it takes no more bids.</p></div>${D.proposal?bidSummary():''}`,D.proposal?priceCard('Your bid','off')+'</section>':''),
   withdrawn:()=>page(sHero(),`<div class="banner off pop"><h2>You withdrew your bid</h2><p>The company has been told. If you change your mind before the deadline, you can bid again.</p>
     <div class="btns"><button class="ghost" id="rebid" ${D.deadlinePassed?'disabled':''}>Bid again</button></div></div>`,''),
   optedout:()=>`<div class="eyebrow">Industry challenge</div><h1>${esc(D.challenge.title)}</h1><div class="banner off"><h2>You have stopped invitations</h2><p>IndustryBridge will not send you invitations. This link no longer accepts bids.</p></div>`,
@@ -293,7 +295,7 @@ function cBid(b,decided){
   const P_=b.solver_type==='Partner',win=b.decision==='selected',cf=CF===b.proposal_id;
   const st=win?'<span class="pill g">Selected</span>':b.decision==='not_selected'?'<span class="pill">Not selected</span>':b.decision==='withdrawn'?'<span class="pill x">Withdrawn</span>'
     :b.counterOpen?`<span class="pill o">Counter ${num(b.counter_price)?rm(b.counter_price):''} · waiting for the solver</span>`:/accepted/i.test(b.counter_status)?'<span class="pill g">Counter accepted</span>':/revised/i.test(b.counter_status)?'<span class="pill">Revised bid</span>':'<span class="pill">New bid</span>';
-  const acts=decided||b.decision?'':`<div class="btns"><button class="lime" data-accept="${esc(b.proposal_id)}">Accept this bid</button><button class="ghost" data-counter="${esc(b.proposal_id)}" ${b.counterOpen?'disabled':''}>Counter-offer</button></div>`;
+  const acts=decided||b.decision||shut()?'':`<div class="btns"><button class="lime" data-accept="${esc(b.proposal_id)}">Accept this bid</button><button class="ghost" data-counter="${esc(b.proposal_id)}" ${b.counterOpen?'disabled':''}>Counter-offer</button></div>`;
   return `<div class="bidrow ${P_?'partner':''} ${win?'win':''} ${decided&&!win?'lost':''}"><div class="sc"><small>${b.ai_score?'AI SCORE':'MATCH'}</small><b>${esc(b.ai_score||b.match||'–')}</b><small>${P_?'PARTNER':'RESEARCH'}</small></div>
   <div><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><h3>${esc(b.solver_name)}</h3>${st}</div>
     <div style="margin-top:6px"><span class="big" style="font-size:1.5rem">${rm(b.cost_rm)}</span> ${vsStored(b.vs_market,num(b.cost_rm))} <span class="note">· ${esc(b.weeks)} weeks${num(b.bid_round)>1?' · round '+esc(b.bid_round):''}</span></div>

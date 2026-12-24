@@ -188,7 +188,7 @@ Never put an API key in a page or in this repository. The server keeps its keys 
 | Path | What |
 | --- | --- |
 | `index.html`, `student.js`, `organiser.js`, `staff.js`, `notices.js` | the website; its pictures are in `art/` and `landing/` |
-| `solver.js`, `offers-room.js`, `team-help.js`, `host-tools.js`, `hunt.js`, `register.js`, `requests.js`, `funding.js`, `bridge-admin.js` | invitations and price talks, government funding, team and mentor time, posters, the search for a company on the web, registering, asking for a role, the admin overview (`desk.js` holds what they share) |
+| `solver.js`, `offers-room.js`, `team-help.js`, `host-tools.js`, `hunt.js`, `event-scout.js`, `register.js`, `requests.js`, `funding.js`, `bridge-admin.js` | invitations and price talks, government funding, team and mentor time, posters, the search for a company on the web, the search for competitions, registering, asking for a role, the admin overview (`desk.js` holds what they share) |
 | `jira-bridge.js`, `challenge.html` | the Jira bridge page, and the page behind the signed links |
 | `trial.js`, `trial/` | the trial: stand-in database, stand-in Jira, bundled agents, recorded answers |
 | `agents/` | the chat agents and their map. `agents/runtime/` comes from nsDeploy (Apache-2.0) |

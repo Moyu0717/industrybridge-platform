@@ -17,6 +17,7 @@
     const p = x.proposal;
     if (x.decision === 'selected') return ['You were chosen', 'ok', 'end', 'Open the project'];
     if (x.decision === 'not_selected') return ['Another bid was chosen', '', 'end', 'Open'];
+    if (!x.decision && (x.challenge || {}).status === 'closed') return ['The company closed this problem', '', 'end', 'Open'];
     if (x.decision === 'withdrawn') return ['You withdrew your bid', '', 'end', 'Open'];
     if (x.counterOpen) return ['Counter-offer to answer', 'warn', 'you', 'Answer the counter-offer'];
     if (p) return ['Bid sent, waiting for the company', 'accent', 'them', 'Open my bid'];

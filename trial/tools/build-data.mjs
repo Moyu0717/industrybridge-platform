@@ -18,7 +18,7 @@ const q = async (sql, p = []) => (await db.query(sql, p)).rows;
 
 // secrets, vectors and server logs never go into the page
 const SKIP = new Set(['app_settings', 'expert_embeddings', 'ai_cache', 'jira_connections', 'jira_links', 'jira_events', 'jobs', 'optouts', 'expert_contacts', 'email_log', 'scrape_runs']);
-const EMPTY = new Set(['jobs', 'optouts', 'expert_contacts', 'app_settings']);   // known to the trial, filled below
+const EMPTY = new Set(['scrape_runs', 'jobs', 'optouts', 'expert_contacts', 'app_settings']);   // known to the trial, filled below
 const names = (await q(`select table_name n from information_schema.tables where table_schema = 'public' order by 1`)).map(r => r.n)
   .filter(n => (!SKIP.has(n) || EMPTY.has(n)) && n !== 'bridge_candidates');
 
