@@ -97,7 +97,7 @@ const SOLVER_STEPS=['Invited','Your bid','Counter-offer','Decision'];
 const NOW={open:1,nda:0,bid:1,declined:1,submitted:2,countered:2,selected:4,not_selected:4,withdrawn:4,optedout:0};
 function sHero(){
   const c=D.challenge,cd=D.cand||{};
-  return `<div class="eyebrow">${D.cand?'You are invited to bid':'Industry challenge'} · ${esc(c.challenge_id||'')}</div>
+  return `<div class="eyebrow">${D.cand?'You are invited to bid':'Industry challenge'}${/^[0-9a-f-]{36}$/i.test(c.challenge_id||'')?'':' · '+esc(c.challenge_id||'')}</div>
   <h1>${esc(c.title)}</h1>
   <div class="pills">${D.cand?TRACK(cd.solver_type):''}${c.owner?`<span class="pill">${esc(c.owner)}</span>`:''}${c.budget_band?`<span class="pill">Budget ${esc(c.budget_band)}</span>`:''}${c.bid_deadline?`<span class="pill o">Bids close ${date(c.bid_deadline)}</span>`:''}${c.deadline?`<span class="pill">Needed by ${date(c.deadline)}</span>`:''}</div>
   ${D.cand?track(SOLVER_STEPS,NOW[view]??1):''}`;

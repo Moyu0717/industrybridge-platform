@@ -23,14 +23,15 @@ const THEMES = [
   ["city", /\bdata\b|analytics|government|public sector|smart cit|\bcit(y|ies)\b|urban|property|construction/i],
   ["tree", /education|school|campus|student|learning|universit|youth|community|volunteer/i],
 ];
-/** The scene for a program. The track and the title decide; the tagline only when they say nothing. */
-export function sceneFor(track, title, tagline) {
+/** The scenes that fit a program, best first, and the balloons, which fit any. The track and the title decide; the tagline only when they say nothing. */
+export function scenesFor(track, title, tagline) {
   for (const text of [`${track ?? ""} ${title ?? ""}`, tagline ?? ""]) {
-    const hit = THEMES.find(([, words]) => words.test(text));
-    if (hit) return hit[0];
+    const hits = THEMES.filter(([, words]) => words.test(text)).map(([scene]) => scene);
+    if (hits.length) return [...hits, "balloon"];
   }
-  return "balloon";
+  return ["balloon"];
 }
+export const sceneFor = (...program) => scenesFor(...program)[0];
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));

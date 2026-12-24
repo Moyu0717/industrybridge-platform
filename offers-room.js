@@ -207,10 +207,12 @@
       const challenges = challengeIds.length ? await q(client.from('challenges').select('id,code,title,status,owner_id').in('id', challengeIds)) : [];
       const cands = challengeIds.length ? await q(client.from('candidates').select('id,code,challenge_id,solver_type,expert_id,partner_id,rank,score').in('challenge_id', challengeIds)) : [];
       const exIds = cands.map((c) => c.expert_id).filter(Boolean), paIds = cands.map((c) => c.partner_id).filter(Boolean);
-      const [ex, pa] = await Promise.all([
+      const [ex, pa, inv] = await Promise.all([
         exIds.length ? q(client.from('experts').select('id,name,university,source,claimed_by').in('id', exIds)) : [],
         paIds.length ? q(client.from('partners').select('id,company,state,source,claimed_by').in('id', paIds)) : [],
+        cands.length ? q(client.from('invitations').select('candidate_id,response').in('candidate_id', cands.map((c) => c.id))) : [],
       ]);
+      const no = new Set(inv.filter((i) => i.response === 'declined').map((i) => i.candidate_id));   // a declined invitation ends its price talk
       // listed from public records and not joined: they have no agent here, so there is no price talk to wait for
       const out = (x) => !x.claimed_by && ['OpenAlex', 'public web'].includes(x.source);
       const name = {}; ex.forEach((x) => { name['e' + x.id] = { n: x.name, sub: x.university, out: out(x) }; }); pa.forEach((x) => { name['p' + x.id] = { n: x.company, sub: x.state, out: out(x) }; });
@@ -219,7 +221,7 @@
         const ch = challenges.find((x) => x.id === c.challenge_id) || { id: c.challenge_id };
         const side = mine ? 'solver' : (ownedIds.has(c.challenge_id) || ch.owner_id === uid) ? 'client' : null;
         const who = name[(c.expert_id ? 'e' + c.expert_id : 'p' + c.partner_id)] || { n: c.code || 'Solver' };
-        return { cand: c, ch, side, who, rows: offers.filter((o) => o.candidate_id === c.id) };
+        return { cand: c, ch, side, who, no: no.has(c.id), rows: offers.filter((o) => o.candidate_id === c.id) };
       }).filter((t) => t.side && (t.rows.length || (t.side === 'client' && !t.who.out)));
       return { threads, challenges };
     }
@@ -231,7 +233,7 @@
       const solverOffers = rows.filter((r) => r.side === 'solver' && r.status !== 'refused').length;
       const live = rows.filter((r) => r.status === 'open');
       const last = live[live.length - 1];
-      const canAct = !accepted && ['invited', 'receiving', 'comparing', 'selecting', 'negotiating'].includes(t.ch.status);
+      const canAct = !accepted && !t.no && ['invited', 'receiving', 'comparing', 'selecting', 'negotiating'].includes(t.ch.status);
       const items = rows.map((r) => {
         const fresh = st.seen && !st.seen.has(r.id);
         const theirs = r.side !== t.side;
@@ -266,9 +268,9 @@
           <div class="msg ${st.flash[t.cand.id] ? st.flash[t.cand.id].k : ''}" data-msg role="status">${st.flash[t.cand.id] ? esc(st.flash[t.cand.id].t) : ''}</div></div>`;
       }
       const head = `<strong>${esc(t.who.n)}</strong>${t.who.sub ? `<span class="mut">${esc(t.who.sub)}</span>` : ''}
-        <span class="sp"></span>${accepted ? `<span class="pill accepted">deal at ${rm(accepted.price_rm)}</span>` : last ? `<span class="mut">open: ${rm(last.price_rm)}</span>` : rows.length ? '<span class="mut">waiting for a reply</span>' : '<span class="mut">no offer yet</span>'}
+        <span class="sp"></span>${accepted ? `<span class="pill accepted">deal at ${rm(accepted.price_rm)}</span>` : t.no ? '<span class="mut">invitation declined</span>' : last ? `<span class="mut">open: ${rm(last.price_rm)}</span>` : rows.length ? '<span class="mut">waiting for a reply</span>' : '<span class="mut">no offer yet</span>'}
         <span class="mut">${counters}/${MAX_COUNTERS} counters</span>`;
-      return `<section class="thread" data-thread="${t.cand.id}"><header>${head}</header>${rows.length ? `<ol class="rounds">${items}</ol>` : '<p class="empty" style="padding:10px 14px">Waiting for this solver\'s agent to make an offer.</p>'}${composer}</section>`;
+      return `<section class="thread" data-thread="${t.cand.id}" data-side="${t.side}"><header>${head}</header>${rows.length ? `<ol class="rounds">${items}</ol>` : '<p class="empty" style="padding:10px 14px">Waiting for this solver\'s agent to make an offer.</p>'}${composer}</section>`;
     }
 
     function render() {
@@ -292,7 +294,7 @@
           ${g.list.sort((a, b) => (a.cand.rank ?? 99) - (b.cand.rank ?? 99)).map(threadHtml).join('')}
         </div>`;
     }
-    const legal = () => '<div class="note">Offers are not binding. Agents can offer, counter, decline and withdraw, but a deal only exists when a person on the other side taps Accept.</div>';
+    const legal = () => '<div class="note">Agents only suggest a price. When a person accepts it, it becomes the bid price. The project starts when the company picks that bid.</div>';
 
     async function refresh() {
       try {
@@ -300,7 +302,7 @@
         // keep a half-typed composer: skip the redraw while someone is typing
         const typing = el.contains(document.activeElement) && document.activeElement.matches('input,textarea');
         const ids = new Set(data.threads.flatMap((t) => t.rows.map((r) => r.id)));
-        const key = JSON.stringify(data.threads.map((t) => [t.cand.id, t.ch.status, t.rows.map((r) => r.id + r.status)]));
+        const key = JSON.stringify(data.threads.map((t) => [t.cand.id, t.ch.status, t.no, t.rows.map((r) => r.id + r.status)]));
         st.data = data;
         // compare with what is on screen, so a change seen while someone typed is drawn on the next refresh
         if (key !== st.drawn && !typing) { render(); st.drawn = key; st.seen = ids; }
@@ -336,7 +338,7 @@
         }
         if (b.dataset.accept) {
           const li = b.closest('li'); const price = li.querySelector('.price').textContent;
-          if (!confirm(`Accept ${price}? This makes the deal binding for both sides. Your agent cannot do this for you.`)) return;
+          if (!confirm(`Accept ${price}? It becomes the bid price. The project starts when ${b.closest('[data-side]').dataset.side === 'client' ? 'you pick the bid in the Bid Room' : 'the company picks your bid'}.`)) return;
           b.disabled = true; await q(client.rpc('respond_offer', { p_offer: b.dataset.accept, p_action: 'accept' }));
         } else if (b.dataset.decline) {
           b.disabled = true; await q(client.rpc('respond_offer', { p_offer: b.dataset.decline, p_action: 'decline' }));

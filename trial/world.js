@@ -464,7 +464,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
     respond({ inv, answer, response, reason }) {
       const k = solver(inv), r = /^(declined|decline|no)$/i.test(answer ?? response ?? '') ? 'declined' : 'interested';
       rest.insert('invitations', { candidate_id: k.id, response: r, responded_at: now(), ...(r === 'declined' ? { decline_reason: clip(reason, 300) || null } : {}) }, { conflict: ['candidate_id'], merge: true });
-      if (r === 'declined') log(k.challenge_id, 'Solver declined', k.solver_name + (reason ? ' · ' + clip(reason, 140) : ''));
+      if (r === 'declined') { sides.endTalk(k.id); log(k.challenge_id, 'Solver declined', k.solver_name + (reason ? ' · ' + clip(reason, 140) : '')); }
       return { ok: true, response: r };
     },
     submitBid({ inv, ...bid }) { return submit(solver(inv), bid); },
@@ -485,6 +485,18 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
       if (!q) stop('Please type a question.');
       const [r] = rest.insert('qna', { challenge_id: k.challenge_id, candidate_id: k.id, proposal_id: (store.get('proposals').find(p => p.candidate_id === k.id) || {}).id || null, question: q });
       return { ok: true, qna_id: r.id };
+    },
+    optout({ inv, scope, reason }) {
+      const k = solver(inv), domain = (store.get('challenge_briefs').find(b => b.challenge_id === k.challenge_id) || {}).domain, one = /^topic$/i.test(scope || '') && domain;
+      if (!k.email_to) stop('There is no email on this invitation to opt out.');
+      const [o] = rest.insert('optouts', { email: k.email_to, scope: one ? 'topic' : 'all', topic: one ? domain : null, reason: clip(reason, 300) || null });
+      log(k.challenge_id, 'S3 Guardian', `Opt-out (${o.scope}) · ${k.solver_name}`);
+      return { ok: true, optout_id: o.id, scope: o.scope, topic: o.topic };
+    },
+    undoOptout({ inv, optout_id }) {
+      const k = solver(inv);
+      if (!rest.remove('optouts', o => o.id === optout_id && o.email === k.email_to).length) stop('Nothing to undo.');
+      return { ok: true };
     },
   };
   function solver(inv) {
@@ -616,7 +628,7 @@ export function createWorld({ data, recorded = {}, kind, kv, net, onActivity = (
   /* ---------------- the company's Jira ---------------- */
   jira = kind === 'company' ? createJira({ rest, store, one, set, cand, me, agents, addJob, say, now, sleep, pace, site, isDemo, hosted }) : null;
   if (jira) Object.assign(rpc, jira.rpc);
-  sides = createSides({ kind, me, rest, store, one, set, cand, stop, now, clip, sleep, pace, say, addJob, bridge, actor: () => who, as, agents, late, decision, counterOpen, publicChallenge, bidJson, site });
+  sides = createSides({ kind, me, rest, store, one, set, cand, stop, now, clip, sleep, pace, say, addJob, bridge, actor: () => who, as, agents, late, decision, counterOpen, vsMarket, publicChallenge, bidJson, site });
   Object.assign(rpc, sides.rpc);
 
   /* ---------------- the worker: runs the agents ---------------- */

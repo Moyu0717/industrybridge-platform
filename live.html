@@ -53,7 +53,7 @@ body{min-height:100vh;display:flex;flex-direction:column;
 .rail .now{color:var(--lime)}.rail .now::after{background:var(--lime);border-color:var(--lime);box-shadow:0 0 0 5px rgba(184,224,90,.15),0 0 16px rgba(184,224,90,.6)}
 .rail .now::before{background:linear-gradient(90deg,var(--lime),var(--line) 60%)}
 /* metrics */
-.kpi{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
 .kpi div{padding:12px 14px;border-left:1px solid var(--line);min-width:0}.kpi div:first-child{border-left:0}
 .kpi b{display:block;font:600 clamp(20px,2.2vw,28px)/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}
 .kpi span{display:block;margin-top:6px;font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -166,7 +166,6 @@ body{min-height:100vh;display:flex;flex-direction:column;
   <div class="kpi" aria-label="Live counters">
     <div><b id="cEx">0</b><span>Experts indexed</span></div>
     <div><b id="cRead">0</b><span>Profiles read</span></div>
-    <div><b id="cPap">0</b><span>Papers · grants</span></div>
     <div><b id="cPt">0</b><span>Companies</span></div>
     <div><b id="cBid">0</b><span>Sealed bids</span></div>
     <div><b id="cCtr">0</b><span>Counter-offers</span></div>
@@ -196,7 +195,7 @@ body{min-height:100vh;display:flex;flex-direction:column;
 const {call,param,$,esc,num,reduced}=IB;
 const C=param('ch')||'CH001';
 const STAGES=[['Brief',/brief/i],['Scout',/scout|search|finding|matching|running/i],['Shortlist',/shortlist/i],['Invite',/invit/i],['Bid',/receiv|negotiat|bid/i],['Engaged',/select|engag|project|won/i]];
-let POOL={experts:[],partners:[]},SEL=null,seenRuns=new Set(),candSig='',working=false,t0=0,read=0,pap=0,ptc=0,scanT=null,timerT=null,queue=[],firstLoad=true;
+let POOL={experts:[],partners:[]},SEL=null,seenRuns=new Set(),candSig='',working=false,t0=0,read=0,ptc=0,scanT=null,timerT=null,queue=[],firstLoad=true;
 // invite step: which invites we've already shown, and whether a replay owns the screen
 let invSeen=new Set(),firstExtras=true,replaying=false;
 const EXAMPLE=param('example')||(IB.live?'':'CH47b29');   // a challenge that went all the way (shortlist → invites → bid → project)
@@ -271,9 +270,9 @@ function scan(on){
   scanT=setInterval(()=>{
     const ex=nodes.filter(n=>n.type==='exp');if(!ex.length)return;
     const n=ex[Math.floor(Math.random()*ex.length)],k=nodes.indexOf(n);n.hot=1;if(!reduced())shoot(k);
-    read=Math.min(ex.length,read+1);pap+=2+Math.floor(Math.random()*4);
+    read=Math.min(ex.length,read+1);
     if(Math.random()<.18&&POOL.partners.length)ptc=Math.min(POOL.partners.length+8,ptc+1);
-    $('cRead').textContent=read;$('cPap').textContent=pap;$('cPt').textContent=ptc;
+    $('cRead').textContent=read;$('cPt').textContent=ptc;$('cRead').parentElement.hidden=$('cPt').parentElement.hidden=false;
     if(read%7===0)tag(n,'READ',n.d.n);
   },150);
 }
@@ -323,7 +322,7 @@ function flashInvites(list){
 }
 function showOld(cs){
   $('short').innerHTML=cs.length?sortCands(cs).map((c,i)=>rowHTML(c,i,true)).join(''):emptyHTML();
-  $('sN').textContent=cs.length?cs.length+' · last run':'';
+  $('sN').textContent=cs.length?cs.length+' · last run':'';facts(cs);
   nodes.forEach(n=>n.pick=0);cs.forEach(c=>{const n=byKey[c.solver_id]||byKey['n:'+c.solver_name];if(n)n.pick=.6});
 }
 function animateIn(cs){
@@ -337,8 +336,15 @@ function animateIn(cs){
   },reduced()?0:650*i+300)));
   return list.length*650+600;
 }
+/* the numbers of the last search, from the Matchmaker's own note; a number nobody noted is not shown */
+let RUNS=[];
+function facts(cs){
+  const note=RUNS.map(r=>String(r.note||'').match(/searched (\d+) by meaning, (\d+) by keywords/)).filter(Boolean).pop();
+  const put=(id,n)=>{$(id).textContent=n;$(id).parentElement.hidden=!n};
+  put('cRead',note?+note[1]+ +note[2]:0);put('cPt',cs.filter(c=>c.solver_type==='Partner').length);
+}
 function finish(cs){
-  working=false;scan(false);stopTimer();
+  working=false;scan(false);stopTimer();facts(cs);
   const secs=t0?Math.round((Date.now()-t0)/1000):0,ex=cs.filter(c=>c.solver_type!=='Partner').length,pt=cs.length-ex;
   setState('ok','Shortlist ready');
   const r=$('ready');r.textContent=`✓ ${ex} researchers · ${pt} companies${secs?' · '+secs+' s':''}`;r.classList.add('on');
@@ -376,7 +382,7 @@ function extras(L){
 async function tick(){
   let L;try{L=await call('live',{ch:C,...KEY})}catch(e){setState('',/not valid|not found|sign in/i.test(e.message)?e.message:'Offline · retrying');return}
   const ch=L.challenge;LABEL=ch.challenge_id||C;$('title').textContent=ch.title;$('cid').textContent=ch.challenge_id+(ch.owner?' · '+ch.owner:'');setTimeout(()=>extras(L),0);
-  const newRuns=L.runs.filter(r=>!seenRuns.has(r.run_id));
+  RUNS=L.runs;const newRuns=L.runs.filter(r=>!seenRuns.has(r.run_id));
   newRuns.forEach(r=>{seenRuns.add(r.run_id);addRun(r,!firstLoad)});
   const sig=L.cands.map(c=>c.cand_id+':'+c.score).sort().join('|');
   const searching=/search|scout|finding|matching|running|working/i.test(ch.status);
@@ -387,7 +393,7 @@ async function tick(){
     return;
   }
   const scoutRun=newRuns.some(r=>/scoper|router|scout|matchmaker|R1|P1|S1/i.test(r.agent));
-  if(!working&&(scoutRun||searching)){working=true;$('ready').classList.remove('on');startTimer();scan(true);setState('run','Agents working');read=pap=ptc=0;
+  if(!working&&(scoutRun||searching)){working=true;$('ready').classList.remove('on');startTimer();scan(true);setState('run','Agents working');read=ptc=0;
     $('short').innerHTML='<div class="empty"><span class="spin"></span> Reading papers, grants, projects…</div>'}
   if(sig!==candSig&&L.cands.length){
     candSig=sig;if(!working)startTimer();
@@ -402,7 +408,7 @@ function replay(){
     queue.forEach(clearTimeout);queue=[];replaying=true;
     const all=L.cands,plain=all.map(c=>Object.assign({},c,{invited:false,bid:false}));
     $('ready').classList.remove('on');$('dec').hidden=true;$('win').hidden=true;$('brief').hidden=true;
-    startTimer();working=true;setState('run','Agents working');rail('scout');read=pap=ptc=0;scan(true);
+    startTimer();working=true;setState('run','Agents working');rail('scout');read=ptc=0;scan(true);
     $('short').innerHTML='<div class="empty"><span class="spin"></span> Reading papers, grants, projects…</div>';nodes.forEach(n=>n.pick=0);
     const R=reduced(),d=ms=>R?0:ms;
     queue.push(setTimeout(()=>{

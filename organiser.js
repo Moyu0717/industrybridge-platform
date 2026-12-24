@@ -56,7 +56,7 @@
 button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit}
 @media (max-width:640px){.og-entry{flex-wrap:wrap}.og-entry>div:first-child{flex:1 0 100%}.og-entry .og-acts{margin:0}}
 .og-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.og-form{display:grid;gap:12px}.og-form .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.og-form{display:grid;gap:12px}.og-form .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
 .og-msg{font-size:12.5px;margin:0;color:var(--muted)}.og-msg.bad{color:var(--bad)}.og-msg.ok{color:var(--ok)}
 .og-sec{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.og-sec h3{font-size:14.5px;margin:0;display:flex;gap:8px;align-items:center}
 .og-sec p{margin:0;font-size:13.5px}
@@ -136,6 +136,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   /** Brief, Plan, Design, Publish: the step this program has really reached. */
   const steps = (view, n) => document.querySelectorAll(`#view-${view} .step`).forEach(s => { const k = Number(s.dataset.step); s.classList.toggle('done', k < n); s.classList.toggle('on', k === n); k === n ? s.setAttribute('aria-current', 'step') : s.removeAttribute('aria-current'); });
   const SECTIONS = [['plan', 'Plan'], ['milestones', 'Milestones'], ['rubric', 'Rubric'], ['poster_copy', 'Poster copy'], ['outreach', 'Outreach']];
+  const draftRow = p => `<div><b>${esc(p.program_name || p.brief)}</b><small>${when(p.created_at)}${p.program_id ? ' · draft program created' : ''}</small></div>${pill(p.status, p.status === 'ready' ? 'ok' : p.status === 'failed' ? 'bad' : 'warn')}`;
   async function renderPlanPage() {
     if (!ME) { planBox.innerHTML = signedOut(); return; }
     const past = await soft(db().from('ai_plans').select('id,brief,status,program_id,created_at,draft->plan->>program_name')
@@ -143,19 +144,19 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     planBox.innerHTML = `<div class="card panel og-form" style="margin-bottom:16px">
         <h2 style="font-size:18px;margin:0">Describe your program in one line</h2>
         <form class="og-plan-in" id="og-plan-form">
-          <input class="text-input" id="og-plan-text" maxlength="500" placeholder="e.g. A 6-week AI for Melaka tourism challenge for UTeM students" aria-label="Your program in one line">
+          <input class="text-input" id="og-plan-text" maxlength="500" value="${esc(IB.planSeed || '')}" placeholder="e.g. A 6-week AI for Melaka tourism challenge for UTeM students" aria-label="Your program in one line">
           <button class="btn primary" id="og-plan-go" type="submit">Generate the program</button>
         </form>
         <div class="og-note">AI writes the plan. You add dates and prizes. <details class="og-tip"><summary aria-label="More about this">?</summary>You get a plan, milestones, a judging rubric, poster text and outreach in English and Bahasa Malaysia. Dates, prizes and sponsors stay as [placeholders].</details></div>
         <p class="og-msg" id="og-plan-msg"></p>
-        ${past.length ? `<div class="og-list"><span class="og-note">Your recent drafts</span>${past.map(p => `<button type="button" class="og-row${p.id === S.planId ? ' on' : ''}" data-plan="${p.id}"><div><b>${esc(p.program_name || p.brief)}</b><small>${when(p.created_at)}${p.program_id ? ' · draft program created' : ''}</small></div>${pill(p.status, p.status === 'ready' ? 'ok' : p.status === 'failed' ? 'bad' : 'warn')}</button>`).join('')}</div>` : ''}
+        ${past.length ? `<div class="og-list"><span class="og-note">Your recent drafts</span>${past.map(p => `<button type="button" class="og-row${p.id === S.planId ? ' on' : ''}" data-plan="${p.id}">${draftRow(p)}</button>`).join('')}</div>` : ''}
       </div><div id="og-plan-out"></div>`;
     $('#og-plan-form').onsubmit = async e => {
       e.preventDefault();
       const t = $('#og-plan-text').value.trim(), b = $('#og-plan-go'), m = $('#og-plan-msg');
       if (t.length < 10) { m.className = 'og-msg bad'; m.textContent = 'Write at least a short sentence (10 characters or more).'; return; }
       busy(b, true, 'Starting…'); m.className = 'og-msg'; m.textContent = '';
-      try { S.planId = await q(db().rpc('request_program_design', { p_brief: t }), 'Program designer'); S.plan = null; await renderPlanPage(); }
+      try { S.planId = await q(db().rpc('request_program_design', { p_brief: t }), 'Program designer'); S.plan = null; IB.planSeed = ''; await renderPlanPage(); }
       catch (x) { busy(b, false, 'Generate the program'); m.className = 'og-msg bad'; m.textContent = x.message; }
     };
     planBox.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => { S.planId = b.dataset.plan; S.plan = null; renderPlanPage(); });
@@ -168,6 +169,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     catch (e) { out.innerHTML = `<p class="og-msg bad">${esc(e.message)}</p>`; return; }
     if (!p) { out.innerHTML = empty('That draft was not found.'); return; }
     S.plan = p; out.innerHTML = planHtml(p); wirePlan(p);
+    const row = planBox.querySelector(`[data-plan="${p.id}"]`); if (row) row.innerHTML = draftRow({ ...p, program_name: p.draft && p.draft.plan && p.draft.plan.program_name });
     steps('studio-plan', p.status === 'failed' ? 1 : p.program_id && !p.challenge_id ? 3 : 2);
     if (p.status === 'generating' && document.body.dataset.view === 'studio-plan') later(pollPlan, 2500);
   }
@@ -433,6 +435,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   // the same statuses in plain words, for the badge
   const SAY = { draft: 'draft', briefing: 'writing the brief', briefed: 'brief ready', scouting: 'finding solvers', shortlisted: 'choose who to invite', inviting: 'sending invites', invited: 'invites sent',
     receiving: 'taking bids', comparing: 'comparing bids', selecting: 'choose a winner', negotiating: 'negotiating', engaged: 'solver chosen', closed: 'closed' };
+  const STEP_AGENTS = ['scoper', 'matchmaker', 'guardian_messenger', 'proposal_analyst'];   // whose last run says if the step went through
   const stepOf = st => Math.max(0, FLOW.findIndex(f => f[1].includes(st)));
   async function renderChallenges() {
     const box = $('#og-ch'); if (!ME) { box.innerHTML = signedOut(); return; }
@@ -485,7 +488,11 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     };
   }
   /** The one thing to do now: [what is true now, the button, the part of this page it belongs to, or a link]. A part that is a button is pressed, any other part is scrolled to. */
-  function nextStep(c, cands, props, eng, ref) {
+  function nextStep(c, cands, props, eng, ref, busy) {
+    const n = stepNow(c, cands, props, eng, ref);
+    return n && busy && ['draft', 'briefed', 'shortlisted', 'receiving'].includes(c.status) ? ['AI is busy, try again', ...n.slice(1)] : n;
+  }
+  function stepNow(c, cands, props, eng, ref) {
     const bids = props.filter(p => p.status === 'submitted').length, room = 'challenge.html?ch=' + encodeURIComponent(ref);
     switch (c.status) {
       case 'draft': return ['Your problem is saved', 'Write the brief', '[data-step="brief"]'];
@@ -509,13 +516,13 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     t.scrollIntoView({ block: t.matches('button') ? 'center' : 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
     if (t.matches('button')) t.focus({ preventScroll: true });
   }
-  const nextHtml = n => !n ? '' : `<div class="og-next"><p><b>Next step</b>${n[0]}</p>${n[3] ? `<a class="btn primary sm" href="${n[3]}" target="_blank" rel="noopener">${n[1]}</a>` : n[2] ? `<button class="btn primary sm" type="button" id="og-next-go">${n[1]}</button>` : ''}</div>`;
+  const nextHtml = n => !n ? '' : `<div class="og-next"><p><b>Next step</b><span${/^AI is busy/.test(n[0]) ? ' class="og-msg bad" role="alert"' : ''}>${n[0]}</span></p>${n[3] ? `<a class="btn primary sm" href="${n[3]}" target="_blank" rel="noopener">${n[1]}</a>` : n[2] ? `<button class="btn primary sm" type="button" id="og-next-go">${n[1]}</button>` : ''}</div>`;
   async function challengeDetail() {
     const main = $('#og-ch-main'); if (!main) return;
     const id = S.ch.id;
     const c = await soft(db().from('challenges').select('*').eq('id', id).maybeSingle(), null);
     if (!c) { if (S.ch.id === id) main.innerHTML = empty('Challenge not found.'); return; }
-    const [brief, cands, props, eng, asked, plans, progs, jira] = await Promise.all([
+    const [brief, cands, props, eng, asked, plans, progs, jira, runs] = await Promise.all([
       soft(db().from('challenge_briefs').select('*').eq('challenge_id', id).maybeSingle(), null),
       soft(db().from('candidates').select('id,code,solver_type,rank,score,fit_topic,fit_industry,fit_recent,fit_impact,fit_capacity,evidence,risks,experts(name,title,university,faculty,source,claimed_by),partners(company,state,website,source,claimed_by),invitations(selected,guardian_result,sent_at,response,decline_reason)')
         .eq('challenge_id', id).order('rank', { ascending: true })),
@@ -525,6 +532,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       soft(db().from('ai_plans').select('id,status,error,draft,program_id').eq('challenge_id', id).order('created_at', { ascending: false }).limit(1)),
       soft(db().from('programs').select('id,name,status,host_org,deadline_registration,deadline_submission,prize_pool_rm').eq('challenge_id', id).eq('host_id', meId()).neq('status', 'draft').order('created_at', { ascending: false }).limit(1)),
       soft(db().from('jira_links').select('issue_key').eq('challenge_id', id)),
+      soft(db().from('agent_runs').select('status').eq('challenge_id', id).in('agent', STEP_AGENTS).order('started_at', { ascending: false }).limit(1)),
     ]);
     const open = await openData(c, brief, cands, props, plans[0], progs[0], jira[0]);
     if (S.ch.id !== id) return;   // another challenge, or the form, was opened while this one loaded
@@ -534,7 +542,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const nameOf = k => k.solver_type === 'expert' ? ((k.experts && k.experts.name) || 'Expert') : ((k.partners && k.partners.company) || 'Company');
     const inv = k => [].concat(k.invitations || [])[0] || null;
     const ref = c.code || c.id;
-    const next = first || work ? null : nextStep(c, cands, props, eng, ref);
+    const next = first || work ? null : nextStep(c, cands, props, eng, ref, (runs[0] || {}).status === 'failed');
     main.innerHTML = `<section class="card panel og-sec">
         <h3>${esc(c.title)} ${open.prog ? pill('open to students', 'ok') : pill(SAY[c.status] || c.status, work ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</h3>
         <p class="og-note">${[c.code || 'New challenge', c.budget_band || 'budget not set', c.location_state, c.deadline && 'needed by ' + day(c.deadline), c.confidentiality === 'public' ? 'public' : open.prog ? 'students read only the text you approved' : 'invited solvers only'].filter(Boolean).map(esc).join(' · ')}</p>
@@ -580,6 +588,15 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
         if (S.ch.id !== id || document.body.dataset.view !== 'challenges') return;
         if (seen(o) !== was) await challengeDetail(); else later(again, 6000);
       }, 6000);
+    } else if (['invited', 'receiving', 'comparing', 'selecting', 'negotiating'].includes(c.status)) {   // the same for bids and answers
+      const news = async () => JSON.stringify(await Promise.all([soft(db().from('challenges').select('status').eq('id', id)), soft(db().from('proposals').select('id,status,cost_rm,counter_status').eq('challenge_id', id).order('id'))]));
+      const was = JSON.stringify([[{ status: c.status }], props.map(p => ({ id: p.id, status: p.status, cost_rm: p.cost_rm, counter_status: p.counter_status })).sort((a, b) => a.id < b.id ? -1 : 1)]);
+      later(async function again() {
+        const is = await news(), here = $('#og-ch-main');
+        if (S.ch.id !== id || document.body.dataset.view !== 'challenges') return;
+        const typing = here && (here.contains(document.activeElement) && document.activeElement.matches('input,textarea,select') || here.querySelector('input[type=checkbox]:checked:not(:disabled)'));
+        if (is !== was && !typing) await renderChallenges(); else later(again, 5000);
+      }, 5000);
     }
   }
   function briefHtml(c, b) {

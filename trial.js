@@ -248,6 +248,7 @@
       }
       const talks = more(true);
       if (talks) return talks;
+      if (newest && newest.status === 'receiving') return `A bid is in. ${toProblem(newest.id, 'Open your problem')} and press Compare bids.`;
       if (c.status === 'receiving') return `Three bids are in for CH001. ${toProblem(c.id, 'Open it')} and press Compare the bids.`;
       if (c.status === 'comparing') return 'The Proposal Analyst is reading the three bids.';
       if (c.status === 'selecting') return `Now bargain or pick a bid in the ${link(room, 'Bid Room')}, or let ${toProblem(c.id, 'the agents talk price')}.`;
