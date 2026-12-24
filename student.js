@@ -62,7 +62,7 @@
       format: (FORMAT[r.format] || r.format || 'Online') + (r.venue ? ' · ' + r.venue : ''), poster, logo: 'sparkle',
       blurb: r.description || '', tracks: r.tracks || [], skills: r.skills || [], exclusive: r.exclusive, dbStatus: r.status,
       teamsIn: teamCount, teams: teamCount, photos: r.photos_url, host: r.host_org, hostId: r.host_id,
-      enrolled: !!mine, myTeam: mine || null, saved: S.saved.has(r.id), notify: !!S.reminders[r.id], ext,
+      enrolled: !!mine, myTeam: mine || null, saved: S.saved.has(r.id), notify: !!S.reminders[r.id], ext, minTeam: r.min_team_size,
       ...(ext ? { points: ['Read the rules on the organiser’s own page', 'Sign up there before the last day', 'Come back here to find teammates in the Meetup Hall'] } : {}),
     };
   }
@@ -440,6 +440,7 @@
       : `<div class="empty">No resources yet.</div>`;
     // S11 submit
     $('#ws-submissions').innerHTML = `<section class="card" style="padding:22px;display:grid;gap:12px"><h2 style="font-size:18px">Submit your project</h2>
+        ${members.length && members.length < p.minTeam ? `<p class="reg-note bad" id="ws-sub-few">This program asks for at least ${p.minTeam} people. Your team has ${members.length}.</p>` : ''}
         <form id="ws-sub-form" style="display:grid;gap:12px" novalidate>
           <div class="field"><label for="ws-sub-title">Project title</label><input class="text-input" id="ws-sub-title" maxlength="120" required></div>
           <div class="field"><label for="ws-sub-desc">What it does (problem, users, how AI is used)</label><textarea class="textarea" id="ws-sub-desc" rows="5"></textarea></div>

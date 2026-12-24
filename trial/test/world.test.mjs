@@ -306,5 +306,15 @@ const get = async (w, p, h = {}) => (await w.answer('GET', '/rest/v1/' + p, h, n
   const { w } = world('mentor'), all = t => w.store.get(t);
   check('mentor: one new invite, entries to read, and only the own times', all('mentor_invites').filter(i => i.status === 'invited').length === 1 && all('submissions').length > 1 && all('mentor_slots').every(s => s.mentor_id === w.me));
 }
+{
+  const rpc = (w, name, body = {}) => w.answer('POST', '/rest/v1/rpc/' + name, {}, body), room = (w, body) => w.answer('POST', '/functions/v1/bridge', {}, body);
+  const { w } = world('company'), all = t => w.store.get(t), bid = all('proposals').find(p => p.status === 'submitted'), g = () => all('engagements').find(x => x.proposal_id === bid.id);
+  await room(w, { action: 'clientAccept', ch: bid.challenge_id, proposal_id: bid.id }); await w.idle();
+  check('project: the solver delivers the first milestone, the next waits', g().milestones[0].status === 'delivered' && g().milestones[1].status === 'pending', JSON.stringify(g()));
+  check('project: the company cannot deliver, nor end it early', (await rpc(w, 'engagement_milestone', { p_id: g().id, p_n: 2, p_status: 'delivered' })).status >= 400 && (await rpc(w, 'engagement_close', { p_id: g().id, p_status: 'done' })).status >= 400);
+  for (const m of g().milestones) { await rpc(w, 'engagement_milestone', { p_id: g().id, p_n: m.n, p_status: 'done' }); await w.idle(); }
+  check('project: every milestone accepted, then ended, then rated', (await rpc(w, 'engagement_rate', { p_id: g().id, p_stars: 5 })).status >= 400 && (await rpc(w, 'engagement_close', { p_id: g().id, p_status: 'done' })).status < 300
+    && (await rpc(w, 'engagement_rate', { p_id: g().id, p_stars: 5 })).status < 300 && g().status === 'done' && g().client_rating === 5, JSON.stringify(g()));
+}
 console.log(`\n${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

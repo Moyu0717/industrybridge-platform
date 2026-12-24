@@ -511,7 +511,11 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       case 'receiving': return bids ? [`${bids} bid${bids === 1 ? ' is' : 's are'} in`, 'Compare bids', '[data-step="compare"]'] : ['Waiting for bids'];
       case 'selecting': return ['Bids compared', 'Open Bid Room', null, room];
       case 'negotiating': return ['Counter-offer sent', 'Open Bid Room', null, room];
-      case 'engaged': return eng.length ? ['Solver picked', 'See project plan', '#og-eng'] : null;
+      case 'engaged': {
+        const g = eng[0], ms = g && Array.isArray(g.milestones) ? g.milestones : [], due = ms.filter(m => m.status === 'delivered').length;
+        return !g || g.status !== 'active' ? null : due ? [`${due} milestone${due === 1 ? '' : 's'} delivered`, 'Check it', '#og-eng']
+          : ms.length && ms.every(m => m.status === 'done') ? ['Every milestone is accepted', 'End the project', '#og-eng'] : ['Solver picked', 'See project plan', '#og-eng'];
+      }
     }
     return null;
   }
@@ -621,6 +625,11 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       ${bidsHtml(c, cands, props, nameOf, ref)}
       ${eng.length ? engHtml(eng[0]) : ''}`;
     wireDetail(c, cands, brief);
+    if (eng.length) IBProject.draw($('#og-project'), { challenge: id }, 'client', g => {   // the box on top says what to do now
+      $('#og-pj-now').innerHTML = pill(g.status, g.status === 'active' ? 'ok' : '');
+      const card = main.querySelector('.og-next'), n = nextStep(c, cands, props, [g], ref); if (!card) return;
+      card.hidden = !n; if (n) { card.querySelector('span').textContent = n[0]; if ($('#og-next-go')) $('#og-next-go').textContent = n[1]; }
+    });
     if (S.ch.show) { S.ch.show = false; showPart(next && next[2]); }
     // a step that has been reached: press its bar to look at what happened there. Nothing changes.
     main.querySelectorAll('.og-bar [data-see]').forEach(b => {
@@ -830,9 +839,9 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   function engHtml(g) {
     const ms = Array.isArray(g.milestones) ? g.milestones : [];
     return `<section class="card panel og-sec" id="og-eng" style="margin-top:12px;scroll-margin-top:110px">
-      <h3>Project ${pill(g.status, g.status === 'active' ? 'ok' : '')}</h3>
+      <h3>Project <span id="og-pj-now">${pill(g.status, g.status === 'active' ? 'ok' : '')}</span></h3>
       <p><b>${esc(g.solver_name || '')}</b> · ${esc(g.agreement_type || '')} · ${day(g.start_date)} → ${day(g.end_date)}</p>
-      ${ms.length ? `<ol style="margin:0;padding-left:18px;font-size:13.5px">${ms.map(m => `<li>${typeof m === 'string' ? esc(m) : `${m.week ? `<b>Week ${esc(m.week)}</b> · ` : ''}${esc(m.title || m.name || '')}${m.description ? `<br><span class="og-note">${esc(m.description)}</span>` : ''}`}</li>`).join('')}</ol>` : '<p class="og-note">The Project Planner is writing the milestones.</p>'}
+      <div id="og-project">${ms.length ? `<ol style="margin:0;padding-left:18px;font-size:13.5px">${ms.map(m => `<li>${typeof m === 'string' ? esc(m) : `${m.week ? `<b>Week ${esc(m.week)}</b> · ` : ''}${esc(m.title || m.name || '')}${m.description ? `<br><span class="og-note">${esc(m.description)}</span>` : ''}`}</li>`).join('')}</ol>` : '<p class="og-note">The Project Planner is writing the milestones.</p>'}</div>
     </section>`;
   }
   function wireDetail(c, cands) {

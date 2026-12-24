@@ -40,6 +40,7 @@
 <script src="api.js"></script>
 <script src="trial.js"></script>
 <script src="bridge-pages.js"></script>
+<script src="project.js"></script>
 <script>
 const {call,param,$,esc,num,rm,split,ls}=IB;
 const CLIENT=!!param('ck')||(IB.live&&!!param('ch')&&!param('inv'));   // a signed-in owner needs no client key
@@ -166,7 +167,7 @@ const SV={
     const ip=p.ip_terms||'',pay=p.payment_terms||'One payment',price=rev&&num(p.counter_price)?num(p.counter_price):p.cost_rm;
     const form=`<section class="box pop"><h2>${rev?'Revise your bid':D.proposal?'Edit your bid':'Your sealed bid'}</h2><p class="note" style="margin-top:0">The company's Proposal Analyst compares price, timeline and terms side by side; a person decides.</p>
     <form id="pf" novalidate>
-    <label for="approach">Approach <span class="count" id="ac">0/300</span><textarea id="approach" rows="4" maxlength="300" required placeholder="How you would solve it, in 2–3 sentences">${esc(p.approach||'')}</textarea></label>
+    <label for="approach">Approach <span class="count" id="ac">0/600</span><textarea id="approach" rows="4" maxlength="600" required placeholder="How you would solve it, in 2–3 sentences">${esc(p.approach||'')}</textarea></label>
     <div class="row2"><label for="cost">Price (RM)<input id="cost" type="number" min="0" step="1000" inputmode="numeric" required value="${esc(price||'')}"></label>
     <label for="weeks">Weeks<input id="weeks" type="number" min="1" max="104" inputmode="numeric" required value="${esc(p.weeks||'')}"></label>
     <label for="support">Support (months)<input id="support" type="number" min="0" max="36" inputmode="numeric" value="${esc(p.support_months===''||p.support_months==null?3:p.support_months)}"></label></div>
@@ -189,7 +190,7 @@ const SV={
   selected:()=>{const m=D.milestones||{},ms=split(m.text),p=D.proposal||{};
     return page(sHero(),`<div class="banner ok pop"><div class="eyebrow" style="color:var(--lime)">Decision</div><h2 style="font-size:1.6rem">You've been selected</h2>
     <p>${esc(D.challenge.owner||'The company')} chose your bid. The project has started; the company will contact you to book a kick-off meeting.</p>
-    ${ms.length?`<h3 style="margin-top:14px">Project milestones</h3><ol class="steps">${ms.map(x=>`<li><span>${esc(x)}</span></li>`).join('')}</ol>`:'<p class="note">Milestones appear here as soon as the company confirms them.</p>'}
+    ${ms.length?`<h3 style="margin-top:14px">Project milestones</h3><div id="project"><ol class="steps">${ms.map(x=>`<li><span>${esc(x)}</span></li>`).join('')}</ol></div>`:'<p class="note">Milestones appear here as soon as the company confirms them.</p>'}
     ${m.start?`<p class="note">Start ${esc(m.start)}${m.end?' · end '+esc(m.end):''}</p>`:''}</div>${bidSummary('Agreed bid')}`,
     priceCard('Agreed price','ok')+'</section>'+`<section class="box"><div class="panel-k">Next</div><ol class="steps"><li><span>Kick-off meeting (data access, success KPI)</span></li><li><span>${D.cand.solver_type!=='Partner'?'Agreement through your research office; add your students':'Sign the work order and plan the line visit'}</span></li><li><span>Both sides rate each other at the end</span></li></ol></section>`)},
   not_selected:()=>page(sHero(),`<div class="banner off pop"><h2>The company chose another bid</h2><p>Thank you for bidding. Your bid and match stay on record, and the Matchmaker will keep you in mind for similar challenges.</p></div>${bidSummary()}`,
@@ -220,7 +221,7 @@ function wireSolver(){
     try{await call('askQuestion',{...P,question:q},true);ASKING='';D.qna=(D.qna||[]).concat({question:q,answer:''});lastSig=sigOf(D);render();$('qmsg').textContent='Sent. The company sees it now.'}catch(e){busy($('qsend'),false);$('qmsg').textContent=e.message}});
   const f=$('pf');
   if(f){
-    const a=$('approach'),upd=()=>{$('ac').textContent=a.value.length+'/300'};a.oninput=upd;upd();
+    const a=$('approach'),upd=()=>{$('ac').textContent=a.value.length+'/600'};a.oninput=upd;upd();
     const m=market();
     $('cost').oninput=()=>{if(!m)return;const v=num($('cost').value),pin=$('pin'),bar=pin&&pin.parentElement;
       if(pin&&bar){const lo=m[0]*0.5,hi=m[1]*1.5;pin.style.opacity=v?1:0;pin.style.left=Math.max(0,Math.min(100,100*(v-lo)/(hi-lo)))+'%'}$('vsTxt').innerHTML=vsLabel(v)};
@@ -326,7 +327,7 @@ function clientPage(){
   const pins=bids.filter(b=>!b.decision||b.decision==='selected').map(b=>({v:num(b.cost_rm),label:String(b.solver_name).replace(/^((Profesor|Prof\.) Madya |Profesor |Ts\. |Dr\. |Ir\. )+/,'').split(' ').slice(0,2).join(' ')}))
     .concat(bids.filter(b=>b.counterOpen&&num(b.counter_price)).map(b=>({v:num(b.counter_price),cls:'ctr'})));
   const main=`${sel?`<div class="banner ok pop"><h2>Selected: ${esc(sel.solver_name)}</h2><p>The Bid Room is closed. ${D.engagement?esc(D.engagement.agreement_type||'')+' · '+esc(D.engagement.start_date)+' → '+esc(D.engagement.end_date):''}</p>
-      ${D.engagement&&D.engagement.milestones?`<ol class="steps">${split(D.engagement.milestones).map(x=>`<li><span>${esc(x)}</span></li>`).join('')}</ol>`:''}</div>`:''}
+      ${D.engagement&&D.engagement.milestones?`<div id="project"><ol class="steps">${split(D.engagement.milestones).map(x=>`<li><span>${esc(x)}</span></li>`).join('')}</ol></div>`:''}</div>`:''}
     ${j&&JWORK[j.status]?`<div class="banner wait"><h2><span class="spin"></span> ${JWORK[j.status]}</h2><p>This page updates by itself, and each result is also a comment on ${esc(j.issue.key)}.</p></div>`:''}
     ${cQna(!!sel)}
     ${j&&!sel?jiraPick(j)+(bids.length?'':jiraBrief(j)):''}
@@ -372,6 +373,8 @@ function render(){
   $('tag').textContent=CLIENT?'Bid Room · company view':'Bid Room · sealed bid';
   document.title=(D.challenge&&D.challenge.title?D.challenge.title+' · ':'')+'Bid Room · IndustryBridge';
   if(CLIENT)wireClient();else wireSolver();
+  const pj=$('project'),pid=pj&&(CLIENT?D.engagement.proposal_id:D.proposal&&D.proposal.proposal_id);
+  if(pid&&window.IBProject&&/^[0-9a-f-]{36}$/i.test(pid))IBProject.draw(pj,{proposal:pid},CLIENT?'client':'solver');
   if(CLIENT||(D.cand&&!['optedout','declined','bid'].includes(view)))poll=setInterval(check,5000);
 }
 async function check(){
