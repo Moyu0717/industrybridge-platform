@@ -175,7 +175,7 @@
   };
 
   /* ---------------- demo backend: same calls as Engine, kept in this browser ---------------- */
-  const DKEY = 'ib-bridge-demo-v2';
+  const DKEY = 'ib-bridge-demo-v3';
   const SEED = () => ({
     challenges: [{ challenge_id: 'CH001', title: 'Catch cracked and misaligned chip packages on our line', owner_org: 'Melaka Semicon Assembly (demo)',
       budget_band: 'RM 50k - 150k', deadline: '2027-06-30', location_state: 'Melaka', confidentiality: 'Invited only', status: 'Invited',
@@ -188,9 +188,9 @@
       market_low: 60000, market_high: 120000, market_note: 'Similar university AOI pilots and vendor line-integration jobs in Malaysia, 2023–2026',
       bid_deadline: '2026-12-31', selected_proposal: '', milestones: '' }],
     cands: [
-      { cand_id: 'CH001-E1', challenge_id: 'CH001', solver_type: 'Expert', solver_id: 'EXP008', solver_name: 'Profesor Madya Ts. Dr. Choo Yun Huoy', org: 'FAIX, UTeM',
+      { cand_id: 'CH001-E1', challenge_id: 'CH001', solver_type: 'Expert', solver_id: '', solver_name: 'Dr. Lim Shu Fen', org: 'A university in Melaka (demo)',
         rank: 1, score: 88, fit_topic: 90, fit_industry: 95, fit_recent: 92, fit_impact: 72, fit_capacity: 86, email_to: 'dx01@demo.industrybridge.test',
-        evidence: 'Leads a 2026 industry grant on an AI system that detects double unit mounting, misalignment and package cracks, the same defects on this line.', response: 'Sent', invited: true },
+        evidence: 'Made-up example: leads an industry grant on an AI system that detects double unit mounting, misalignment and package cracks, the same defects on this line.', response: 'Sent', invited: true },
       { cand_id: 'CH001-P1', challenge_id: 'CH001', solver_type: 'Partner', solver_id: 'PTN5959610', solver_name: 'Visynamics Holdings Berhad', org: 'Melaka · visynamics.com',
         rank: 1, score: 81, fit_topic: 85, fit_industry: 88, fit_recent: 70, fit_impact: 80, fit_capacity: 78, email_to: 'dp01@demo.industrybridge.test',
         evidence: 'Delivered tray-to-tray vision inspection systems that catch IC package micro-cracks, chipped edges and unit misalignment.', response: 'Sent', invited: true },

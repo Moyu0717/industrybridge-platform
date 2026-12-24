@@ -222,7 +222,7 @@
       } else {
         const on = new Date(Math.max(dayStart(new Date()).getTime(), p.closes.getTime() - 3 * 864e5));
         const row = await q(db().from('reminders').insert({ user_id: meId(), program_id: p.dbId, remind_on: isoDay(on) }).select('id,program_id,remind_on').single(), 'Reminder');
-        S.reminders[p.dbId] = row; p.notify = true; toast(`We'll remind you on ${fmtDate(on)}, before sign-ups close.`);
+        S.reminders[p.dbId] = row; p.notify = true; toast(`Reminder set: see the bell on ${fmtDate(on)}. No email is sent.`);
       }
       renderCards();
     } catch (err) { toast(err.message); }

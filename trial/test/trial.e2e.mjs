@@ -200,6 +200,14 @@ if (LIVE) {
   await page.click('#modal [data-close] >> visible=true');
   ok('student: no public problem yet, so no Industry projects in the menu', await page.locator('a[data-nav=bridge-opps]').isHidden());
   await v.go('bridge-opps', '#st-open >> text=No company has opened a problem');
+  // Remind me: the promise is the bell, not an email, and on the day it is a new notice again
+  await v.go('p-p002', '[data-remind]'); await page.click('[data-remind]');
+  ok('student: Remind me says where the reminder shows', await page.waitForSelector('text=/see the bell on .* No email is sent/', { timeout: 5000 }).then(() => true, () => false));
+  await page.click('#bell'); await page.click('#bell-read');
+  await page.evaluate(() => Object.values(IB.student.reminders).forEach(r => r.remind_on = '2026-01-01'));
+  await page.click('#bell'); await page.waitForSelector('#bell-read');
+  ok('student: a reminder that is due is new in the bell', /new\s*Your reminder: registration closes/.test(await page.textContent('#modal-body')), await page.textContent('#modal-body'));
+  await page.click('#bell-read');
   ok('student: nothing left the page, no page error', !v.seen.other.length && !v.seen.errors.length, [...v.seen.other, ...v.seen.errors].join('\n'));
   await v.done();
   // a company posts a problem as public: students see its brief

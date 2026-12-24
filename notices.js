@@ -25,8 +25,10 @@
     });
     S.progs.filter(p => p.enrolled && +p.endsAt > now).forEach(p =>
       out.push({ id: 'due-' + p.dbId + +p.endsAt, from: p.title, when: relDay(p.endsAt), text: `Your submission is due ${fmtDate(p.endsAt)}.`, ws: p.id, at: +p.endsAt }));
+    // a reminder the student set: from its day on it is a new notice, also when the line before it was read
+    const due = p => { const r = S.reminders[p.dbId]; return r && new Date(r.remind_on + 'T00:00:00') <= now; };
     S.progs.filter(p => p.status === 'open' && !p.enrolled && +p.closes > now && (p.saved || p.notify || soon(p.closes) < 30)).forEach(p =>
-      out.push({ id: 'reg-' + p.dbId + +p.closes, from: p.title, when: relDay(p.closes), text: `Registration closes ${fmtDate(p.closes)}.${p.saved ? ' You saved this program.' : ''}`, go: 'p-' + p.id, at: +p.closes }));
+      out.push({ id: (due(p) ? 'rem-' : 'reg-') + p.dbId + +p.closes, from: p.title, when: relDay(p.closes), text: `${due(p) ? 'Your reminder: registration' : 'Registration'} closes ${fmtDate(p.closes)}.${p.saved ? ' You saved this program.' : ''}`, go: 'p-' + p.id, at: +p.closes }));
     return out.sort((a, b) => a.at - b.at);
   }
   async function hostNotes() {
