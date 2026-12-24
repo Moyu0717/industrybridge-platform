@@ -68,7 +68,9 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
 .og-step.done{color:var(--ok);border-color:var(--ok-line);background:var(--ok-soft)}
 .og-step.now{color:var(--ink,#111);border-color:var(--ink,#111);font-weight:600}
 .og-bar{margin:8px 0 4px}.og-bar p{display:flex;justify-content:space-between;gap:12px;font-size:13px}.og-bar p span{color:var(--muted)}
-.og-bar div{display:flex;gap:4px;margin-top:7px}.og-bar i{flex:1;height:5px;border-radius:99px;background:var(--line)}.og-bar i.done{background:var(--moss)}.og-bar i.now{background:var(--ink)}
+.og-bar div{display:flex}.og-bar button{flex:1;min-width:0;position:relative;height:30px;padding:0 2px;border:0;background:none;cursor:default}.og-bar button.go{cursor:pointer}
+.og-bar i{display:block;height:5px;border-radius:99px;background:var(--line);transition:transform .15s}.og-bar .done i{background:var(--moss)}.og-bar .now i{background:var(--ink)}.og-bar .go:hover i{transform:scaleY(1.8)}
+.og-bar button span{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:5;padding:5px 9px;border-radius:7px;background:var(--ink);color:#fff;font:600 12px/1.2 var(--font-body);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}.og-bar button:is(:hover,:focus-visible,.tap) span{opacity:1}
 .og-next{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:8px 0 4px;padding:12px 14px;border-radius:12px;background:var(--ok-soft);border:1px solid var(--ok-line)}
 .og-next p{flex:1 1 240px;margin:0;font-size:14px}.og-next p b{display:block;font-size:12px;color:var(--ok);margin-bottom:1px}
 .og-tip{display:inline}.og-tip summary{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:2px;border:1px solid var(--line);border-radius:50%;font-size:11px;font-weight:600;cursor:pointer;list-style:none;vertical-align:middle}.og-tip summary::-webkit-details-marker{display:none}.og-tip[open] summary{margin-right:6px}
@@ -218,16 +220,10 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   const deGrid = $('#view-studio-design .design-grid'); if (deGrid) deGrid.before(deBar);
 
   const brief = t => { t = String(t || ''); return t.length < 220 ? t : t.slice(0, 220).replace(/\s+\S*$/, '') + '…'; };
-  // the tagline of the poster copy agent, broken into lines short enough for the space beside the title
-  function posterLines(text) {
-    const out = [];
-    String(text || '').toUpperCase().replace(/[.!]+$/, '').split(/\s+/).forEach(w => { const l = out[out.length - 1]; if (l && (l + ' ' + w).length <= 14) out[out.length - 1] = l + ' ' + w; else out.push(w); });
-    return out.length > 1 && out.length <= 6 && out.every(l => l.length <= 15) ? out : null;
-  }
   function fillDraft(r) {
     Object.assign(draft, { title: r.name, track: r.theme || '', prize: r.prize_pool_rm == null ? '' : rm(r.prize_pool_rm).replace('RM ', 'RM'), format: FMT[r.format] || 'Format not set',
       location: r.venue || (r.format === 'online' ? 'Online' : 'Venue not set'), closes: isoDay(r.deadline_registration), ends: isoDay(r.deadline_submission),
-      tag: brief(r.description), posterLines: D.lines, posterImg: null, artImg: null });
+      tag: brief(r.description), posterText: D.tagline, scene: '', posterImg: null });
   }
   async function renderDesignPage() {
     editingDetails = false;
@@ -236,7 +232,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     D.id = D.row && D.row.id;
     if (D.row) {
       const [mods, plan] = await Promise.all([soft(db().from('modules').select('id').eq('program_id', D.id)), soft(db().from('ai_plans').select('draft').eq('program_id', D.id).limit(1))]);
-      D.mods = mods.length; D.lines = posterLines(plan[0] && plan[0].draft && plan[0].draft.poster_copy && plan[0].draft.poster_copy.tagline);
+      D.mods = mods.length; D.tagline = (plan[0] && plan[0].draft && plan[0].draft.poster_copy && plan[0].draft.poster_copy.tagline) || null;
       fillDraft(D.row);
       deBar.innerHTML = D.list.length > 1
         ? `<div class="og-acts"><label for="og-dprog" class="og-note">Your draft program</label><select class="field-select" id="og-dprog" style="max-width:360px">${D.list.map(r => `<option value="${r.id}"${r.id === D.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`
@@ -259,8 +255,6 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       $('#ready-list').innerHTML = '<li><a class="btn primary block" href="#studio-plan">Start with a plan</a></li>';
       return;
     }
-    if (!draft.prize) $('#studio-poster .sp-prize').hidden = true;
-    if (!draft.closes) $('#studio-poster .sp-meta b').textContent = 'Date to be set';
     const ready = [['Poster ready', true], ['Registration date set', !!r.deadline_registration], ['Submission date set', !!r.deadline_submission], [`${D.mods} milestone${D.mods === 1 ? '' : 's'} planned`, D.mods > 0]];
     $('#ready-list').innerHTML = ready.map(([t, ok]) => `<li><span class="tick${ok ? '' : ' no'}">${I(ok ? 'check' : 'info')}</span>${t}</li>`).join('');
     const all = ready.every(x => x[1]);
@@ -434,6 +428,8 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   ];
   const WORKING = { briefing: 'The Scoper and the Router are writing the brief and scoring the three routes…', scouting: 'The Matchmaker is searching experts and companies and writing the evidence…',
     inviting: 'The Guardian is checking opt-outs and the Messenger is writing each invitation…', comparing: 'The Proposal Analyst is comparing the bids…' };
+  // where the page shows what happened in a step
+  const SEE = { Draft: ['#og-own'], Brief: ['#og-brief', '#og-fold'], 'Find solvers': ['#og-short', '#og-fold'], Invite: ['#og-short'], Bids: ['#og-bids'], Compare: ['#og-bids'], Negotiate: ['#og-bids'], Engaged: ['#og-eng', '#og-bids'] };
   // the same statuses in plain words, for the badge
   const SAY = { draft: 'draft', briefing: 'writing the brief', briefed: 'brief ready', scouting: 'finding solvers', shortlisted: 'choose who to invite', inviting: 'sending invites', invited: 'invites sent',
     receiving: 'taking bids', comparing: 'comparing bids', selecting: 'choose a winner', negotiating: 'negotiating', engaged: 'solver chosen', closed: 'closed' };
@@ -542,10 +538,10 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     main.innerHTML = `<section class="card panel og-sec">
         <h3>${esc(c.title)} ${open.prog ? pill('open to students', 'ok') : pill(SAY[c.status] || c.status, work ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</h3>
         <p class="og-note">${[c.code || 'New challenge', c.budget_band || 'budget not set', c.location_state, c.deadline && 'needed by ' + day(c.deadline), c.confidentiality === 'public' ? 'public' : open.prog ? 'students read only the text you approved' : 'invited solvers only'].filter(Boolean).map(esc).join(' · ')}</p>
-        <div class="og-bar"><p><b>Step ${now + 1} of ${flow.length}: ${flow[now][0]}</b>${flow[now + 1] ? `<span>Next: ${flow[now + 1][0]}</span>` : ''}</p><div aria-hidden="true">${flow.map((f, i) => `<i class="${i < now ? 'done' : i === now ? 'now' : ''}"></i>`).join('')}</div></div>
+        <div class="og-bar"><p><b>Step ${now + 1} of ${flow.length}: ${flow[now][0]}</b>${flow[now + 1] ? `<span>Next: ${flow[now + 1][0]}</span>` : ''}</p><div>${flow.map((f, i) => `<button type="button" data-see="${f[0]}" class="${i < now ? 'done' : i === now ? 'now' : ''}"><i></i><span>${i < now ? '✓ ' : ''}${f[0]}</span></button>`).join('')}</div></div>
         ${nextHtml(next)}
         ${work ? `<p class="og-msg"><span class="og-spin"></span> ${work} This page updates by itself.</p>` : ''}
-        <details><summary class="og-note" style="cursor:pointer">Your problem as you wrote it</summary><p style="white-space:pre-wrap;margin-top:8px">${esc(c.problem_text)}</p></details>
+        <details id="og-own" style="scroll-margin-top:110px"><summary class="og-note" style="cursor:pointer">Your problem as you wrote it</summary><p style="white-space:pre-wrap;margin-top:8px">${esc(c.problem_text)}</p></details>
         <p class="og-msg" id="og-c-msg"></p>
       </section>
       ${first ? openHtml(c, open, brief) : ''}
@@ -556,6 +552,18 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       ${eng.length ? engHtml(eng[0]) : ''}`;
     wireDetail(c, cands, brief);
     if (S.ch.show) { S.ch.show = false; showPart(next && next[2]); }
+    // a step that has been reached: press its bar to look at what happened there. Nothing changes.
+    main.querySelectorAll('.og-bar [data-see]').forEach(b => {
+      const t = () => (SEE[b.dataset.see] || ['#og-open']).map(q => main.querySelector(q)).find(Boolean), reached = b.matches('.done,.now');
+      if (reached && t()) b.classList.add('go'); else b.setAttribute('aria-disabled', 'true');
+      b.onclick = () => {
+        main.querySelectorAll('.og-bar .tap').forEach(x => x.classList.remove('tap'));
+        b.classList.add('tap'); setTimeout(() => b.classList.remove('tap'), 1500);   // no mouse on a phone: a tap shows the name
+        const to = reached && t(); if (!to) return;
+        if (to.matches('details')) to.open = true;
+        to.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+      };
+    });
     const goNext = $('#og-next-go');
     if (goNext) goNext.onclick = () => { const t = main.querySelector(next[2]); if (!t) return;
       if (t.matches('button')) { goNext.disabled = true; t.dataset.next = 1; t.click(); return; }
@@ -580,7 +588,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const tr = [['research', 'Research (experts)', b.track_research, b.why_research, b.est_research], ['partner', 'Partner (companies)', b.track_partner, b.why_partner, b.est_partner], ['open', 'Open (student hackathon)', b.track_open, b.why_open, b.est_open]];
     const list = a => (a || []).length ? `<div class="og-tags">${a.map(x => pill(x)).join('')}</div>` : '–';
     const canBrief = ['draft', 'briefed'].includes(c.status), canScout = ['briefed', 'shortlisted'].includes(c.status);
-    return `<section class="card panel og-sec" style="margin-top:12px">
+    return `<section class="card panel og-sec" id="og-brief" style="margin-top:12px;scroll-margin-top:110px">
       <h3>Brief ${pill('by the Scoper')}</h3>
       <p>${esc(b.brief_summary || '')}</p>
       <dl class="og-kv"><dt>Domain</dt><dd>${esc(b.domain || '–')}</dd><dt>Skills</dt><dd>${list(b.skills)}</dd><dt>Deliverables</dt><dd>${list(b.deliverables)}</dd>
@@ -594,7 +602,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   }
   /** With the hackathon open, the brief and the shortlist are only there to look back at. */
   function foldHtml(c, b, cands, nameOf) {
-    return `<section class="card panel og-sec" style="margin-top:12px"><details><summary class="og-note" style="cursor:pointer">The brief and the shortlist from before</summary>
+    return `<section class="card panel og-sec" style="margin-top:12px"><details id="og-fold" style="scroll-margin-top:110px"><summary class="og-note" style="cursor:pointer">The brief and the shortlist from before</summary>
       <div class="og-sec" style="margin-top:10px"><p>${esc((b && b.brief_summary) || '')}</p>${b && b.success_kpi ? `<p><b>Goal:</b> ${esc(b.success_kpi)}</p>` : ''}
       ${cands.length ? `<p class="og-note">${cands.map(k => `${esc(nameOf(k))} ${k.score ?? '–'}/100`).join(' · ')}</p>` : ''}</div></details></section>`;
   }
@@ -634,7 +642,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const kOf = id => cands.find(k => k.id === id);
     const canCompare = ['receiving', 'selecting', 'negotiating'].includes(c.status) && props.some(p => p.status === 'submitted');
     if (!props.length && !cands.some(k => [].concat(k.invitations || []).some(i => i.sent_at))) return '';
-    return `<section class="card panel og-sec" style="margin-top:12px">
+    return `<section class="card panel og-sec" id="og-bids" style="margin-top:12px;scroll-margin-top:110px">
       <h3>Bids ${props.length ? pill(props.length + ' in') : ''}</h3>
       ${props.length ? `<table class="og-tbl og-bids"><tr><th>Solver</th><th>Price</th><th>Weeks</th><th>AI score</th><th>Status</th></tr>${props.map(p => { const k = kOf(p.candidate_id); return `<tr><td><b>${esc(k ? nameOf(k) : 'Solver')}</b>${p.ai_strengths ? `<br><span class="og-note">+ ${esc(p.ai_strengths)}</span>` : ''}${p.ai_gaps ? `<br><span class="og-note">− ${esc(p.ai_gaps)}</span>` : ''}</td><td>${rm(p.cost_rm)}${p.counter_price ? `<br><span class="og-note">counter ${rm(p.counter_price)} · ${esc(words(p.counter_status || 'pending'))}</span>` : ''}</td><td data-k="Weeks">${esc(p.weeks ?? '–')}</td><td data-k="AI score">${p.ai_score ?? '–'}</td><td>${pill(p.status, p.status === 'selected' ? 'ok' : p.status === 'withdrawn' || p.status === 'not_selected' ? 'bad' : '')}</td></tr>`; }).join('')}</table>`
         : '<p class="og-note">No bids yet. Invited solvers bid from the link in their email.</p>'}

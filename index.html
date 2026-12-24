@@ -975,16 +975,18 @@ body:is([data-view=hall],[data-view=register]) #ib-agents-launcher{display:none!
 .design-grid>.side-col{grid-template-rows:auto 1fr}
 @media (max-width:1080px){.design-grid{grid-template-columns:1fr 1fr}.design-grid>.poster-col{grid-column:1/-1;order:-1}}
 @media (max-width:680px){.design-grid{grid-template-columns:1fr}}
-.style-opt{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;background:var(--bg-2)}
-.style-opt:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--accent-soft)}
-.style-opt input{accent-color:var(--accent);width:18px;height:18px;margin:0}
-.style-opt div{flex:1;min-width:0}
-.style-opt b{display:block;font-size:14px}
-.style-opt small{color:var(--muted);font-size:12px;line-height:1.35;display:block}
-.style-thumb{width:70px;height:46px;border-radius:6px;flex:none}
-.st-corp{background:linear-gradient(135deg,transparent 40%,#7d9a45 40% 60%,transparent 60%),linear-gradient(135deg,#2e3127,#121310)}
-.st-tech{background:linear-gradient(120deg,transparent 45%,#a9c472 45% 52%,transparent 52% 60%,#5c7a2c 60% 66%,transparent 66%),#121310}
-.st-comm{background:radial-gradient(circle at 30% 60%,#c3d697 0 14px,transparent 15px),radial-gradient(circle at 75% 35%,#7d9a45 0 18px,transparent 19px),#f2f4ec;box-shadow:inset 0 0 0 1px var(--line)}
+.style-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
+.style-opt{position:relative;display:grid;gap:6px;align-content:start;cursor:pointer;font-size:12px;font-weight:500;text-align:center}
+.style-opt input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0}
+.style-thumb{aspect-ratio:900/1275;border-radius:6px;overflow:hidden;background:var(--raise);box-shadow:0 0 0 1px var(--line-2)}
+.style-opt:hover .style-thumb{box-shadow:0 0 0 2px var(--line-2)}
+.style-opt:has(input:checked) .style-thumb{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--fg)}
+.style-opt:has(input:focus-visible) .style-thumb{outline:2px solid var(--accent);outline-offset:5px}
+.light-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line-2);border-radius:999px;overflow:hidden}
+.light-row label{position:relative;display:grid;place-items:center;padding:9px 4px;font-size:13px;font-weight:500;cursor:pointer}
+.light-row input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.light-row label:has(input:checked){background:var(--fg);color:var(--accent-ink)}
+.light-row label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-3px}
 .color-row{display:flex;gap:10px;align-items:center}
 .color-row input[type=color]{width:42px;height:42px;border:1px solid var(--line-2);border-radius:50%;padding:0;background:none;cursor:pointer;flex:none;overflow:hidden}
 .color-row input[type=color]::-webkit-color-swatch-wrapper{padding:0}
@@ -994,35 +996,10 @@ body:is([data-view=hall],[data-view=register]) #ib-agents-launcher{display:none!
 .swatches button{width:24px;height:24px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line-2)}
 .swatches button.on{box-shadow:0 0 0 2px var(--fg)}
 .poster-col .panel-title{justify-content:space-between}
-.sposter{container-type:inline-size;position:relative;aspect-ratio:3/4;width:100%;max-width:300px;margin:16px auto 0;overflow:hidden;border-radius:6px;--brand:#5C7A2C;transition:max-width .3s}
+.sposter{position:relative;aspect-ratio:900/1275;width:100%;max-width:300px;margin:16px auto 0;overflow:hidden;border-radius:6px;background:var(--raise);transition:max-width .3s}
 .sposter.actual{max-width:100%}
-.sposter.is-full{background:#0d1a14}
+.sposter.is-full{aspect-ratio:3/4;background:#0d1a14}
 .sp-full{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.sp-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
-.sposter.has-img .sp-art{display:none}
-.sposter.has-img::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,.15) 45%,rgba(0,0,0,.6))}
-.sposter.has-img[data-style=community]::after{background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.2) 45%,rgba(255,255,255,.75))}
-.sp-in{z-index:1}
-.sp-in{position:absolute;inset:0;padding:8cqw 7cqw;display:flex;flex-direction:column;gap:2.5cqw}
-.sposter[data-style=corporate]{background:radial-gradient(circle at 80% 85%,color-mix(in srgb,var(--brand) 70%,transparent),transparent 55%),linear-gradient(165deg,color-mix(in srgb,var(--brand) 30%,#10110d),#0b0c09 70%);color:#fff}
-.sposter[data-style=tech]{background:#0b0c09;color:#fff}
-.sposter[data-style=tech]::before{content:"";position:absolute;inset:0;background-image:linear-gradient(color-mix(in srgb,var(--brand) 40%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--brand) 40%,transparent) 1px,transparent 1px);background-size:7cqw 7cqw;-webkit-mask-image:linear-gradient(to top,#000,transparent 80%);mask-image:linear-gradient(to top,#000,transparent 80%)}
-.sposter[data-style=community]{background:color-mix(in srgb,var(--brand) 12%,#fff);color:#151510}
-.sp-tag{position:absolute;right:7cqw;top:8cqw;font-size:2.7cqw;letter-spacing:.14em;font-weight:700;line-height:1.55;z-index:1;color:color-mix(in srgb,var(--brand) 55%,#fff);font-family:var(--font-display)}
-.sposter[data-style=community] .sp-tag{color:var(--brand)}
-.sp-title{font-family:var(--font-poster);font-size:13.5cqw;line-height:.95;text-transform:uppercase;position:relative;z-index:1;max-width:70%;word-break:break-word}
-.sp-title em{font-style:normal;display:block;color:color-mix(in srgb,var(--brand) 50%,#fff)}
-.sposter[data-style=community] .sp-title em{color:var(--brand)}
-.sp-sub{align-self:flex-start;border:1px solid color-mix(in srgb,var(--brand) 60%,#fff);padding:1.2cqw 3cqw;font-weight:700;font-size:3.4cqw;letter-spacing:.2em;z-index:1;font-family:var(--font-display)}
-.sp-prize{font-family:var(--font-poster);font-size:10cqw;line-height:1;margin-top:2cqw;z-index:1}
-.sp-prize small{display:block;font-size:4.3cqw;letter-spacing:.12em;margin-top:1cqw}
-.sp-meta{margin-top:auto;display:grid;gap:3cqw;font-size:3.5cqw;z-index:1;font-family:var(--font-display);max-width:70%}
-.sp-meta span{display:flex;gap:2cqw;align-items:flex-start}
-.sp-meta .i{width:5cqw;height:5cqw;color:color-mix(in srgb,var(--brand) 50%,#fff)}
-.sp-art{position:absolute;right:-6cqw;bottom:-4cqw;width:64cqw;height:72cqw;z-index:0;opacity:.85}
-.sposter[data-art="0"] .sp-art{background:linear-gradient(var(--brand),var(--brand)) 8% 100%/14% 34% no-repeat,linear-gradient(color-mix(in srgb,var(--brand) 60%,#fff),color-mix(in srgb,var(--brand) 60%,#fff)) 26% 100%/14% 58% no-repeat,linear-gradient(var(--brand),var(--brand)) 44% 100%/14% 82% no-repeat,linear-gradient(color-mix(in srgb,var(--brand) 40%,#000),color-mix(in srgb,var(--brand) 40%,#000)) 62% 100%/14% 46% no-repeat,linear-gradient(color-mix(in srgb,var(--brand) 70%,#fff),color-mix(in srgb,var(--brand) 70%,#fff)) 80% 100%/14% 66% no-repeat}
-.sposter[data-art="1"] .sp-art{background:radial-gradient(circle at 60% 55%,var(--brand) 0 22cqw,transparent 22.3cqw),radial-gradient(circle at 25% 80%,color-mix(in srgb,var(--brand) 55%,#fff) 0 12cqw,transparent 12.3cqw),radial-gradient(circle at 85% 20%,color-mix(in srgb,var(--brand) 40%,#000) 0 9cqw,transparent 9.3cqw)}
-.sposter[data-art="2"] .sp-art{background:repeating-linear-gradient(135deg,var(--brand) 0 4cqw,transparent 4cqw 8cqw);-webkit-mask-image:radial-gradient(circle at 70% 70%,#000 30%,transparent 70%);mask-image:radial-gradient(circle at 70% 70%,#000 30%,transparent 70%)}
 .ready-list{display:grid;margin-top:8px}
 .ready-list li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-weight:500}
 .ready-list li:last-child{border-bottom:0}
@@ -2635,26 +2612,25 @@ body[data-view=hall] .hall-portal:focus-visible .hp-label,body[data-view=hall] .
     <div class="design-grid">
       <div class="card panel" style="display:grid;gap:12px">
         <h2 style="font-size:17px">Design style</h2>
-        <p class="muted" style="font-size:12.5px;margin-top:-6px">You can customise the colour and artwork.</p>
-        <label class="style-opt"><input type="radio" name="dstyle" value="corporate" checked><div><b>Corporate</b><small>Clean, professional and bold for maximum impact.</small></div><span class="style-thumb st-corp"></span></label>
-        <label class="style-opt"><input type="radio" name="dstyle" value="tech"><div><b>Tech</b><small>Modern and dynamic for innovation programs.</small></div><span class="style-thumb st-tech"></span></label>
-        <label class="style-opt"><input type="radio" name="dstyle" value="community"><div><b>Community</b><small>Friendly and welcoming for diverse participants.</small></div><span class="style-thumb st-comm"></span></label>
+        <div class="style-grid">
+          <label class="style-opt"><input type="radio" name="dstyle" value="bold"><span class="style-thumb" data-thumb="bold" aria-hidden="true"></span><span>Bold</span></label>
+          <label class="style-opt"><input type="radio" name="dstyle" value="elegant"><span class="style-thumb" data-thumb="elegant" aria-hidden="true"></span><span>Elegant</span></label>
+          <label class="style-opt"><input type="radio" name="dstyle" value="framed"><span class="style-thumb" data-thumb="framed" aria-hidden="true"></span><span>Framed</span></label>
+        </div>
+        <div class="field"><span class="field-label">Light</span>
+          <div class="light-row"><label><input type="radio" name="dlight" value="dawn">Dawn</label><label><input type="radio" name="dlight" value="dusk">Dusk</label><label><input type="radio" name="dlight" value="night">Night</label></div>
+        </div>
+        <div class="field"><label for="d-scene">Picture</label><select class="field-select" id="d-scene"></select></div>
         <div class="field" style="margin-top:4px">
           <label for="brand-hex">Brand colour</label>
           <div class="color-row"><input type="color" id="brand-color" value="#5c7a2c" aria-label="Pick brand colour"><input class="text-input" id="brand-hex" value="#5C7A2C" maxlength="7" spellcheck="false"></div>
           <div class="swatches" id="swatches"></div>
         </div>
-        <div class="field">
-          <span class="field-label">Artwork</span>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn outline" id="gen-art"><svg class="i"><use href="#i-sparkle"/></svg>Generate artwork</button><button class="btn ghost" id="ai-style" type="button"><svg class="i"><use href="#i-sparkle"/></svg>Suggest a style</button></div>
-          <button class="link-btn" type="button" id="art-reset" hidden style="justify-self:start;font-size:12.5px">Remove AI artwork</button>
-          <button class="link-btn" type="button" id="poster-orig" hidden style="justify-self:start;font-size:12.5px">Use the original poster</button>
-          <p class="ai-status" id="ai-status-design"></p>
-        </div>
+        <button class="link-btn" type="button" id="poster-orig" hidden style="justify-self:start;font-size:12.5px">Use the original poster</button>
       </div>
       <div class="card panel poster-col">
-        <div class="panel-title"><span>Poster preview</span><button class="btn ghost sm" id="fit-btn"><svg class="i sm"><use href="#i-fit"/></svg><span>Fit to screen</span></button></div>
-        <div class="sposter" id="studio-poster" data-style="corporate" data-art="0"></div>
+        <div class="panel-title" style="flex-wrap:wrap"><span style="flex:1">Poster preview</span><button class="btn primary sm" id="shuffle-design" type="button"><svg class="i sm"><use href="#i-refresh"/></svg><span>Shuffle</span></button><button class="btn ghost sm" id="fit-btn"><svg class="i sm"><use href="#i-fit"/></svg><span>Fit to screen</span></button></div>
+        <div class="sposter" id="studio-poster"></div>
       </div>
       <div class="side-col">
         <div class="card panel">
@@ -4502,7 +4478,7 @@ function renderBoard(){
 try{['key','model','imodel','good-text','good-image'].forEach(k=>localStorage.removeItem('ib-gemini-'+k))}catch(e){} // old personal keys
 
 function renderAIStatus(){
-  ['#ai-status','#ai-status-design'].forEach(s=>{const el=$(s);if(el){el.className='ai-status';el.innerHTML='<i></i>Built-in styles and artwork'}});
+  ['#ai-status'].forEach(s=>{const el=$(s);if(el){el.className='ai-status';el.innerHTML='<i></i>Built-in styles and artwork'}});
 }
 renderAIStatus();
 let aiPlan=null;
@@ -4524,7 +4500,7 @@ function renderPlan(){
   const track=$('#b-track').value,weeks=parseInt($('#b-duration').value),ai=aiPlan&&aiPlan.key===briefKey()?aiPlan:null;
   const t=ai?{title:ai.title,tag:ai.tag}:TRACKS[track],w=ai?.w||WEIGHTS[$('#b-objective').value];
   const steps=ai?ai.steps:weeks>=6?[...TRACKS[track].steps,['Pilot with industry','Run the solution with a partner.']]:TRACKS[track].steps;
-  draft.posterLines=ai?.poster||null;
+  draft.posterText=ai?.poster?.join(' ')||null;
   const ill=['Celine','Kai Li Chong','Hana','Arif'];
   $('#rec').innerHTML=`
     <div class="rec-head"><h2>Recommended program</h2><span class="badge accent round">${ai?'Gemini draft':'Template draft'}</span></div>
@@ -4780,20 +4756,35 @@ $('#modal-body').addEventListener('click',e=>{
 });
 
 /* ===== 6. Organizer · Design & publish ===== */
-const draft={title:'Green Logistics Challenge',track:'Climate + Sustainability',prize:'RM8,000',format:'Hybrid',location:'Johor Bahru',closes:'15 Jan 2027',style:'corporate',color:'#3F7A6A',art:0};
+const draft={title:'Green Logistics Challenge',track:'Climate + Sustainability',prize:'RM8,000',format:'Hybrid',location:'Johor Bahru',closes:'15 Jan 2027',style:'bold',light:'dawn',scene:'',color:'#3F7A6A'};
 // The finished poster for the demo program. Any design change switches to the editable poster below.
 const ORIGINAL_POSTER='art/posters/green-logistics.webp';
 draft.posterImg=ORIGINAL_POSTER;
 const SWATCHES=['#5C7A2C','#3F5F9A','#AD7A3F','#2B2B27','#8A3A48','#3F7A6A'];
 let editingDetails=false;
 const longDate=s=>{const m={Jan:'January',Feb:'February',Mar:'March',Apr:'April',May:'May',Jun:'June',Jul:'July',Aug:'August',Sep:'September',Oct:'October',Nov:'November',Dec:'December'};return s.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/,x=>m[x])};
+/* The poster: a painted scene that follows the theme, under one of three layouts (poster/scenes.js, loaded with the first poster) */
+let sceneKit=null;
+const loadSceneKit=()=>sceneKit??=import('./poster/scenes.js').then(m=>{
+  document.head.insertAdjacentHTML('beforeend',`<link rel="stylesheet" href="${m.SCENE_FONTS_URL}"><style>${m.SCENE_CSS}</style>`);
+  return m;
+});
+async function drawPoster(){
+  try{
+    const m=await loadSceneKit(),year=(draft.closes.match(/\d{4}/)||[''])[0],tag=draft.posterText,auto=m.sceneFor(draft.track,draft.title,tag);
+    const d={title:draft.title.includes(year)?draft.title:`${draft.title} ${year}`,track:draft.track,tagline:tag&&tag.length<=90?tag:'Innovate. Build. Solve for a smarter tomorrow.',
+      dates:draft.closes?`Apply by ${longDate(draft.closes)}`:'Date to be set',place:[...new Set([draft.format,draft.location])].filter(s=>s&&!/not set$/.test(s)).join(', '),prize:draft.prize,color:draft.color,scene:draft.scene||auto,light:draft.light};
+    if(!draft.posterImg)$('#studio-poster').innerHTML=m.renderScene(d,draft.style);
+    $$('[data-thumb]').forEach(t=>t.innerHTML=m.renderScene(d,t.dataset.thumb));
+    $('#d-scene').innerHTML=`<option value="">Auto: ${m.SCENES[auto]}</option>`+Object.entries(m.SCENES).map(([k,n])=>`<option value="${k}"${k===draft.scene?' selected':''}>${n}</option>`).join('');
+  }catch(e){sceneKit=null;console.warn(e);if(!draft.posterImg)$('#studio-poster').innerHTML='<p class="muted" style="padding:24px">The poster could not be drawn. Reload the page to try again.</p>'}
+}
 function renderDesign(){
-  const p=$('#studio-poster');p.dataset.style=draft.style;p.dataset.art=draft.art;p.style.setProperty('--brand',draft.color);
-  const words=esc(draft.title).split(/\s+/);
-  p.innerHTML=`<div class="sp-in"><div class="sp-tag">${draft.posterLines?draft.posterLines.map(esc).join('<br>'):'INNOVATE<br>BUILD<br>SOLVE<br>FOR A SMARTER<br>TOMORROW'}</div><div class="sp-title"${words.length>4?' style="font-size:10.4cqw"':''}>${words.join('<br>')}<em>${esc((draft.closes.match(/\d{4}/)||[new Date().getFullYear()])[0])}</em></div><div class="sp-sub">${esc(draft.track.toUpperCase())}</div><div class="sp-prize">${esc(draft.prize)}<small>CASH PRIZES</small></div><div class="sp-meta"><span>${I('calendar')}<span>Apply by<br><b>${esc(longDate(draft.closes))}</b></span></span><span>${I('pin')}<span>${esc(draft.format)} · ${esc(draft.location)}</span></span></div></div><div class="sp-art"></div>${draft.artImg?`<img class="sp-img" src="${draft.artImg}" alt="">`:''}`;p.classList.toggle('has-img',!!draft.artImg);$('#art-reset').hidden=!draft.artImg;
+  const p=$('#studio-poster');
   if(draft.posterImg&&draft.title!=='Green Logistics Challenge')draft.posterImg=null; // a newly generated plan gets the editable poster
   p.classList.toggle('is-full',!!draft.posterImg);
   if(draft.posterImg)p.innerHTML=`<img class="sp-full" src="${draft.posterImg}" alt="${esc(draft.title)} poster">`;
+  drawPoster();
   $('#poster-orig').hidden=!!draft.posterImg||draft.title!=='Green Logistics Challenge';
   const ready=[['Poster approved',!!draft.title],['Registration configured',!!draft.closes],['Learning modules ready',true],['Submission requirements set',true]];
   $('#ready-list').innerHTML=ready.map(([t,ok])=>`<li><span class="tick${ok?'':' no'}">${I(ok?'check':'info')}</span>${t}</li>`).join('');
@@ -4803,21 +4794,19 @@ function renderDesign(){
   $('#edit-details span').textContent=editingDetails?'Save':'Edit';
   $('#brand-hex').value=draft.color.toUpperCase();$('#brand-color').value=draft.color.toLowerCase();
   $('#swatches').innerHTML=SWATCHES.map(c=>`<button style="background:${c}" data-swatch="${c}" class="${c.toUpperCase()===draft.color.toUpperCase()?'on':''}" aria-label="Use ${c}"></button>`).join('');
-  $$('input[name=dstyle]').forEach(r=>r.checked=r.value===draft.style);
+  $$('input[name=dstyle]').forEach(r=>r.checked=!draft.posterImg&&r.value===draft.style);
+  $$('input[name=dlight]').forEach(r=>r.checked=!draft.posterImg&&r.value===draft.light);
 }
 $$('input[name=dstyle]').forEach(r=>r.addEventListener('change',()=>{draft.style=r.value;draft.posterImg=null;renderDesign()}));
 $('#brand-color').addEventListener('input',e=>{draft.color=e.target.value.toUpperCase();draft.posterImg=null;renderDesign()});
 $('#brand-hex').addEventListener('change',e=>{const v=e.target.value.trim();if(/^#[0-9a-f]{6}$/i.test(v)){draft.color=v.toUpperCase();draft.posterImg=null;renderDesign()}else{e.target.value=draft.color;toast('Use a 6-digit hex colour, like #5C7A2C')}});
 $('#swatches').addEventListener('click',e=>{const s=e.target.closest('[data-swatch]');if(s){draft.color=s.dataset.swatch;draft.posterImg=null;renderDesign()}});
-$('#gen-art').addEventListener('click',()=>{const b=$('#gen-art');b.disabled=true;b.innerHTML=`<span class="spin"></span>Generating…`;
-  const end=msg=>{draft.posterImg=null;renderDesign();b.disabled=false;b.innerHTML=`${I('sparkle')}Generate artwork`;toast(msg)};
-  setTimeout(()=>{draft.art=(draft.art+1)%3;draft.artImg=null;end('New artwork applied to the poster')},900);
-});
-$('#art-reset').addEventListener('click',()=>{draft.artImg=null;renderDesign()});
-$('#poster-orig').addEventListener('click',()=>{draft.posterImg=ORIGINAL_POSTER;draft.artImg=null;renderDesign()});
-/* A style and colour that suit the theme; the copy on a real draft comes from the program designer agent (organiser.js) */
-const STYLE_FOR=[[/sustain|waste|green|climate|energy|food|agri|water/i,'community','#5C7A2C'],[/ai|data|cyber|robot|factory|manufactur|iot|industry 4/i,'tech','#3F5F9A'],[/health|care|social|tourism|heritage|education|community/i,'community','#AD7A3F'],[/./,'corporate','#3F7A6A']];
-$('#ai-style').addEventListener('click',()=>{const f=STYLE_FOR.find(x=>x[0].test(draft.track+' '+draft.title))||STYLE_FOR[3];draft.style=f[1];draft.color=f[2];draft.posterImg=null;renderDesign();toast(`${f[1][0].toUpperCase()+f[1].slice(1)} style, picked from the theme`)});
+$$('input[name=dlight]').forEach(r=>r.addEventListener('change',()=>{draft.light=r.value;draft.posterImg=null;renderDesign()}));
+$('#d-scene').addEventListener('change',e=>{draft.scene=e.target.value;draft.posterImg=null;renderDesign()});
+$('#shuffle-design').addEventListener('click',()=>{ // another layout and light; the picture stays on the theme
+  const all=['bold','elegant','framed'].flatMap(s=>['dawn','dusk','night'].map(l=>[s,l])).filter(([s,l])=>s!==draft.style&&l!==draft.light);
+  [draft.style,draft.light]=all[Math.floor(Math.random()*all.length)];draft.posterImg=null;renderDesign()});
+$('#poster-orig').addEventListener('click',()=>{draft.posterImg=ORIGINAL_POSTER;renderDesign()});
 $('#fit-btn').addEventListener('click',()=>{const p=$('#studio-poster');p.classList.toggle('actual');$('#fit-btn span').textContent=p.classList.contains('actual')?'Actual size':'Fit to screen'});
 $('#edit-details').addEventListener('click',()=>{
   if(editingDetails){['title','closes','prize','format','location'].forEach(k=>{const v=$('#d-'+k).value.trim();if(v!==draft[k])draft.posterImg=null;draft[k]=v});editingDetails=false;renderDesign();toast('Event details saved')}

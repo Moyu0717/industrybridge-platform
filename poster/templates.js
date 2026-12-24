@@ -166,11 +166,11 @@ function block(d, r, tall, ratio = 1) {
   const ih = ratio < 1.6 ? 44 : 52;   // A4 is shorter than a story: less image, same text
   const clip = tall ? "polygon(0 0,100% 0,100% 100%,0 82%)" : "polygon(28% 0,100% 0,100% 100%,0 100%)";
   return `<div class="ibp ibp-block" style="background:${r.dark};color:#fff">
-  <div class="ibp-img" style="position:absolute;${tall ? "left:0;top:0;width:100%;height:${ih}cqh" : "right:0;top:0;width:58cqw;height:100%"};background-image:url('${esc(d.image)}');clip-path:${clip}"></div>
-  <div style="position:absolute;${tall ? "left:0;top:0;width:100%;height:${ih}cqh" : "right:0;top:0;width:58cqw;height:100%"};background:${r.accent};mix-blend-mode:multiply;opacity:.25;clip-path:${clip}"></div>
-  ${pz ? `<div style="position:absolute;${tall ? "right:7cqw;top:calc(${ih}cqh - 16cqw)" : "right:6cqw;bottom:6cqw"};width:${tall ? 30 : 22}cqw;height:${tall ? 30 : 22}cqw;border-radius:50%;background:${r.accent};color:${r.onAccent};display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-10deg);text-align:center">
+  <div class="ibp-img" style="position:absolute;${tall ? `left:0;top:0;width:100%;height:${ih}cqh` : "right:0;top:0;width:58cqw;height:100%"};background-image:url('${esc(d.image)}');clip-path:${clip}"></div>
+  <div style="position:absolute;${tall ? `left:0;top:0;width:100%;height:${ih}cqh` : "right:0;top:0;width:58cqw;height:100%"};background:${r.accent};mix-blend-mode:multiply;opacity:.25;clip-path:${clip}"></div>
+  ${pz ? `<div style="position:absolute;${tall ? `right:7cqw;top:calc(${ih}cqh - 27cqw)` : "right:6cqw;bottom:6cqw"};width:${tall ? 30 : 22}cqw;height:${tall ? 30 : 22}cqw;border-radius:50%;background:${r.accent};color:${r.onAccent};display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-10deg);text-align:center">
     <div style="font:400 ${tall ? 7.5 : 5.4}cqw/1 'Bebas Neue',sans-serif">${esc(pz.big)}</div><div class="ibp-caps" style="font-size:${tall ? 2.1 : 1.5}cqw">${esc(pz.small || "prize")}</div></div>` : ""}
-  <div style="position:absolute;left:6cqw;${tall ? "right:6cqw;top:${ih + 4}cqh;bottom:6cqw" : "width:46cqw;top:6cqw;bottom:6cqw"};display:flex;flex-direction:column;gap:${tall ? 3 : 2.2}cqw">
+  <div style="position:absolute;left:6cqw;${tall ? `right:6cqw;top:${ih + 4}cqh;bottom:6cqw` : "width:46cqw;top:6cqw;bottom:6cqw"};display:flex;flex-direction:column;gap:${tall ? 3 : 2.2}cqw">
     <span class="ibp-caps" style="font-size:${tall ? 2.6 : 2}cqw;color:${r.accentOnDark}">${esc(d.kicker ?? "Hackathon")}</span>
     <h1 style="font:400 ${fit(d.headline.toUpperCase(), tall ? 19 : 12.5, 7, 7)}cqw/0.86 'Bebas Neue',Impact,sans-serif;letter-spacing:.005em;color:#fff;text-transform:uppercase">${esc(d.headline)}</h1>
     ${d.tagline ? `<p style="font:500 ${tall ? 3.5 : 2.4}cqw/1.35 Inter,sans-serif;color:#fff;opacity:.9">${esc(d.tagline)}</p>` : ""}
