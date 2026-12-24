@@ -70,7 +70,7 @@
 
   function paint(box, d) {
     const { F, c } = d, form = st.edit || !d.facts;
-    const intro = '<p class="og-note">Some Malaysian schemes pay a part of a project like this one. Check before you sign with a solver: a grant may not pay for work done before its own agreement.</p>';
+    const intro = '<div class="og-note">A grant may pay part of this. Check before you sign. <details class="og-tip"><summary aria-label="More about this">?</summary>A grant may not pay for work done before its own agreement.</details></div>';
     if (form) {
       box.innerHTML = `<h3>Government funding</h3>${intro}${st.edit ? formHtml(d) : '<div class="og-acts"><button class="btn primary" type="button" id="fd-start">See what you could get</button><span class="og-note">A few questions about your company. Only you and the admins see the answers.</span></div>'}`;
       const b = $('#fd-start', box); if (b) b.onclick = () => { st.edit = true; paint(box, d); $('select', box).focus(); };

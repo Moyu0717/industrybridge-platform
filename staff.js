@@ -68,9 +68,9 @@
   const head = (crumb, soft1, title, sub) => `<header class="phead"><div class="phead-main"><span class="eyebrow"><span>${crumb}</span></span>
     <h1 class="page-title"><span class="soft">${soft1}</span> ${title}</h1><p class="page-sub">${sub}</p></div></header>`;
   const NEW_VIEWS = {
-    mentor: head('IB / Mentor desk', 'Mentor', 'desk', 'Your program invites, your free slots and the submissions waiting for your feedback.') + '<div id="md-body"></div>',
-    'admin-review': head('IB / Admin', 'Review', 'queue', 'Everything that needs a person before it goes live: found events, sources, mentor applications, claims and outreach drafts.') + '<div id="rq-body"></div>',
-    'admin-runs': head('IB / Admin', 'Agent', 'run log', 'Every agent run on the server, newest first. Open one to see its input, output and AI calls.') + '<div id="ar-body"></div>',
+    mentor: head('IB / Mentor desk', 'Mentor', 'desk', 'Your invites, slots and reviews.') + '<div id="md-body"></div>',
+    'admin-review': head('IB / Admin', 'Review', 'queue', 'Things waiting for your yes or no.') + '<div id="rq-body"></div>',
+    'admin-runs': head('IB / Admin', 'Agent', 'run log', 'What every agent did, newest first.') + '<div id="ar-body"></div>',
     'admin-roles': head('IB / Admin', 'Grant', 'roles', 'New accounts are students. Give other roles here; changes apply the next time the person signs in.') + '<div id="gr-body"></div>'
   };
   const anchor = $('#view-bridge-admin');

@@ -93,10 +93,10 @@
     box.className = 'card panel og-sec'; box.id = 'pt-card'; box.style.marginTop = '12px';
     const go1 = '<button class="btn ghost" type="button" id="pt-open">Open the price talks</button>';
     box.innerHTML = `<h3>Let the agents talk price ${deal ? badge('deal at ' + rm(deal.price_rm), 'ok') : off.length ? badge(`${off.length} offer${off.length === 1 ? '' : 's'}`, 'accent') : ''}</h3>
-      <p class="og-note">Your agent bargains with the agents of the solvers on this list, up to 3 rounds each. Solvers without an agent keep bidding by hand. No agent can accept: a person does that.</p>
+      <div class="og-note">Agents bargain for you. Only you can accept. <details class="og-tip"><summary aria-label="More about this">?</summary>Up to 3 rounds with each solver’s agent. Solvers without an agent bid by hand.</details></div>
       ${deal ? `<div class="og-acts">${go1}</div>` : `<form id="pt-form" class="st-form" novalidate><div class="pt-row"><div class="field"><label for="pt-want">Price you want (RM)</label><input class="text-input" id="pt-want" type="number" min="1" step="500" value="${l.target_rm ? Number(l.target_rm) : ''}" placeholder="${c.market_low ? Number(c.market_low) : ''}"></div>
         <div class="field"><label for="pt-max">Most you would pay (RM)</label><input class="text-input" id="pt-max" type="number" min="1" step="500" value="${l.max_rm ? Number(l.max_rm) : ''}" placeholder="${c.market_high ? Number(c.market_high) : ''}"></div></div>
-        <p class="og-note">Only you can read these two numbers. The solvers never see them.</p><p class="st-msg" id="pt-msg" role="status"></p>
+        <p class="og-note">Solvers never see these numbers.</p><p class="st-msg" id="pt-msg" role="status"></p>
         <div class="og-acts"><button class="btn primary" type="submit">${off.length ? 'Start another round of talks' : 'Start the price talks'}</button>${off.length ? go1 : ''}</div></form>`}`;
     const bids = $('.og-bids', main), after = bids && bids.closest('section');
     after ? after.before(box) : main.appendChild(box);

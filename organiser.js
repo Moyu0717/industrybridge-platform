@@ -67,6 +67,10 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
 .og-step{flex:1 1 90px;padding:7px 8px;border-radius:8px;border:1px solid var(--line);font-size:11.5px;text-align:center;color:var(--muted);background:var(--bg)}
 .og-step.done{color:var(--ok);border-color:var(--ok-line);background:var(--ok-soft)}
 .og-step.now{color:var(--ink,#111);border-color:var(--ink,#111);font-weight:600}
+.og-next{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:8px 0 4px;padding:12px 14px;border-radius:12px;background:var(--ok-soft);border:1px solid var(--ok-line)}
+.og-next p{flex:1 1 240px;margin:0;font-size:14px}.og-next p b{display:block;font-size:12px;color:var(--ok);margin-bottom:1px}
+.og-tip{display:inline}.og-tip summary{display:inline-grid;place-items:center;width:18px;height:18px;margin-left:2px;border:1px solid var(--line);border-radius:50%;font-size:11px;font-weight:600;cursor:pointer;list-style:none;vertical-align:middle}.og-tip summary::-webkit-details-marker{display:none}.og-tip[open] summary{margin-right:6px}
+.og-msg.og-err{font-size:13.5px;font-weight:600;margin-top:6px}
 .og-spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ogspin .8s linear infinite;vertical-align:-2px}
 @keyframes ogspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.og-spin{animation:none}}
@@ -83,8 +87,8 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
 
   // new views, after Manage programs
   const NEW_VIEWS = {
-    jury: head('<a href="#studio-manage">Studio</a> / Jury panel', 'AI jury', 'panel', 'Five judge agents score a submission on your rubric, debate one round, and a chair writes the consensus with the dissent kept. It is a first pass: you make the final call.') + '<div id="og-jury"></div>',
-    challenges: head('Bridge Match / Client', 'My', 'challenges', 'Post a problem. The agents write the brief, find experts and companies with evidence, send your invitations and compare the bids. You approve every step.') + '<div id="og-ch"></div>',
+    jury: head('<a href="#studio-manage">Studio</a> / Jury panel', 'AI jury', 'panel', 'Five AI judges score first. You decide.') + '<div id="og-jury"></div>',
+    challenges: head('Bridge Match / Client', 'My', 'challenges', 'Post a problem. AI finds who can solve it.') + '<div id="og-ch"></div>',
   };
   const anchor = $('#view-studio-manage');
   Object.entries(NEW_VIEWS).reverse().forEach(([v, html]) => {
@@ -136,7 +140,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
           <input class="text-input" id="og-plan-text" maxlength="500" placeholder="e.g. A 6-week AI for Melaka tourism challenge for UTeM students" aria-label="Your program in one line">
           <button class="btn primary" id="og-plan-go" type="submit">Generate the program</button>
         </form>
-        <p class="og-note">The program designer writes the plan, milestones, a judging rubric, poster copy and outreach in English and Bahasa Malaysia, grounded on past Malaysian hackathons. It never invents dates, prizes or sponsors: those stay as [placeholders] for you.</p>
+        <div class="og-note">AI writes the plan. You add dates and prizes. <details class="og-tip"><summary aria-label="More about this">?</summary>You get a plan, milestones, a judging rubric, poster text and outreach in English and Bahasa Malaysia. Dates, prizes and sponsors stay as [placeholders].</details></div>
         <p class="og-msg" id="og-plan-msg"></p>
         ${past.length ? `<div class="og-list"><span class="og-note">Your recent drafts</span>${past.map(p => `<button type="button" class="og-row${p.id === S.planId ? ' on' : ''}" data-plan="${p.id}"><div><b>${esc(p.program_name || p.brief)}</b><small>${when(p.created_at)}${p.program_id ? ' · draft program created' : ''}</small></div>${pill(p.status, p.status === 'ready' ? 'ok' : p.status === 'failed' ? 'bad' : 'warn')}</button>`).join('')}</div>` : ''}
       </div><div id="og-plan-out"></div>`;
@@ -440,7 +444,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const orgs = await soft(db().from('org_members').select('org_id,organisations(name)').eq('user_id', meId()));
     main.innerHTML = `<form class="card panel og-form" id="og-post">
       <h2 style="font-size:18px;margin:0">Post a problem</h2>
-      <p class="og-note" style="margin:0">Write it the way you would tell a colleague. The Scoper turns it into a brief; nothing is sent to anyone until you tick whom to invite.</p>
+      <p class="og-note" style="margin:0">Write it like you would tell a colleague. Nothing is sent yet.</p>
       <label class="field" style="margin:0">Title<input class="text-input" id="og-p-title" maxlength="140" required placeholder="e.g. Catch cracked chip packages on our line"></label>
       <label class="field" style="margin:0">The problem<textarea class="text-input" id="og-p-text" rows="5" maxlength="4000" required style="height:auto" placeholder="What happens today, what it costs you, what you have tried, what data you have."></textarea></label>
       <div class="two">
@@ -468,6 +472,22 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       } catch (x) { busy(b, false, 'Post and write the brief'); m.className = 'og-msg bad'; m.textContent = x.message; }
     };
   }
+  /** The one thing to do now: [what is true now, the button, the part of this page it belongs to, or a link]. A part that is a button is pressed, any other part is scrolled to. */
+  function nextStep(c, cands, props, eng, ref) {
+    const bids = props.filter(p => p.status === 'submitted').length, room = 'challenge.html?ch=' + encodeURIComponent(ref);
+    switch (c.status) {
+      case 'draft': return ['Your problem is saved', 'Write the brief', '[data-step="brief"]'];
+      case 'briefed': return ['Your brief is ready', 'Find solvers', '[data-step="scout"]'];
+      case 'shortlisted': return cands.length ? [`${cands.length} solver${cands.length === 1 ? '' : 's'} found`, 'Choose solvers', '#og-short'] : ['Nobody fits yet', 'Search again', '[data-step="scout"]'];
+      case 'invited': return ['Waiting for bids'];
+      case 'receiving': return bids ? [`${bids} bid${bids === 1 ? ' is' : 's are'} in`, 'Compare bids', '[data-step="compare"]'] : ['Waiting for bids'];
+      case 'selecting': return ['Bids compared', 'Open Bid Room', null, room];
+      case 'negotiating': return ['Counter-offer sent', 'Open Bid Room', null, room];
+      case 'engaged': return eng.length ? ['Solver picked', 'See project plan', '#og-eng'] : null;
+    }
+    return null;
+  }
+  const nextHtml = n => !n ? '' : `<div class="og-next"><p><b>Next step</b>${n[0]}</p>${n[3] ? `<a class="btn primary sm" href="${n[3]}" target="_blank" rel="noopener">${n[1]}</a>` : n[2] ? `<button class="btn primary sm" type="button" id="og-next-go">${n[1]}</button>` : ''}</div>`;
   async function challengeDetail() {
     const main = $('#og-ch-main'); if (!main) return;
     const id = S.ch.id;
@@ -492,10 +512,12 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const nameOf = k => k.solver_type === 'expert' ? ((k.experts && k.experts.name) || 'Expert') : ((k.partners && k.partners.company) || 'Company');
     const inv = k => [].concat(k.invitations || [])[0] || null;
     const ref = c.code || c.id;
+    const next = first || work ? null : nextStep(c, cands, props, eng, ref);
     main.innerHTML = `<section class="card panel og-sec">
         <h3>${esc(c.title)} ${open.prog ? pill('open to students', 'ok') : pill(c.status, work ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</h3>
         <p class="og-note">${[c.code || 'New challenge', c.budget_band || 'budget not set', c.location_state, c.deadline && 'needed by ' + day(c.deadline), c.confidentiality === 'public' ? 'public' : open.prog ? 'students read only the text you approved' : 'invited solvers only'].filter(Boolean).map(esc).join(' · ')}</p>
         <div class="og-steps" aria-label="Bridge Match steps">${flow.map((f, i) => `<span class="og-step ${i < now ? 'done' : i === now ? 'now' : ''}">${f[0]}</span>`).join('')}</div>
+        ${nextHtml(next)}
         ${work ? `<p class="og-msg"><span class="og-spin"></span> ${work} This page updates by itself.</p>` : ''}
         <details><summary class="og-note" style="cursor:pointer">Your problem as you wrote it</summary><p style="white-space:pre-wrap;margin-top:8px">${esc(c.problem_text)}</p></details>
         <p class="og-msg" id="og-c-msg"></p>
@@ -507,6 +529,11 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       ${bidsHtml(c, cands, props, nameOf, ref)}
       ${eng.length ? engHtml(eng[0]) : ''}`;
     wireDetail(c, cands, brief);
+    const goNext = $('#og-next-go');
+    if (goNext) goNext.onclick = () => { const t = main.querySelector(next[2]); if (!t) return;
+      if (t.matches('button')) { goNext.disabled = true; t.dataset.next = 1; t.click(); return; }
+      t.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+      const f = t.querySelector('input:not(:disabled),button'); if (f) f.focus({ preventScroll: true }); };
     wireOpen(c, open);
     if (document.body.dataset.view !== 'challenges') return;
     if (work) later(async () => { await renderChallenges(); }, 5000);
@@ -545,7 +572,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       ${cands.length ? `<p class="og-note">${cands.map(k => `${esc(nameOf(k))} ${k.score ?? '–'}/100`).join(' · ')}</p>` : ''}</div></details></section>`;
   }
   function shortHtml(c, cands, nameOf, inv) {
-    if (!cands.length) return c.status === 'shortlisted' ? `<section class="card panel og-sec" id="og-short" style="margin-top:12px"><h3>Shortlist</h3><p class="og-note">The Matchmaker found nobody who fits yet. Rewrite the brief or try again.</p></section>` : '';
+    if (!cands.length) return c.status === 'shortlisted' ? `<section class="card panel og-sec" id="og-short" style="margin-top:12px;scroll-margin-top:110px"><h3>Shortlist</h3><p class="og-note">The Matchmaker found nobody who fits yet. Rewrite the brief or try again.</p></section>` : '';
     const pickable = ['shortlisted', 'invited', 'receiving'].includes(c.status);
     const track = S.ch.ticks.track || (c.selected_track !== 'open' && c.selected_track) || 'research';
     const group = t => cands.filter(k => k.solver_type === (t === 'research' ? 'expert' : 'partner'));
@@ -559,13 +586,13 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
         <div style="flex:1"><b>${esc(nameOf(k))} <span class="og-note">· ${k.score ?? '–'}/100</span></b><small>${esc(org)}</small>
           <small>Topic ${k.fit_topic ?? '–'} · industry ${k.fit_industry ?? '–'} · recent ${k.fit_recent ?? '–'} · impact ${k.fit_impact ?? '–'} · capacity ${k.fit_capacity ?? '–'}</small>
           ${k.evidence ? `<small style="color:inherit">${esc(k.evidence)}</small>` : ''}${k.risks ? `<small>Risk: ${esc(k.risks)}</small>` : ''}</div>${out ? pill('public record · not joined') : invState(i)}</label>`; };
-    return `<section class="card panel og-sec" id="og-short" style="margin-top:12px">
+    return `<section class="card panel og-sec" id="og-short" style="margin-top:12px;scroll-margin-top:110px">
       <h3>Shortlist ${pill('by the Matchmaker')}</h3>
       ${pickable ? `<div class="og-acts" role="radiogroup" aria-label="Route"><label><input type="radio" name="og-track" value="research" ${track === 'research' ? 'checked' : ''}> Research: ${group('research').length} experts</label>
         <label><input type="radio" name="og-track" value="partner" ${track === 'partner' ? 'checked' : ''}> Partner: ${group('partner').length} companies</label></div>` : ''}
       <div class="og-list">${(pickable ? group(track) : cands).map(row).join('') || '<p class="og-note">Nobody on this route.</p>'}</div>
-      ${pickable ? `<div class="og-acts"><button class="btn primary" data-step="invite">Invite the ticked ${track === 'research' ? 'experts' : 'companies'}</button><span class="og-note">The Guardian skips anyone who opted out or was invited in the last week; the Messenger writes each email.</span></div>
-      ${group(track).some(k => notJoined(k) && !inv(k)) ? '<p class="og-note">“Not joined” means the profile was made from public records. We show the match, but we do not write to them until they claim it.</p>' : ''}` : ''}
+      ${pickable ? `<div class="og-acts"><button class="btn primary" data-step="invite">Invite the ticked ${track === 'research' ? 'experts' : 'companies'}</button><div class="og-note">AI writes each email. <details class="og-tip"><summary aria-label="More about this">?</summary>Anyone who opted out, or was invited in the last week, is skipped.</details></div></div>
+      ${group(track).some(k => notJoined(k) && !inv(k)) ? '<div class="og-note">“Not joined” people cannot be invited yet. <details class="og-tip"><summary aria-label="More about this">?</summary>Their profile comes from public records. We do not write to them until they claim it.</details></div>' : ''}` : ''}
     </section>`;
   }
   function askedHtml(c, cands, asked, nameOf, ref) {
@@ -588,7 +615,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       <div class="og-acts">${canCompare ? '<button class="btn primary" data-step="compare">Compare the bids</button>' : ''}
         <a class="btn ghost" href="challenge.html?ch=${encodeURIComponent(ref)}" target="_blank" rel="noopener">Open the Bid Room to counter or select</a>
         <a class="btn ghost" href="live.html?ch=${encodeURIComponent(ref)}" target="_blank" rel="noopener">Live agent view</a></div>
-      <p class="og-note">Selecting a solver is yours alone: the Bid Room asks you to tap twice, and then the Project Planner writes the milestones.</p>
+      <div class="og-note">Only you can pick a solver. <details class="og-tip"><summary aria-label="More about this">?</summary>You pick in the Bid Room, with two taps. Then the Project Planner writes the milestones.</details></div>
     </section>`;
   }
   /* ---- the Open route: nobody fits, so students get the problem ---- */
@@ -685,7 +712,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   }
   function engHtml(g) {
     const ms = Array.isArray(g.milestones) ? g.milestones : [];
-    return `<section class="card panel og-sec" style="margin-top:12px">
+    return `<section class="card panel og-sec" id="og-eng" style="margin-top:12px;scroll-margin-top:110px">
       <h3>Project ${pill(g.status, g.status === 'active' ? 'ok' : '')}</h3>
       <p><b>${esc(g.solver_name || '')}</b> · ${esc(g.agreement_type || '')} · ${day(g.start_date)} → ${day(g.end_date)}</p>
       ${ms.length ? `<ol style="margin:0;padding-left:18px;font-size:13.5px">${ms.map(m => `<li>${typeof m === 'string' ? esc(m) : `${m.week ? `<b>Week ${esc(m.week)}</b> · ` : ''}${esc(m.title || m.name || '')}${m.description ? `<br><span class="og-note">${esc(m.description)}</span>` : ''}`}</li>`).join('')}</ol>` : '<p class="og-note">The Project Planner is writing the milestones.</p>'}
@@ -694,7 +721,13 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   function wireDetail(c, cands) {
     const main = $('#og-ch-main'), msg = () => $('#og-c-msg');
     if (S.onChallenge) S.onChallenge(c, main, cands);   // the price talks (host-tools.js), the partner hunt (hunt.js)
-    const fail = e => { const m = msg(); if (m) { m.className = 'og-msg bad'; m.textContent = e.message; } };
+    const fail = (e, b) => {   // next to the button that was pressed: the top of this long page is out of sight
+      const row = b && !b.dataset.next && b.closest('.og-acts'), again = $('#og-next-go');
+      if (b) delete b.dataset.next;
+      if (again) again.disabled = false;
+      let m = row ? row.nextElementSibling : msg();
+      if (row && !(m && m.matches('.og-err'))) { m = document.createElement('p'); m.setAttribute('role', 'alert'); row.after(m); }
+      if (m) { m.className = 'og-msg bad' + (row ? ' og-err' : ''); m.textContent = e.message; } };
     main.querySelectorAll('input[name="og-track"]').forEach(r => r.onchange = () => { S.ch.ticks = { track: r.value }; challengeDetail(); });
     main.querySelectorAll('[data-tick]').forEach(t => t.onchange = () => { S.ch.ticks[t.dataset.tick] = t.checked; });
     main.querySelectorAll('[data-step]').forEach(b => b.onclick = async () => {
@@ -708,13 +741,13 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
           const track = (main.querySelector('input[name="og-track"]:checked') || {}).value || 'research';
           const type = track === 'research' ? 'expert' : 'partner';
           const picks = cands.filter(k => k.solver_type === type && S.ch.ticks[k.id] && !([].concat(k.invitations || [])[0] || {}).sent_at).map(k => k.id);
-          if (!picks.length) throw new Error('Tick at least one solver who has not been invited yet.');
+          if (!picks.length) throw new Error('Tick someone first.');
           const n = await q(db().rpc('challenge_invite', { p_ch: c.id, p_track: track, p_candidates: picks }), 'Invite');
           S.ch.ticks = { track };
           toast(`${n} invitation${n === 1 ? '' : 's'} going out after the Guardian check`);
         }
         await renderChallenges();
-      } catch (e) { busy(b, false, label); fail(e); }
+      } catch (e) { busy(b, false, label); fail(e, b); }
     });
   }
 

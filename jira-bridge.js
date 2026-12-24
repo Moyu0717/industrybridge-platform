@@ -64,7 +64,7 @@
   const view = document.createElement('section'); view.className = 'view'; view.id = 'view-jira'; view.hidden = true;
   view.innerHTML = `<div class="wrap"><header class="phead"><div class="phead-main"><span class="eyebrow"><span>Bridge Match / Jira bridge</span></span>
     <h1 class="page-title"><span class="soft">Your problem stays</span> in your Jira</h1>
-    <p class="page-sub">Add one label to a work item. The agents write the brief and find experts and companies here; everything they find comes back as a comment on the same work item.</p></div></header><div id="jb"></div></div>`;
+    <p class="page-sub">Add one label in Jira. The answers come back as comments.</p></div></header><div id="jb"></div></div>`;
   $('#view-challenges').after(view);
   VIEWS.push('jira'); VIEW_ROLES.jira = ['client'];
   const nav = $('.mainnav'), a = document.createElement('a');
