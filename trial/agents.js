@@ -2563,11 +2563,8 @@ function planForBid(bid, market, l) {
     const max = Math.min(l.max, bid);
     return { move: "down", room: { ...l, target: Math.min(l.target, max), max }, why: bid > market.high ? "Above market price" : "Above what the company planned" };
   }
-  if (bid < market.low) return { move: "up", ask: Math.ceil(market.low / 500) * 500, why: "Below market price" };
   if (bid > mid) return { move: "down", room: { ...l, target: bid * (1 - 2 * FAIR_STEP), max: bid }, why: "In the upper half of the market price" };
-  const ask2 = Math.min(round500(bid * (1 + FAIR_STEP)), round500(mid));
-  if (ask2 > bid) return { move: "up", ask: ask2, why: "In the lower half of the market price" };
-  return { move: "none" };
+  return { move: "keep", why: bid < market.low ? "already below the market price" : "already in the lower half of the market price" };
 }
 var STOP = /* @__PURE__ */ new Set(["the", "and", "for", "with", "our", "from", "that", "this", "into", "need", "help", "per", "are", "can"]);
 function topicFits(topics, text) {
@@ -2678,18 +2675,13 @@ var negotiator = {
       const plan = sealed ? planForBid(sealed, marketOf(ch), lim) : null;
       const room = plan?.move === "down" ? plan.room : lim;
       if (sealed && !live("solver")) {
-        const r = await offer("solver", sealed, "The price of my owner's sealed bid.", void 0, Number(bid.weeks) || void 0);
+        const r = await offer("solver", sealed, `The price of my owner's sealed bid.${plan?.move === "keep" ? ` It stays: ${plan.why}.` : ""}`, void 0, Number(bid.weeks) || void 0);
         await log2(ctx, chId, who, r.ok ? `${name}'s agent starts from the sealed bid, RM ${sealed.toLocaleString("en-MY")}.` : `${name}'s agent could not open an offer (${r.reason ?? r.status}).`);
         t = await thread();
         if (!r.ok) {
           results.push({ solver: name, done: "no opening" });
           continue;
         }
-      }
-      if (plan?.move === "up" && t.filter((o) => o.status !== "refused").length === 1 && Number(live("solver").price_rm) === sealed) {
-        const r = await offer("solver", plan.ask, `${plan.why}, raised to ${rmText(plan.ask)}.`, void 0, Number(bid.weeks) || void 0);
-        await log2(ctx, chId, who, r.ok ? `${plan.why}: ${name}'s agent asks for ${rmText(plan.ask)}.` : `${name}'s agent keeps the bid.`);
-        t = await thread();
       }
       if (!live("solver")) {
         let scope = "Scope to be agreed with the company.", note = "Opening offer from my owner's agent.", weeks = 8;
@@ -2737,7 +2729,7 @@ var negotiator = {
           break;
         }
         await log2(ctx, chId, "procurement", `Counter ${counters} to ${name}: RM ${c.toLocaleString("en-MY")}.`);
-        const reply = plan?.move === "up" ? null : solverReply(lastSolver, c);
+        const reply = plan?.move === "keep" ? null : solverReply(lastSolver, c);
         if (reply === null) {
           outcome = "solver should accept";
           await log2(ctx, chId, who, `${name}'s agent recommends that its owner accepts RM ${c.toLocaleString("en-MY")}.`);

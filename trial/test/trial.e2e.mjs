@@ -230,10 +230,10 @@ if (LIVE) {
   v = await visitor(); page = v.page;
   await v.pick('company', '#pt-card');
   await page.click('#pt-form [type=submit]');
-  await page.waitForSelector('#of-body .thread >> text=raised to RM', { timeout: 40000 });
+  await page.waitForSelector('#of-body .thread >> text=It stays: already', { timeout: 40000 });
   ok('price talks: nobody waits for a real person or company', !await page.locator('#of-body .thread:has-text("Universiti")').count() && await page.locator('#of-body .thread').count() >= 3);
   await page.waitForSelector('.tr-bar >> text=Only you can accept one', { timeout: 30000 });
-  ok('price talks: a low bid goes up, a high one goes down, and the page says why', /raised to RM/.test(await page.innerText('#of-body')) && /asking for RM/.test(await page.innerText('#of-body')));
+  ok('price talks: a low bid stays, a high one goes down, and the page says why', /It stays: already/.test(await page.innerText('#of-body')) && /asking for RM/.test(await page.innerText('#of-body')) && !/raised to RM/.test(await page.innerText('#of-body')));
   // the agents are done: offers wait, or a solver (a person too) has said yes
   if (!await page.locator('.pill.accepted').count()) { page.once('dialog', d => d.accept()); await page.locator('#of-body [data-accept]').first().click(); }
   ok('price talks: a person accepts, no agent does', await page.waitForSelector('.pill.accepted', { timeout: 30000 }).then(() => true, () => false));
