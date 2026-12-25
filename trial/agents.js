@@ -1056,7 +1056,8 @@ var JURY = {
 };
 var EMBED_CHAIN = [
   { provider: "gemini", model: "gemini-embedding-001", dims: 768, column: "embedding", rpm: 100, rpd: 1e3 },
-  { provider: "ilmu", model: "bge-m3", dims: 1024, column: "embedding_bge" }
+  { provider: "ilmu", model: "bge-m3", dims: 1024, column: "embedding_bge" },
+  { provider: "cloudflare", model: "@cf/baai/bge-m3", dims: 1024, column: "embedding_bge" }
 ];
 var ROUTER = {
   timeoutMs: 2e4,

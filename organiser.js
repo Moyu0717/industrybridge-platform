@@ -458,6 +458,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   async function postForm(c) {
     const main = $('#og-ch-main'), GO = c ? 'Save and rewrite the brief' : 'Post and write the brief';
     const orgs = await soft(db().from('org_members').select('org_id,organisations(name)').eq('user_id', meId()));
+    if (!main.isConnected) return;   // the page was drawn again meanwhile (right after registering): that one has its own form
     main.innerHTML = `<form class="card panel og-form" id="og-post">
       <h2 style="font-size:18px;margin:0">${c ? 'Edit your problem' : 'Post a problem'}</h2>
       <p class="og-note" style="margin:0">${c ? 'Nobody was invited yet. The AI writes a new brief after you save.' : 'Write it like you would tell a colleague. Nothing is sent yet.'}</p>
