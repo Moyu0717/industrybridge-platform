@@ -76,6 +76,7 @@ The trial needs no sign-up. It uses made-up people and sample data, stays in you
 | Funding Writer | Drafts the application for a government scheme from the brief and one bid. Who qualifies, the dates and the money are plain code (`_shared/funding.js`), not AI |
 | Program Designer | One line to a hackathon: plan, milestones, rubric, poster text and outreach in English and Malay |
 | Jury | Five judges score alone, debate one round, and a chair writes the consensus and keeps the dissent |
+| Event Scout | Searches the web for competitions that students can join and reads each page. A find waits in the review queue: nothing is published until an admin says yes |
 | Team Builder, Negotiators, Poster Designer, Red-team Auditor | Balanced student teams, price talks within limits, posters, attacks on our own agents |
 
 ### The models
@@ -128,6 +129,13 @@ We enter the **Open Innovation** track: the project joins industry, research and
 - **Government funding**: rules for nine Malaysian schemes with a link to each official page, a check for every bid, and an agent that drafts the application
 - **One sign-in and a registration form**: a new account says who it is and picks a role before the site opens. Nobody can pick admin, and the database enforces that
 - Invitations and an admin overview from real rows, asking an admin for a role, applying as a mentor, claiming a competition, and an email when a new competition opens
+- **Event Scout**: an agent that looks for student competitions on the web and puts them in an admin's review queue
+- **The project after the choice**: the solver reports a milestone, the company accepts it or sends it back, then ends the project, and both sides rate each other
+- **Certificates**: an organiser issues them from Manage programs, and the student finds them under My programs
+- A company can edit or delete a problem before the first invitation, move the last day for bids, or close it
+- Price talks that say why a price moves. The solver's agent never asks for more than the sealed bid; only the solver can. A price that a person accepts becomes the bid price
+- A step that fails three times goes back, so its owner can try again
+- Thirty painted poster backgrounds, and a shorter, clearer path through a company's problem
 - Search by meaning for confidential problems, quotas for Jira sites, notifications worked out from real rows, and repairs to the student, mentor and organiser pages and the phone layout
 
 **Existed before**
@@ -142,10 +150,10 @@ AI coding assistants helped us write code. The ideas, choices and testing are ou
 
 Every push runs all of this ([workflow](.github/workflows/tests.yml)):
 
-- 139 tests of the agents, the router and the bridge
+- 152 tests of the agents, the router and the bridge
 - more than 600 checks of the migrations and access rules on an in-memory Postgres
 - 75 tests of the Jira app
-- 105 checks of the trial, plus browser tests that play all seven sides, the Jira comments, the search for a company on the web, and a phone
+- 111 checks of the trial, plus browser tests that play all seven sides, the Jira comments, the search for a company on the web, and a phone
 - a browser test of signing in and registering, against a stand-in server
 - browser tests of the agents page, including a hostile partner that must get nothing
 
