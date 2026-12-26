@@ -35,6 +35,7 @@ async function play(name, viewport) {
     ok('and so does the page behind the comment', await behind.locator('#jopen button:has-text("Let the agents look on the web")').count() === 1); await behind.close();
     /* ---- the crew at work ---- */
     await page.locator('.tr-next a').click(); await page.waitForSelector('#hu-go');
+    ok('the bar brings that button into view', await page.waitForFunction(() => { const r = document.activeElement.getBoundingClientRect(); return document.activeElement.id === 'hu-go' && r.top > 60 && r.bottom < innerHeight; }, null, { timeout: 6000 }).then(() => true, () => false));
     ok('the search stands right under the problem', await page.evaluate(() => [...document.querySelectorAll('#og-ch-main section')].findIndex(s => s.id === 'hu-card')) === 1); await shot();
     ok('its status says that nobody fits yet', /nobody fits yet/i.test(await page.textContent('#og-ch-main h3')) && /Nobody fits yet/.test(await page.textContent('.og-next')), await page.textContent('.og-next'));
     await page.click('#hu-go'); await page.waitForSelector('#hu-card .hu-crew');
