@@ -109,7 +109,8 @@
     programs.splice(0, programs.length, ...S.progs);
     WORKSHOPS.splice(0, WORKSHOPS.length);
     ALL.splice(0, ALL.length, ...S.progs);
-    if (lib.length) HACKATHON_ARCHIVE.splice(0, HACKATHON_ARCHIVE.length, ...lib.map(a => libRow(a, spEv)));
+    // the archive promises real events with a public source, 2024 to 2026: sample programs and older events stay out
+    if (lib.length) HACKATHON_ARCHIVE.splice(0, HACKATHON_ARCHIVE.length, ...lib.filter(a => a.source_url).map(a => libRow(a, spEv)).filter(a => a.year >= 2024));
     PEOPLE.student.name = myName();
     S.on = true;
   }

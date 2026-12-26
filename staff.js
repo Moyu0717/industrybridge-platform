@@ -119,7 +119,8 @@
     T.lib = true;
     const [lib, spEv] = await Promise.all([soft(db().from('hackathon_library').select('*')), soft(db().from('sponsor_events').select('hackathon_id, sponsors(name)'))]);
     if (!lib.length) { T.lib = false; return; }
-    HACKATHON_ARCHIVE.splice(0, HACKATHON_ARCHIVE.length, ...lib.map(a => libRow(a, spEv)));
+    // these pages promise real events with a public source, 2024 to 2026: sample programs and older events stay out
+    HACKATHON_ARCHIVE.splice(0, HACKATHON_ARCHIVE.length, ...lib.filter(a => a.source_url).map(a => libRow(a, spEv)).filter(a => a.year >= 2024));
     try { renderCards(); } catch (e) { console.warn(e); }
     try { renderSponsors(); } catch (e) { console.warn(e); }
   }
