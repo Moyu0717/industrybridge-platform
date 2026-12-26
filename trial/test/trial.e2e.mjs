@@ -158,6 +158,9 @@ if (LIVE) {
   await page.locator('[data-plan]').first().click(); await page.click('#og-plan-create', { timeout: 15000 });
   await page.waitForSelector('text=Your draft is created', { timeout: 15000 });
   ok('organiser: the saved plan becomes a draft program', true);
+  await v.go('sponsors', '#sp-note a'); await page.waitForFunction(() => HACKATHON_ARCHIVE.length < 20);   // the rows of the database are in
+  const past = await page.evaluate(() => HACKATHON_ARCHIVE.filter(a => !a.src || a.year < 2024 || /demo/i.test(a.title)).map(a => a.title));
+  ok('organiser: the sponsor numbers count only real events from 2024 on', !past.length, past.join());
   const title = 'Campus Canteen Zero Waste Hack';
   await v.go('studio-design', `#details >> text=${title}`);
   await page.click('#publish-btn');
@@ -324,6 +327,8 @@ if (LIVE) {
   ok(`${kind}: accepting it ends in a project`, await page.waitForSelector("text=You've been selected", { timeout: 40000 }).then(() => true, () => false));
   await page.goto(BASE + 'index.html#bridge-inbox'); await page.click('.inv a.btn.primary');
   if (await page.locator('#ndaok').count()) { await page.check('#ndaok'); await page.click('#ndaAccept'); }
+  await page.waitForSelector('.why');
+  ok(`${kind}: a match score is shown only when there is one`, await page.locator('.why .score').count() === (kind === 'expert' ? 1 : 0));
   await page.fill('#qtext', 'Can we see ten of the images first?'); await page.click('#qsend');
   ok(`${kind}: the company answers a question`, await page.waitForSelector('#qa >> text=Good question', { timeout: 20000 }).then(() => true, () => false));
   await page.click('#yes');

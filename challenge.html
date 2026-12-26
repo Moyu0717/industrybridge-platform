@@ -106,12 +106,12 @@ function sHero(){
 }
 function whyYou(){
   const cd=D.cand;if(!cd)return '';
-  const exp=cd.solver_type!=='Partner';
+  const exp=cd.solver_type!=='Partner',scored=cd.score!=null&&cd.score!=='';   // somebody the company added has no score
   const parts=[['Topic',cd.fit_topic],['Industry',cd.fit_industry],['Recent work',cd.fit_recent],['Impact',cd.fit_impact],['Capacity',cd.fit_capacity]].filter(x=>x[1]!==''&&x[1]!=null);   // each out of 100
-  return `<section class="box"><h2>Why you</h2><div class="why"><div class="score" style="background:${COL(cd.solver_type)};color:${exp?'var(--bg)':'#fff'}"><small>MATCH</small><b>${esc(num(cd.score))}</b><small>/ 100</small></div>
+  return `<section class="box"><h2>Why you</h2><div class="why"${scored?'':' style="grid-template-columns:1fr"'}>${scored?`<div class="score" style="background:${COL(cd.solver_type)};color:${exp?'var(--bg)':'#fff'}"><small>MATCH</small><b>${esc(num(cd.score))}</b><small>/ 100</small></div>`:''}
   <div><p style="margin-top:0"><b>${esc(cd.solver_name)}</b><br><span class="note">${esc(cd.org)}</span></p><p>${esc(cd.evidence)}</p></div></div>
   <div class="bars">${parts.map(([l,v])=>`<div class="fit">${l}<span>${num(v)}/100</span><div class="bar"><i style="width:${Math.min(100,num(v))}%;background:${exp?'var(--ink)':'var(--lime)'}"></i></div></div>`).join('')}</div>
-  <p class="note" style="margin-top:12px">Scored by the Matchmaker agent from your public papers, grants and projects. Topic counts most in the match. A person at the company chose to invite you.</p></section>`;
+  <p class="note" style="margin-top:12px">${scored?'Scored by the Matchmaker agent from your public papers, grants and projects. Topic counts most in the match. ':''}A person at the company chose to invite you.</p></section>`;
 }
 function brief(){
   const c=D.challenge,li=v=>split(v).map(x=>`<li>${esc(x)}</li>`).join('');
