@@ -36,12 +36,15 @@ async function play(name, viewport) {
     /* ---- the crew at work ---- */
     await page.locator('.tr-next a').click(); await page.waitForSelector('#hu-go');
     ok('the search stands right under the problem', await page.evaluate(() => [...document.querySelectorAll('#og-ch-main section')].findIndex(s => s.id === 'hu-card')) === 1); await shot();
+    ok('its status says that nobody fits yet', /nobody fits yet/i.test(await page.textContent('#og-ch-main h3')) && /Nobody fits yet/.test(await page.textContent('.og-next')), await page.textContent('.og-next'));
     await page.click('#hu-go'); await page.waitForSelector('#hu-card .hu-crew');
+    ok('the next step says that the agents are searching', await page.waitForSelector('.og-next >> text=The agents are searching the web', { timeout: 10000 }).then(() => true, () => false));
     ok('six agents, one of them at work', await card().locator('.og-step').count() === 6 && await card().locator('.og-step.now').count() === 1);
     ok('companies show up while the crew works', await page.waitForSelector('#hu-card .og-row', { timeout: 60000 }).then(() => true, () => false)); await shot('#hu-card'); await fits('the crew');
     ok('the crew comes to an end', await done(), await card().innerText());
     /* ---- what it found ---- */
     const text = await card().innerText(), finds = await card().locator('.hu-find').count();
+    ok('the next step is to choose from what was found', await page.textContent('.og-next span') === `${finds} ${finds === 1 ? 'company' : 'companies'} found on the web` && await page.textContent('#og-next-go') === 'Choose companies' && /choose who to invite/i.test(await page.textContent('#og-ch-main h3')), await page.textContent('.og-next'));
     ok('real companies, marked as not joined, each with an objection', finds > 0 && (text.match(/not joined/gi) || []).length >= finds && (text.match(/Against it:/g) || []).length === finds, text.slice(0, 400));
     ok('it says what is kept of them, and that the trial sends nothing', /keep no email address or phone number/.test(text) && /In the trial nothing is sent/.test(text));
     ok('no email address and no phone number', !/[\w.]+@[\w-]+\.\w|\+60[\d -]{7,}/.test(await card().innerHTML()));

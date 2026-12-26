@@ -172,7 +172,7 @@
   const HOW = { live: 'live answer', recorded: 'recorded answer', rule: 'demo rule', note: '', busy: 'busy' };
   const NAMES = { scoper: 'Scoper', matchmaker: 'Matchmaker', guardian_messenger: 'Messenger', messenger: 'Messenger', proposal_analyst: 'Proposal Analyst', project_planner: 'Project Planner', program_designer: 'Program Designer', jury_panel: 'AI jury', jira_bridge: 'Jira bridge',
     procurement: 'Price agents', team_builder: 'Team builder', poster_designer: 'Art director', funding_writer: 'Funding Writer' };
-  const nameOf = a => NAMES[a.agent] || a.agent;
+  const nameOf = a => NAMES[a.agent] || String(a.agent || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
   const bar = {
     el: null, hold: 0,
     async next() {
@@ -192,7 +192,7 @@
     },
   };
   // absolute, because a page in a folder (poster/) shows the same line
-  const link = (href, text, tab) => `<a href="${/^(#|https?:)/.test(href) ? href : HERE + href}"${tab ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
+  const link = (href, text, tab, part) => `<a href="${/^(#|https?:)/.test(href) ? href : HERE + href}"${tab ? ' target="_blank" rel="noopener"' : ''}${part ? ` data-part="${esc(part)}"` : ''}>${text}</a>`;   // part: what to press there, brought into view
   const at = v => (onIndex() ? '' : HERE + 'index.html') + '#' + v;
   /** A link to one problem in My challenges: the page would otherwise open on the problem looked at last. */
   const toProblem = (id, text) => `<a href="${at('challenges')}" data-problem="${esc(id)}">${text}</a>`;
@@ -249,7 +249,7 @@
       const talks = more(true);
       if (talks) return talks;
       if (newest && newest.status === 'receiving') return `A bid is in. ${toProblem(newest.id, 'Open your problem')} and press Compare bids.`;
-      if (c.status === 'receiving') return `Three bids are in for CH001. ${toProblem(c.id, 'Open it')} and press Compare the bids.`;
+      if (c.status === 'receiving') return `Three bids are in for CH001. ${toProblem(c.id, 'Open it')} and press Compare bids.`;
       if (c.status === 'comparing') return 'The Proposal Analyst is reading the three bids.';
       if (c.status === 'selecting') return `Now bargain or pick a bid in the ${link(room, 'Bid Room')}, or let ${toProblem(c.id, 'the agents talk price')}.`;
       if (c.status === 'negotiating') return `The solver answers your counter-offer in the ${link(room, 'Bid Room')}. Then accept a bid.`;
@@ -263,7 +263,7 @@
       const mine = t.ai_plans.filter(p => p.brief && p.status === 'generating');
       if (mine.length) return 'The agents are writing your program, live. It takes about a minute.';
       if (t.jobs.some(j => j.kind === 'jury.panel' && ['queued', 'running'].includes(j.status))) return 'Five AI judges are scoring, then they debate one round.';
-      if (t.ai_plans.length <= 1 && !t.ai_plans.some(p => p.program_id)) return `Write one line in ${link(at('studio-plan'), 'Program plan')} and get a whole hackathon, or open the one already there.`;
+      if (t.ai_plans.length <= 1 && !t.ai_plans.some(p => p.program_id)) return `${link(at('studio-plan'), 'Write one line', false, '#view-studio-plan input')} and get a whole hackathon, or open the draft below it.`;
       if (t.programs.some(p => p.host_id === w.me && p.status === 'draft')) return `Your draft is ready. Add the dates in ${link(at('studio-design'), 'Design &amp; publish')} and publish it.`;
       if (!t.posters.length && t.programs.some(p => p.status === 'open' && t.ai_plans.some(a => a.program_id === p.id))) return more();
       if (t.ai_jury_reviews.length < 3) return `Next: the ${link(at('jury'), 'Jury panel')}. Ask the AI jury about an entry it has not read yet.`;
@@ -280,9 +280,21 @@
     const team = more(true);
     if (team) return team;
     const mine = t.team_members.filter(m => m.user_id === w.me && t.programs.some(p => p.id === m.program_id && p.status === 'open'));
-    if (mine.length < 2) return `Open “Halal Supply Chain Hack” in ${link(at('discover'), 'Discover')} and sign up.`;
+    const halal = t.programs.find(p => p.name === 'Halal Supply Chain Hack');
+    if (mine.length < 2) return `Open ${link(at(halal ? 'p-' + (halal.code || halal.id).toLowerCase() : 'discover'), '“Halal Supply Chain Hack”')} and sign up.`;
     if (!t.tasks.length) return `You are in. Add a first task in the ${link(at('planner'), 'Planner')}.`;
     return more() || `Look for people in the ${link(at('hall'), 'Meetup Hall')}.`;
+  }
+  /** The bar names something on the page it opens: bring that into view, also when the page is open already.
+   *  The page may still draw itself again after the click, so go on until the thing stays. */
+  async function show(part) {
+    let at = null, stays = 0;
+    for (let i = 0; i < 40 && stays < 8; i++) {
+      const el = [...document.querySelectorAll(part)].find(x => x.offsetParent && !x.disabled);
+      if (el && el === at) stays++;
+      else if (el) { at = el; stays = 0; el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }); }
+      await new Promise(r => setTimeout(r, 100));
+    }
   }
   /** The links in the bar that do more than open a page. */
   async function run(what) {
@@ -309,7 +321,15 @@
       <div class="tr-act"><button type="button" data-a="again">Start this side over</button><button type="button" data-a="leave">Leave the trial</button></div>`, 'What happened in this trial');
     d.querySelectorAll('[data-mail]').forEach(b => b.onclick = () => { const m = list[b.dataset.mail].mail; const x = document.createElement('div'); x.className = 'tr-mail'; x.textContent = `To: ${m.to}\nSubject: ${m.subject}\n\n${m.text}`; b.replaceWith(x); });
     d.querySelector('[data-a=again]').onclick = () => start(kind, null, true);
-    d.querySelector('[data-a=leave]').onclick = stop;
+    d.querySelector('[data-a=leave]').onclick = () => { d.close(); leave(); };
+  }
+
+  /** Leaving clears every side, so ask once. */
+  function leave() {
+    const d = dialog(`<h2>Leave the trial?</h2><p>What you did here will be cleared, on every side.</p>
+      <div class="tr-act"><button type="button" data-a="stay">Stay</button><button type="button" data-a="go">Leave</button></div>`, 'Leave the trial');
+    d.querySelector('[data-a=stay]').onclick = () => d.close();
+    d.querySelector('[data-a=go]').onclick = stop;
   }
 
   function mount() {
@@ -327,13 +347,14 @@
     const el = bar.el = document.createElement('div');
     el.className = 'tr-bar'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Trial');
     el.innerHTML = `<span class="tr-tag">Trial<span> · ${PEOPLE[kind].label}</span></span><span class="tr-next" aria-live="polite">Loading the sample…</span><button type="button" data-t="log">What happened</button><button type="button" data-t="switch">Switch</button><button type="button" data-t="leave">Leave</button>`;
-    el.querySelector('.tr-next').addEventListener('click', e => { const a = e.target.closest('[data-do],[data-problem]'); if (!a) return;
+    el.querySelector('.tr-next').addEventListener('click', e => { const a = e.target.closest('[data-do],[data-problem],[data-part]'); if (!a) return;
+      if (a.dataset.part) { if (onIndex() && a.hash === location.hash) e.preventDefault(); return show(a.dataset.part); }
       if (a.dataset.do) { e.preventDefault(); return run(a.dataset.do); }
       try { sessionStorage.setItem('ib-open-ch', a.dataset.problem); sessionStorage.setItem('ib-open-show', '1'); } catch (err) {}
       if (onIndex() && location.hash === '#challenges') { e.preventDefault(); dispatchEvent(new Event('hashchange')); } });   // already on the page: draw it again
     el.querySelector('[data-t=log]').onclick = log;
     el.querySelector('[data-t=switch]').onclick = choose;
-    el.querySelector('[data-t=leave]').onclick = stop;
+    el.querySelector('[data-t=leave]').onclick = leave;
     document.body.appendChild(el);
     const room = () => { document.body.style.paddingBottom = el.offsetHeight + 'px'; document.documentElement.style.setProperty('--trial-bar', el.offsetHeight + 'px'); };
     room(); addEventListener('resize', room);

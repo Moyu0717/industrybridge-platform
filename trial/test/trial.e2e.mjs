@@ -60,7 +60,7 @@ if (LIVE) {
   const v = await visitor();
   await v.pick(1, '[data-step=compare]');
   await post(v.page);
-  await v.page.waitForSelector('text=by the Scoper', { timeout: 150000 }).catch(() => {});
+  await v.page.waitForSelector('text=written by AI: Scoper', { timeout: 150000 }).catch(() => {});
   await v.page.click('[data-t=log]');
   const log = await v.page.textContent('dialog.tr-dlg');
   ok('a new problem gets a live brief', /live answer from/.test(log), log.slice(0, 600));
@@ -133,18 +133,20 @@ if (LIVE) {
   await v.shot('jira');
   await page.goto(BASE + 'index.html#challenges'); await page.waitForSelector('#og-ch-new');
   await post(page);
-  await page.waitForSelector('text=by the Scoper', { timeout: 40000 });
+  await page.waitForSelector('text=written by AI: Scoper', { timeout: 40000 });
   ok('company: a new problem is answered by the model router', v.seen.model > 0);
   let bad = await v.menu(); ok('company: every page in the menu works', !bad, bad);
   ok('company: nothing else left the page', !v.seen.other.length, v.seen.other.join('\n'));
   ok('company: no page error', !v.seen.errors.length, v.seen.errors.join('\n'));
-  await page.click('[data-t=leave]'); await page.waitForSelector('#trial-slot button');
+  await page.click('[data-t=leave]'); await page.click('dialog.tr-dlg [data-a=stay]');
+  ok('leaving asks first', await page.locator('.tr-bar').count() === 1 && !await page.locator('dialog.tr-dlg[open]').count());
+  await page.click('[data-t=leave]'); await page.click('dialog.tr-dlg [data-a=go]'); await page.waitForSelector('#trial-slot button');
   const kept = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ib-trial')));
   ok('leaving clears the trial', !kept.length && !await page.locator('.tr-bar').count(), kept.join());
   await v.done();
   // the models stop answering while solvers are searched: the page says so and offers the step again
   v = await visitor(undefined, (url, body) => /You are the Matchmaker/.test(JSON.stringify(body))); page = v.page;
-  await v.pick(1, '[data-step=compare]'); await post(page); await page.waitForSelector('text=by the Scoper', { timeout: 40000 });
+  await v.pick(1, '[data-step=compare]'); await post(page); await page.waitForSelector('text=written by AI: Scoper', { timeout: 40000 });
   await page.click('#og-next-go');
   ok('company: when the AI is busy the page says so and the button is still there', await page.waitForSelector('.og-next >> text=AI is busy, try again', { timeout: 60000 }).then(() => page.locator('#og-next-go:enabled:has-text("Find solvers")').count(), () => 0) === 1);
   await v.done();
@@ -155,6 +157,7 @@ if (LIVE) {
   /* ---- organiser ---- */
   v = await visitor(); page = v.page;
   await v.pick(3, '[data-plan]');
+  await page.click('.tr-next a'); ok('organiser: the bar goes to the line to write', await page.waitForFunction(() => document.activeElement.matches('#view-studio-plan input'), null, { timeout: 6000 }).then(() => true, () => false));
   await page.locator('[data-plan]').first().click(); await page.click('#og-plan-create', { timeout: 15000 });
   await page.waitForSelector('text=Your draft is created', { timeout: 15000 });
   ok('organiser: the saved plan becomes a draft program', true);
@@ -190,6 +193,7 @@ if (LIVE) {
   /* ---- student ---- */
   v = await visitor(); page = v.page;
   await v.pick(2, 'text=Find your next event');
+  await page.click('.tr-next a'); ok('student: the bar opens the hackathon itself', await page.waitForSelector('#ev-hero >> text=Halal Supply Chain Hack', { timeout: 6000 }).then(() => true, () => false));
   for (const [hash, text] of [['programs', 'Melaka Smart Factory AI Sprint'], ['leaderboard', 'Aina Sofea'], ['planner', 'Next submission']]) await v.go(hash, `text=${text} >> visible=true`);
   await v.go('programs', '[data-ws-open] >> visible=true'); await page.locator('[data-ws-open]:visible').first().click(); await page.waitForSelector('#ws-sub-few', { state: 'attached' }); ok('student: a team that is too small is told so', /at least 3 people. Your team has 1/.test(await page.textContent('#ws-sub-few')));
   await v.go('hall', 'text=Lobby >> visible=true');
@@ -351,6 +355,7 @@ if (LIVE) {
   /* ---- mentor ---- */
   v = await visitor(); page = v.page;
   await v.pick('mentor', '[data-md-inv]');
+  await page.click('.tr-next a'); ok('mentor: the bar brings the button into view', await page.waitForFunction(() => document.activeElement.matches('[data-md-inv][data-to=accepted]'), null, { timeout: 6000 }).then(() => true, () => false));
   await page.click('[data-md-inv][data-to=accepted]'); await page.waitForSelector('[data-md-inv]', { state: 'detached' });
   await page.click('[data-md-review] >> text=Give feedback'); await page.fill('#fb-text', 'Try it for one week with a real kopitiam before you add features.'); await page.click('#fb-form [type=submit]');
   await page.waitForSelector('#fb-form', { state: 'hidden' });

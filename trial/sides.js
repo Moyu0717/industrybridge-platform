@@ -425,16 +425,16 @@ export function createSides(w) {
     }
     if (kind === 'mentor') {
       if (running('trial.team_books')) return 'A team is looking at your free time. It books in a few seconds.';
-      const desk = link(at('mentor'), 'Mentor desk');
-      if (t('mentor_invites').some(i => i.mentor_id === me && i.status === 'invited')) return `An organiser asks for your help. Accept the invite on your ${desk}.`;
+      const desk = part => link(at('mentor'), 'Mentor desk', false, part);
+      if (t('mentor_invites').some(i => i.mentor_id === me && i.status === 'invited')) return `An organiser asks for your help. ${link(at('mentor'), 'See the invite', false, '[data-md-inv][data-to=accepted]')} and accept it.`;
       const mine = new Set(t('mentor_comments').filter(c => c.author_id === me).map(c => c.submission_id));
-      if (mine.size < 2) return `Two entries wait for your feedback on the ${desk}. Tell one team what to do next.`;
-      if (!t('mentor_slots').some(s => s.mentor_id === me && SLOT_TOPICS.includes(s.topic))) return `Add a free time on the ${desk}. A team books it and writes what it needs.`;
-      return `A team booked you. Its question is on the ${desk}.`;
+      if (mine.size < 2) return `Two entries wait for your feedback on the ${desk('[data-md-review].primary')}. Tell one team what to do next.`;
+      if (!t('mentor_slots').some(s => s.mentor_id === me && SLOT_TOPICS.includes(s.topic))) return `Add a free time on the ${desk('#view-mentor form input')}. A team books it and writes what it needs.`;
+      return `A team booked you. Its question is on the ${desk('[data-md-cancel]')}.`;
     }
     if (kind === 'admin') {
       const wait = n => t(n).filter(r => r.status === 'pending').length;
-      if (wait('role_requests')) return `${wait('role_requests') === 1 ? 'Somebody asks' : wait('role_requests') + ' people ask'} for a role. Answer on the ${link(at('admin-roles'), 'Roles page')}.`;
+      if (wait('role_requests')) return `${wait('role_requests') === 1 ? 'Somebody asks' : wait('role_requests') + ' people ask'} for a role. Answer on the ${link(at('admin-roles'), 'Roles page', false, '#view-admin-roles .btn.primary')}.`;
       if (t('programs').some(g => g.review_status === 'pending')) return `The site found a competition online. Publish or reject it in the ${link(at('admin-review'), 'Review queue')}.`;
       if (wait('claim_requests') || wait('mentor_applications')) return `Still waiting in the ${link(at('admin-review'), 'Review queue')}: ${[wait('claim_requests') && 'a claim', wait('mentor_applications') && 'a mentor application'].filter(Boolean).join(' and ')}.`;
       return `Every step of the agents is in ${link(at('admin-runs'), 'Agent runs')}, the whole platform on ${link(at('bridge-admin'), 'Bridge admin')}.`;

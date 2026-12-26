@@ -61,6 +61,16 @@
       ${bad.length ? `<details class="hu-more"><summary>${plural(bad.length, 'company', 'companies')} rejected, with the reason</summary><ul>${bad.map(f => `<li><b>${esc(f.company)}</b> (${web(f.website, f.site)}): ${esc(f.reason || '')}</li>`).join('')}</ul></details>` : ''}${words(b)}`;
   }
 
+  /** Nobody on the list, but the crew is out or came back with companies: the page's "Next step" and status say so. */
+  function hint(c, main, ours, on, n) {
+    const card = $('.og-next', main), go = $('#og-next-go'); if (!card || !go || c.status !== 'shortlisted' || ours.length || !on && !n) return;
+    const text = card.querySelector('span'); text.className = ''; text.removeAttribute('role');
+    text.textContent = on ? 'The agents are searching the web' : `${plural(n, 'company', 'companies')} found on the web`;
+    go.textContent = on ? 'See the search' : 'Choose companies';
+    go.onclick = () => $('#hu-card').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    [main.querySelector('h3 .badge'), document.querySelector('.og-row.on .badge')].forEach(b => { if (b) b.textContent = on ? 'searching the web' : 'choose who to invite'; });
+  }
+
   async function draw(c, main, cands) {
     const hunts = await soft(db().from('partner_hunts').select('id,status,round,board,summary,note,created_at').eq('challenge_id', c.id).order('created_at', { ascending: false }).limit(3));
     const h = hunts[0] || null, [finds, brief] = await Promise.all([h && h.status === 'done' ? soft(db().from('hunt_finds').select('*').eq('hunt_id', h.id).order('score', { ascending: false })) : [],
@@ -83,6 +93,7 @@
       ${!on && may && hunts.length < 3 ? `<div class="og-acts"><button class="btn ${h ? 'ghost' : first ? 'primary' : 'ghost'}" type="button" id="hu-go">${go1}</button><span class="og-note">${h && !stuck ? 'With other words than before.' : 'About two minutes. Nobody is contacted, and the search words never name you.'}</span></div>` : ''}
       <p class="og-msg bad" id="hu-msg" role="status" hidden></p>`;
     box.querySelectorAll('details').forEach((d, i) => { d.open = !!opened[i]; });
+    hint(c, main, ours, on, h && h.status === 'done' ? finds.filter(f => f.verdict !== 'rejected' && f.review !== 'aside').length : 0);
     if (back === c.id) { box.scrollIntoView({ block: 'start' }); if (c.status !== 'inviting') back = null; }
     const tell = x => { const m = $('#hu-msg'); if (m) { m.hidden = false; m.textContent = x.message; } };
     const b = $('#hu-go'); if (b) b.onclick = async () => { busy(b, true); try { await q(db().rpc('hunt_partners', { p_ch: c.id })); await draw(c, main, cands); } catch (x) { busy(b, false); tell(x); } };

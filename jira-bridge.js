@@ -64,7 +64,7 @@
   const view = document.createElement('section'); view.className = 'view'; view.id = 'view-jira'; view.hidden = true;
   view.innerHTML = `<div class="wrap"><header class="phead"><div class="phead-main"><span class="eyebrow"><span>Bridge Match / Jira bridge</span></span>
     <h1 class="page-title"><span class="soft">Your problem stays</span> in your Jira</h1>
-    <p class="page-sub">Add one label in Jira. The answers come back as comments.</p></div></header><div id="jb"></div></div>`;
+    <p class="page-sub">Jira is the task list many companies work in. Add one label there and the answers come back as comments.</p></div></header><div id="jb"></div></div>`;
   $('#view-challenges').after(view);
   VIEWS.push('jira'); VIEW_ROLES.jira = ['client'];
   const nav = $('.mainnav'), a = document.createElement('a');
@@ -93,7 +93,7 @@
       const items = S.con ? S.con.items : [];
       const [events, mine, world] = await Promise.all([
         items.length ? q(db().from('jira_events').select('ref,challenge_id,event,text,sent_at,error,created_at').in('challenge_id', items.map(i => i.challenge_id)).neq('event', 'create').order('created_at', { ascending: true })) : [],
-        S.con ? q(db().from('challenges').select('id,code,title,status').eq('owner_id', ME.id).order('created_at', { ascending: false }).limit(50)) : [],
+        S.con ? q(db().from('challenges').select('id,code,title,status,candidates(id)').eq('owner_id', ME.id).order('created_at', { ascending: false }).limit(50)) : [],
         trial() ? IB.trial.ready : null]);
       if (document.body.dataset.view !== 'jira') return;
       const jira = world && world.jira ? world.jira.items() : null;
@@ -103,20 +103,21 @@
       last = sig;
       if (S.open == null && items.length) S.open = items[0].challenge_id;
       const showSetup = !S.con || S.setup || S.token;
-      const wide = showSetup ? setupHtml() : (jira ? standInHtml(jira) : '') + (jira ? '' : itemsHtml(items, events)) + sendHtml(mine, items);
+      const wide = showSetup ? setupHtml() : (jira ? standInHtml(jira) : '') + (jira ? '' : itemsHtml(items, events, mine)) + sendHtml(mine, items);
       box.innerHTML = `<div class="og-grid"><div class="og-list">${wide}</div>
-        <div class="og-list">${jira && !showSetup ? itemsHtml(items, events) : ''}${flowHtml()}${S.con ? conHtml() : ''}</div></div>`;
+        <div class="og-list">${jira && !showSetup ? itemsHtml(items, events, mine) : ''}${flowHtml()}${S.con ? conHtml() : ''}</div></div>`;
       wire(mine);
       later(items.some(i => WORK.includes(i.status)) || jira ? 2500 : 15000);
     } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
   }
 
   /* ---- what crossed ---- */
-  function itemsHtml(items, events) {
+  const said = (i, mine) => { const c = mine.find(x => x.id === i.challenge_id); return IB.organiser.say(i.status, !!c && !(c.candidates || []).length); };
+  function itemsHtml(items, events, mine) {
     return `<section class="card panel og-sec"><h3>On the bridge ${items.length ? pill(items.length + (items.length === 1 ? ' work item' : ' work items')) : ''}</h3>
       ${items.length ? items.map(i => {
         const on = S.open === i.challenge_id, ev = events.filter(e => e.challenge_id === i.challenge_id);
-        return `<div class="jb-item${on ? ' on' : ''}"><button type="button" data-open="${i.challenge_id}" aria-expanded="${on}"><span class="jb-key">${esc(i.issue_key)}</span><b>${esc(i.title)}</b>${pill(i.status, WORK.includes(i.status) ? 'warn' : i.status === 'engaged' ? 'ok' : '')}<span class="og-note">${i.from === 'website' ? 'Sent from here' : 'Came from Jira'} · ${when(i.created_at)}</span></button>
+        return `<div class="jb-item${on ? ' on' : ''}"><button type="button" data-open="${i.challenge_id}" aria-expanded="${on}"><span class="jb-key">${esc(i.issue_key)}</span><b>${esc(i.title)}</b>${pill(said(i, mine), WORK.includes(i.status) ? 'warn' : i.status === 'engaged' ? 'ok' : '')}<span class="og-note">${i.from === 'website' ? 'Sent from here' : 'Came from Jira'} · ${when(i.created_at)}</span></button>
           ${on ? `<div class="jb-in"><div class="og-acts"><button type="button" class="btn ghost sm" data-ch="${i.challenge_id}">Open the challenge</button>${i.issue_url && /^https:\/\/[a-z0-9.-]+\.atlassian\.net\//.test(i.issue_url) ? `<a class="btn ghost sm" href="${esc(i.issue_url)}" target="_blank" rel="noopener">Open in Jira</a>` : ''}</div>
             ${trial() ? `<p class="og-note">${ev.filter(e => e.sent_at).length} comments written on ${esc(i.issue_key)}. Read them in the sample Jira on this page.</p>`
               : ev.length ? ev.map(e => `<details class="jb-says"><summary><b>${EVENT[e.event] || words(e.event)}</b><span class="og-note">${e.sent_at ? 'commented ' + when(e.sent_at) : e.error ? esc(e.error) : 'on its way'}</span></summary><p class="jb-text">${linked(e.text || '')}</p></details>`).join('')

@@ -15,6 +15,8 @@
   const IB = (window.IB = window.IB || {});
   const MAX_COUNTERS = 3;
   const POLL_MS = 4000;
+  const SAID = { countered: 'answered', refused: 'blocked' };   // an offer's status, as people read it
+  const STATUS = { shortlisted: 'Shortlisted', invited: 'Invited', receiving: 'Taking bids', comparing: 'Comparing bids', selecting: 'Bids compared', negotiating: 'Negotiating', engaged: 'Solver chosen', closed: 'Closed' };
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rm = (n) => n == null ? '–' : 'RM ' + Number(n).toLocaleString('en-MY', { maximumFractionDigits: 2 });
@@ -241,14 +243,14 @@
         if (canAct && r.status === 'open' && theirs) acts.push(`<button type="button" data-accept="${r.id}">Accept</button><button type="button" class="danger" data-decline="${r.id}">Decline</button>`);
         if (canAct && r.status === 'open' && !theirs) acts.push(`<button type="button" class="ghost" data-withdraw="${r.id}">Withdraw</button>`);
         const label = r.side === 'solver' ? (r.round === 1 ? 'Offer' : 'Answer') : 'Counter';
-        const by = r.agent ? `<span class="agent" title="Made by an agent">agent · ${esc(r.agent)}</span>` : '<span class="who">by a person</span>';
+        const by = r.agent ? `<span class="agent" title="Made by the agent “${esc(r.agent)}”">${r.side === t.side ? 'your agent' : r.side === 'solver' ? 'the solver\'s agent' : 'the company\'s agent'}</span>` : '<span class="who">by a person</span>';
         const refusal = r.status === 'refused' && r.refusal === 'below_floor'
           ? `<div class="refusal">${t.side === 'solver'
             ? (r.side === 'solver' ? 'Refused by the server: under your lowest price. The company never saw it.' : 'Refused by the server: this counter is under your lowest price.')
             : 'Refused by the server: under the solver\'s lowest price.'}</div>` : '';
         return `<li class="${fresh ? 'fresh' : ''}" data-oid="${r.id}">
           <div><div class="who">Round ${r.round}</div><div>${label}</div></div>
-          <div><span class="price">${rm(r.price_rm)}</span>${r.weeks ? ` · ${r.weeks} weeks` : ''} ${by} <span class="pill ${r.status}">${esc(r.status)}</span>
+          <div><span class="price">${rm(r.price_rm)}</span>${r.weeks ? ` · ${r.weeks} weeks` : ''} ${by} <span class="pill ${r.status}">${esc(r.status === 'open' && theirs && canAct ? 'waiting for you' : SAID[r.status] || r.status)}</span>
             ${r.terms ? `<div class="mut">Terms: ${esc(r.terms)}</div>` : ''}${r.note ? `<div class="mut">“${esc(r.note)}”</div>` : ''}${refusal}
             <div class="who">${when(r.created_at)}${r.decided_at && ['accepted', 'declined', 'withdrawn'].includes(r.status) ? ` · ${r.status} ${when(r.decided_at)}` : ''}</div></div>
           <div class="acts">${acts.join('')}</div></li>`;
@@ -284,12 +286,12 @@
       }
       if (!st.tab || !groups[st.tab]) st.tab = keys[0];
       const g = groups[st.tab];
-      const youAre = g.list[0].side === 'client' ? 'the company' : 'the solver';
+      const youAre = g.list[0].side === 'client' ? 'you are the company' : `you answer for ${esc(g.list[0].who.n || 'the solver')}`;
       el.innerHTML = `
         ${keys.length > 1 ? `<div class="tabs">${keys.map((k) => `<button type="button" class="${k === st.tab ? 'on' : ''}" data-tab="${k}">${esc(groups[k].ch.code || 'Challenge')} · ${esc((groups[k].ch.title || '').slice(0, 40))}</button>`).join('')}</div>` : ''}
         <div class="card">
           <h3>${esc(g.ch.title || g.ch.code || 'Challenge')}</h3>
-          <p class="mut">${g.ch.code ? esc(g.ch.code) + ' · ' : ''}status ${esc(g.ch.status || '–')} · you are ${youAre}${g.list[0].side === 'client' ? ` · ${g.list.length} ${g.list.length === 1 ? 'solver' : 'solvers'}` : ''} · updates every few seconds</p>
+          <p class="mut">${g.ch.code ? esc(g.ch.code) + ' · ' : ''}${esc(STATUS[g.ch.status] || g.ch.status || '–')} · ${youAre}${g.list[0].side === 'client' ? ` · ${g.list.length} ${g.list.length === 1 ? 'solver' : 'solvers'}` : ''} · updates every few seconds</p>
           ${legal()}
           ${g.list.sort((a, b) => (a.cand.rank ?? 99) - (b.cand.rank ?? 99)).map(threadHtml).join('')}
         </div>`;

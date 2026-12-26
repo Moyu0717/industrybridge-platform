@@ -326,7 +326,7 @@ function clientPage(){
   const c=D.challenge,bids=(D.bids||[]).slice().sort((a,b)=>(num(b.ai_score)||0)-(num(a.ai_score)||0)||num(a.cost_rm)-num(b.cost_rm)),sel=bids.find(b=>b.decision==='selected'),m=market(),j=D.jira,early=j&&['draft','briefing','briefed','scouting','shortlisted','inviting'].includes(j.status)&&!bids.length;
   const pins=bids.filter(b=>!b.decision||b.decision==='selected').map(b=>({v:num(b.cost_rm),label:String(b.solver_name).replace(/^((Profesor|Prof\.) Madya |Profesor |Ts\. |Dr\. |Ir\. )+/,'').split(' ').slice(0,2).join(' ')}))
     .concat(bids.filter(b=>b.counterOpen&&num(b.counter_price)).map(b=>({v:num(b.counter_price),cls:'ctr'})));
-  const main=`${sel?`<div class="banner ok pop"><h2>Selected: ${esc(sel.solver_name)}</h2><p>The Bid Room is closed. ${D.engagement?esc(D.engagement.agreement_type||'')+' · '+esc(D.engagement.start_date)+' → '+esc(D.engagement.end_date):''}</p>
+  const main=`${sel?`<div class="banner ok pop"><h2>Selected: ${esc(sel.solver_name)}</h2><p>The Bid Room is closed. ${D.engagement?esc(D.engagement.agreement_type||'')+' · '+date(D.engagement.start_date)+' to '+date(D.engagement.end_date):''}</p>
       ${D.engagement&&D.engagement.milestones?`<div id="project"><ol class="steps">${split(D.engagement.milestones).map(x=>`<li><span>${esc(x)}</span></li>`).join('')}</ol></div>`:''}</div>`:''}
     ${j&&JWORK[j.status]?`<div class="banner wait"><h2><span class="spin"></span> ${JWORK[j.status]}</h2><p>This page updates by itself, and each result is also a comment on ${esc(j.issue.key)}.</p></div>`:''}
     ${cQna(!!sel)}
@@ -347,7 +347,7 @@ function clientPage(){
 function wireClient(){
   document.querySelectorAll('[data-counter]').forEach(b=>b.onclick=()=>{CF=b.dataset.counter;render();const x=$('cp');if(x)x.focus()});
   document.querySelectorAll('[data-accept]').forEach(b=>b.onclick=async()=>{if(!sureClick(b,'Tap again to select'))return;busy(b,true,'Starting the project…');
-    try{await call('clientAccept',{...P,proposal_id:b.dataset.accept},true);CF=null;await load()}catch(e){busy(b,false);err(e.message)}});
+    try{await call('clientAccept',{...P,proposal_id:b.dataset.accept},true);CF=null;await load();scrollTo(0,0)}catch(e){busy(b,false);err(e.message)}});
   const cc=$('cclose');if(cc)cc.onclick=()=>{CF=null;render()};
   const cs=$('csend');if(cs)cs.onclick=async()=>{busy(cs,true,'Sending…');
     try{await call('clientCounter',{...P,proposal_id:cs.dataset.id,counter_price:num($('cp').value),counter_terms:$('ct').value.trim(),counter_note:$('cn').value.trim()},true);CF=null;await load()}
