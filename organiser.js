@@ -313,7 +313,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   /* =====================================================================
      Jury panel
      ===================================================================== */
-  const CRIT = ['innovation', 'creativity', 'functionality'];
+  const CRIT = ['innovation', 'creativity', 'functionality'], cap = c => words(c).replace(/^./, x => x.toUpperCase());
   const JUDGE = { sponsor: 'Sponsor (business value)', technical: 'Technical', ux: 'UX', social_impact: 'Social impact', local_relevance: 'Local relevance' };
   const tot = s => s ? CRIT.reduce((a, c) => a + (Number(s[c]) || 0), 0) : null;
   const REC = { advance: 'ok', hold: 'warn', reject: 'bad' };
@@ -371,10 +371,10 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     ${v ? `<section class="card panel og-sec" style="margin-top:12px">
       <h3>Consensus ${pill(v.recommendation, REC[v.recommendation])}</h3>
       <p class="og-note">First pass, advisory. The AI read the text and links only; it cannot run the app. ${when(r.created_at)}</p>
-      <div class="og-score">${CRIT.map(c => `<span>${esc(words(c))} <b>${esc(v.scores && v.scores[c])}</b>/10</span>`).join('')}<span>total <b>${tot(v.scores)}</b>/30</span></div>
+      <div class="og-score">${CRIT.map(c => `<span>${esc(cap(c))} <b>${esc(v.scores && v.scores[c])}</b>/10</span>`).join('')}<span>Total <b>${tot(v.scores)}</b>/30</span></div>
       <p>${esc(v.consensus || '')}</p>${v.rationale ? `<p class="og-note">${esc(v.rationale)}</p>` : ''}
       ${(v.dissent || []).length ? `<div class="og-warn"><b>Dissent (kept on purpose)</b><ul style="margin:6px 0 0 18px;padding:0">${v.dissent.map(d => `<li><b>${esc(JUDGE[d.judge] || words(d.judge))}:</b> ${esc(d.view)}</li>`).join('')}</ul></div>` : '<p class="og-note">No judge disagreed with the consensus.</p>'}
-      <table class="og-tbl"><tr><th>Judge</th>${CRIT.map(c => `<th>${esc(words(c))}</th>`).join('')}<th>Total</th><th>After debate</th></tr>
+      <table class="og-tbl"><tr><th>Judge</th>${CRIT.map(c => `<th>${esc(cap(c))}</th>`).join('')}<th>Total</th><th>After debate</th></tr>
         ${judges.map(j => { const d = dOf(j); return `<tr><td><b>${esc(JUDGE[j.judge] || words(j.judge))}</b><br><span class="og-note">${esc(j.model || '')}${j.substitute ? ' (substitute)' : ''}</span></td>${scoreCells(j.scores)}<td>${d.revised_scores ? `${tot(d.revised_scores)}/30${d.changed ? ' · changed' : ''}` : '–'}</td></tr>`; }).join('')}</table>
       <details><summary class="og-note" style="cursor:pointer">What each judge said</summary>${judges.map(j => { const d = dOf(j); return `<div class="og-sec" style="margin-top:10px"><b>${esc(JUDGE[j.judge] || words(j.judge))}</b>${j.summary ? `<p>${esc(j.summary)}</p>` : ''}${j.strengths ? `<p class="og-note">Strengths: ${esc([].concat(j.strengths).join('; '))}</p>` : ''}${j.concerns ? `<p class="og-note">Concerns: ${esc([].concat(j.concerns).join('; '))}</p>` : ''}${d.response ? `<p class="og-note">In the debate: ${esc(d.response)}</p>` : ''}</div>`; }).join('')}</details>
     </section>` : ''}
@@ -382,7 +382,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       <h3>Your final call</h3>
       ${human.length ? `<div class="og-list">${human.map(h => `<div class="og-row"><div><b>${h.total}/30 ${h.recommendation ? '· ' + esc(h.recommendation) : ''}</b><small>${h.judge_id === meId() ? 'You' : 'Another host'} · ${when(h.judged_at)}${h.comments ? ' · ' + esc(h.comments) : ''}</small></div></div>`).join('')}</div>` : ''}
       <form class="og-form" id="og-final">
-        <div class="two">${CRIT.map(c => `<label class="field" style="margin:0">${esc(words(c))} (0–10)<input class="text-input" type="number" min="0" max="10" step="1" required id="og-f-${c}" value="${v && v.scores && v.scores[c] != null ? esc(v.scores[c]) : ''}"></label>`).join('')}
+        <div class="two">${CRIT.map(c => `<label class="field" style="margin:0">${esc(cap(c))} (0–10)<input class="text-input" type="number" min="0" max="10" step="1" required id="og-f-${c}" value="${v && v.scores && v.scores[c] != null ? esc(v.scores[c]) : ''}"></label>`).join('')}
           <label class="field" style="margin:0">Decision<select class="field-select" id="og-f-rec"><option value="advance">Advance</option><option value="hold">Hold</option><option value="reject">Reject</option></select></label></div>
         <label class="field" style="margin:0">Comments for the team<textarea class="text-input" id="og-f-com" rows="2" maxlength="2000" style="height:auto"></textarea></label>
         <div class="og-acts"><button class="btn primary" type="submit" id="og-f-save">Save my final call</button><span class="og-note">Saves your score and moves the submission to advanced, held or rejected.</span></div>
@@ -426,26 +426,28 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
   // the status flow (PLAN.md 8.1): label, the statuses in that step, and who is working while it runs
   const FLOW = [
     ['Draft', ['draft']], ['Brief', ['briefing', 'briefed']], ['Find solvers', ['scouting', 'shortlisted']], ['Invite', ['inviting', 'invited']],
-    ['Bids', ['receiving']], ['Compare', ['comparing', 'selecting']], ['Negotiate', ['negotiating']], ['Engaged', ['engaged', 'closed']],
+    ['Bids', ['receiving']], ['Compare', ['comparing', 'selecting']], ['Negotiate', ['negotiating']], ['Solver chosen', ['engaged', 'closed']],
   ];
   const WORKING = { briefing: 'The Scoper and the Router are writing the brief and scoring the three routes…', scouting: 'The Matchmaker is searching experts and companies and writing the evidence…',
     inviting: 'The Guardian is checking opt-outs and the Messenger is writing each invitation…', comparing: 'The Proposal Analyst is comparing the bids…' };
   // where the page shows what happened in a step
-  const SEE = { Draft: ['#og-own'], Brief: ['#og-brief', '#og-fold'], 'Find solvers': ['#og-short', '#og-fold'], Invite: ['#og-short'], Bids: ['#og-bids'], Compare: ['#og-bids'], Negotiate: ['#og-bids'], Engaged: ['#og-eng', '#og-bids'] };
+  const SEE = { Draft: ['#og-own'], Brief: ['#og-brief', '#og-fold'], 'Find solvers': ['#og-short', '#og-fold'], Invite: ['#og-short'], Bids: ['#og-bids'], Compare: ['#og-bids'], Negotiate: ['#og-bids'], 'Solver chosen': ['#og-eng', '#og-bids'] };
   // the same statuses in plain words, for the badge
   const SAY = { draft: 'draft', briefing: 'writing the brief', briefed: 'brief ready', scouting: 'finding solvers', shortlisted: 'choose who to invite', inviting: 'sending invites', invited: 'invites sent',
     receiving: 'taking bids', comparing: 'comparing bids', selecting: 'choose a winner', negotiating: 'negotiating', engaged: 'solver chosen', closed: 'closed' };
+  /** A problem's status as people read it. none: the search is over and nobody is on the list. */
+  const say = S.say = (st, none) => st === 'shortlisted' && none ? 'nobody fits yet' : SAY[st] || String(st || '').replace(/_/g, ' ');
   const STEP_AGENTS = ['scoper', 'matchmaker', 'guardian_messenger', 'proposal_analyst'];   // whose last run says if the step went through
   const stepOf = st => Math.max(0, FLOW.findIndex(f => f[1].includes(st)));
   async function renderChallenges() {
     const box = $('#og-ch'); if (!ME) { box.innerHTML = signedOut(); return; }
     try { const x = sessionStorage.getItem('ib-open-ch'); if (x) { if (x !== S.ch.id) S.ch = { id: x, ticks: {} }; sessionStorage.removeItem('ib-open-ch'); }
       if (sessionStorage.getItem('ib-open-show')) { S.ch.show = true; sessionStorage.removeItem('ib-open-show'); } } catch (e) {}   // came from the page behind a Jira comment, or from the trial's bar
-    const list = await soft(db().from('challenges').select('id,code,title,status,budget_band,deadline,created_at,selected_track').order('created_at', { ascending: false }).limit(50));
+    const list = await soft(db().from('challenges').select('id,code,title,status,budget_band,deadline,created_at,selected_track,candidates(id)').order('created_at', { ascending: false }).limit(50));
     if (S.ch.id && S.ch.id !== 'new' && !list.some(c => c.id === S.ch.id)) S.ch.id = null;
     box.innerHTML = `<div class="og-grid"><div id="og-ch-main"></div><div class="og-list">
         <button class="btn primary" id="og-ch-new" type="button">Post a new problem</button>
-        ${list.length ? list.map(c => `<button type="button" class="og-row${c.id === S.ch.id ? ' on' : ''}" data-ch="${c.id}"><div><b>${esc(c.title)}</b><small>${esc(c.code || 'new')} · ${esc(c.budget_band || 'budget not set')} · ${day(c.created_at)}</small></div>${c.selected_track === 'open' ? pill('open to students', 'ok') : pill(SAY[c.status] || c.status, WORKING[c.status] ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</button>`).join('') : '<p class="og-note">No challenges yet.</p>'}
+        ${list.length ? list.map(c => `<button type="button" class="og-row${c.id === S.ch.id ? ' on' : ''}" data-ch="${c.id}"><div><b>${esc(c.title)}</b><small>${esc(c.code || 'new')} · ${esc(c.budget_band || 'budget not set')} · ${day(c.created_at)}</small></div>${c.selected_track === 'open' ? pill('open to students', 'ok') : pill(say(c.status, !(c.candidates || []).length), WORKING[c.status] ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</button>`).join('') : '<p class="og-note">No challenges yet.</p>'}
       </div></div>`;
     $('#og-ch-new').onclick = () => { S.ch.id = 'new'; renderChallenges(); };
     box.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { Object.assign(S.ch, { id: b.dataset.ch, opening: null, reopen: null, text: '' }); renderChallenges(); });
@@ -610,7 +612,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const ref = c.code || c.id;
     const next = first || work ? null : nextStep(c, cands, props, eng, ref, (runs[0] || {}).status === 'failed');
     main.innerHTML = `<section class="card panel og-sec">
-        <h3>${esc(c.title)} ${open.prog ? pill('open to students', 'ok') : pill(SAY[c.status] || c.status, work ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</h3>
+        <h3>${esc(c.title)} ${open.prog ? pill('open to students', 'ok') : pill(say(c.status, !cands.length), work ? 'warn' : c.status === 'engaged' ? 'ok' : '')}</h3>
         <p class="og-note">${[c.code || 'New challenge', c.budget_band || 'budget not set', c.location_state, c.deadline && 'needed by ' + day(c.deadline), c.confidentiality === 'public' ? 'public' : open.prog ? 'students read only the text you approved' : 'invited solvers only'].filter(Boolean).map(esc).join(' · ')}</p>
         ${c.status === 'closed' ? '' : `<div class="og-bar"><p><b>Step ${now + 1} of ${flow.length}: ${flow[now][0]}</b>${flow[now + 1] ? `<span>Next: ${flow[now + 1][0]}</span>` : ''}</p><div>${flow.map((f, i) => `<button type="button" data-see="${f[0]}" class="${i < now ? 'done' : i === now ? 'now' : ''}"><i></i><span>${i < now ? '✓ ' : ''}${f[0]}</span></button>`).join('')}</div></div>`}
         ${nextHtml(next)}
@@ -681,7 +683,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const list = a => (a || []).length ? `<div class="og-tags">${a.map(x => pill(x)).join('')}</div>` : '–';
     const canBrief = ['draft', 'briefed'].includes(c.status), canScout = ['briefed', 'shortlisted'].includes(c.status);
     return `<section class="card panel og-sec" id="og-brief" style="margin-top:12px;scroll-margin-top:110px">
-      <h3>Brief ${pill('by the Scoper')}</h3>
+      <h3>Brief ${pill('written by AI: Scoper')}</h3>
       <p>${esc(b.brief_summary || '')}</p>
       <dl class="og-kv"><dt>Domain</dt><dd>${esc(b.domain || '–')}</dd><dt>Skills</dt><dd>${list(b.skills)}</dd><dt>Deliverables</dt><dd>${list(b.deliverables)}</dd>
         <dt>Readiness</dt><dd>${esc(b.readiness || '–')}</dd><dt>Success</dt><dd>${esc(b.success_kpi || '–')}</dd><dt>Data needed</dt><dd>${esc(b.data_needed || '–')}</dd>
@@ -714,7 +716,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
           <small>Topic ${k.fit_topic ?? '–'} · industry ${k.fit_industry ?? '–'} · recent ${k.fit_recent ?? '–'} · impact ${k.fit_impact ?? '–'} · capacity ${k.fit_capacity ?? '–'}</small>
           ${k.evidence ? `<small style="color:inherit">${esc(k.evidence)}</small>` : ''}${k.risks ? `<small>Risk: ${esc(k.risks)}</small>` : ''}</div>${out ? pill('public record · not joined') : invState(i)}</label>`; };
     return `<section class="card panel og-sec" id="og-short" style="margin-top:12px;scroll-margin-top:110px">
-      <h3>Shortlist ${pill('by the Matchmaker')}</h3>
+      <h3>Shortlist ${pill('found by AI: Matchmaker')}</h3>
       ${pickable ? `<div class="og-acts" role="radiogroup" aria-label="Route"><label><input type="radio" name="og-track" value="research" ${track === 'research' ? 'checked' : ''}> Research: ${group('research').length} experts</label>
         <label><input type="radio" name="og-track" value="partner" ${track === 'partner' ? 'checked' : ''}> Partner: ${group('partner').length} companies</label></div>` : ''}
       <div class="og-list">${(pickable ? group(track) : cands).map(row).join('') || '<p class="og-note">Nobody on this route.</p>'}</div>
@@ -739,7 +741,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
       ${props.length ? `<table class="og-tbl og-bids"><tr><th>Solver</th><th>Price</th><th>Weeks</th><th>AI score</th><th>Status</th></tr>${props.map(p => { const k = kOf(p.candidate_id); return `<tr><td><b>${esc(k ? nameOf(k) : 'Solver')}</b>${p.ai_strengths ? `<br><span class="og-note">+ ${esc(p.ai_strengths)}</span>` : ''}${p.ai_gaps ? `<br><span class="og-note">− ${esc(p.ai_gaps)}</span>` : ''}</td><td>${rm(p.cost_rm)}${p.counter_price ? `<br><span class="og-note">counter ${rm(p.counter_price)} · ${esc(words(p.counter_status || 'pending'))}</span>` : ''}</td><td data-k="Weeks">${esc(p.weeks ?? '–')}</td><td data-k="AI score">${p.ai_score ?? '–'}</td><td>${pill(p.status, p.status === 'selected' ? 'ok' : p.status === 'withdrawn' || p.status === 'not_selected' ? 'bad' : '')}</td></tr>`; }).join('')}</table>`
         : '<p class="og-note">No bids yet. Invited solvers bid from the link in their email.</p>'}
       ${c.compare_summary ? `<div class="og-sec"><b>The Proposal Analyst's comparison</b><p style="white-space:pre-wrap">${esc(c.compare_summary)}</p></div>` : ''}
-      <div class="og-acts">${canCompare ? '<button class="btn primary" data-step="compare">Compare the bids</button>' : ''}
+      <div class="og-acts">${canCompare ? '<button class="btn primary" data-step="compare">Compare bids</button>' : ''}
         <a class="btn ghost" href="challenge.html?ch=${encodeURIComponent(ref)}" target="_blank" rel="noopener">Open the Bid Room to counter or select</a>
         <a class="btn ghost" href="live.html?ch=${encodeURIComponent(ref)}" target="_blank" rel="noopener">Live agent view</a></div>
       <div class="og-note">Only you can pick a solver. <details class="og-tip"><summary aria-label="More about this">?</summary>You pick in the Bid Room, with two taps. Then the Project Planner writes the milestones.</details></div>
@@ -841,7 +843,7 @@ button.og-row{width:100%;text-align:left;cursor:pointer;font:inherit;color:inher
     const ms = Array.isArray(g.milestones) ? g.milestones : [];
     return `<section class="card panel og-sec" id="og-eng" style="margin-top:12px;scroll-margin-top:110px">
       <h3>Project <span id="og-pj-now">${pill(g.status, g.status === 'active' ? 'ok' : '')}</span></h3>
-      <p><b>${esc(g.solver_name || '')}</b> · ${esc(g.agreement_type || '')} · ${day(g.start_date)} → ${day(g.end_date)}</p>
+      <p><b>${esc(g.solver_name || '')}</b> · ${esc(g.agreement_type || '')} · ${day(g.start_date)} to ${day(g.end_date)}</p>
       <div id="og-project">${ms.length ? `<ol style="margin:0;padding-left:18px;font-size:13.5px">${ms.map(m => `<li>${typeof m === 'string' ? esc(m) : `${m.week ? `<b>Week ${esc(m.week)}</b> · ` : ''}${esc(m.title || m.name || '')}${m.description ? `<br><span class="og-note">${esc(m.description)}</span>` : ''}`}</li>`).join('')}</ol>` : '<p class="og-note">The Project Planner is writing the milestones.</p>'}</div>
     </section>`;
   }

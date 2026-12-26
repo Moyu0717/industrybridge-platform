@@ -29,6 +29,7 @@
   const dt = iso => { if (!iso) return '–'; const x = new Date(iso); return isNaN(x) ? '–' : `${d(iso)}, ${x.toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' })}`; };
   const nameOf = id => (T.cards[id] && T.cards[id].full_name) || (ME && id === ME.id ? myName() : 'Unknown user');
   const empty = t => `<div class="empty">${t}</div>`;
+  const cap = s => String(s || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());   // jira_bridge → Jira bridge
   const badge = (s, map) => `<span class="badge ${map[s] || ''}">${esc(String(s).replace(/_/g, ' '))}</span>`;
   const ST = { pending: 'warn', new: 'warn', review: 'warn', requested: 'warn', invited: 'warn', submitted: 'warn', judging: 'warn', running: 'warn', open: 'ok',
     approved: 'ok', accepted: 'ok', published: 'ok', active: 'ok', done: 'ok', advanced: 'ok', winner: 'ok', booked: 'ok',
@@ -71,7 +72,7 @@
     mentor: head('IB / Mentor desk', 'Mentor', 'desk', 'Your invites, slots and reviews.') + '<div id="md-body"></div>',
     'admin-review': head('IB / Admin', 'Review', 'queue', 'Things waiting for your yes or no.') + '<div id="rq-body"></div>',
     'admin-runs': head('IB / Admin', 'Agent', 'run log', 'What every agent did, newest first.') + '<div id="ar-body"></div>',
-    'admin-roles': head('IB / Admin', 'Grant', 'roles', 'New accounts are students. Give other roles here; changes apply the next time the person signs in.') + '<div id="gr-body"></div>'
+    'admin-roles': head('IB / Admin', 'Grant', 'roles', 'New accounts choose their own role. Change it here; it applies the next time the person signs in.') + '<div id="gr-body"></div>'
   };
   const anchor = $('#view-bridge-admin');
   Object.entries(NEW_VIEWS).forEach(([v, html]) => {
@@ -196,7 +197,7 @@
     if (mgTab === 'submissions') {
       body = subs.length ? `<div class="table-scroll" style="border:1px solid var(--line);border-radius:10px"><table class="stable"><thead><tr><th>Team</th><th>Project</th><th>Submitted</th><th>Status</th><th>Action</th></tr></thead><tbody>
         ${subs.map(s => `<tr><td>${esc(teamName(s.team_id))}</td><td><b>${esc(s.title)}</b><br><small class="muted">${esc(s.round)} · ${esc(s.receipt_code)}</small></td><td>${dt(s.submitted_at)}</td>
-          <td><select class="field-select" data-mg-status="${s.id}" aria-label="Status for ${esc(s.title)}" style="height:34px">${['submitted', 'judging', 'advanced', 'held', 'rejected', 'winner'].map(x => `<option${x === s.status ? ' selected' : ''}>${x}</option>`).join('')}</select></td>
+          <td><select class="field-select" data-mg-status="${s.id}" aria-label="Status for ${esc(s.title)}" style="height:34px">${['submitted', 'judging', 'advanced', 'held', 'rejected', 'winner'].map(x => `<option value="${x}"${x === s.status ? ' selected' : ''}>${cap(x)}</option>`).join('')}</select></td>
           <td><button class="btn ghost sm" type="button" data-mg-score="${s.id}">Review &amp; score</button></td></tr>`).join('')}</tbody></table></div>`
         : empty('No submissions yet. Teams submit from their workspace.');
     } else if (mgTab === 'participants') {
@@ -570,15 +571,15 @@ body = '<div id="rq-roles"></div>';
       box.innerHTML = empty('Loading runs…');
       T.runs = await soft(db().from('agent_runs').select('id,agent,status,note,program_id,challenge_id,started_at,finished_at,is_demo').order('started_at', { ascending: false }).limit(200));
     }
-    const f = T.runFilter, agents = [...new Set(T.runs.map(r => r.agent))].sort();
-    const rows = T.runs.filter(r => (!f.agent || r.agent === f.agent) && (!f.status || r.status === f.status));
+    const f = T.runFilter, agents = [...new Set(T.runs.map(r => cap(r.agent)))].sort();
+    const rows = T.runs.filter(r => (!f.agent || cap(r.agent) === f.agent) && (!f.status || r.status === f.status));
     const ms = r => r.finished_at ? Math.max(0, new Date(r.finished_at) - new Date(r.started_at)) : null;
     const dur = r => { const m = ms(r); return m == null ? '–' : m < 1000 ? m + ' ms' : (m / 1000).toFixed(1) + ' s'; };
     box.innerHTML = `<div class="st-tools"><select class="field-select" id="ar-agent" aria-label="Agent"><option value="">All agents</option>${agents.map(a => `<option${a === f.agent ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>
-        <select class="field-select" id="ar-status" aria-label="Status"><option value="">All statuses</option>${['running', 'done', 'failed', 'blocked'].map(s => `<option${s === f.status ? ' selected' : ''}>${s}</option>`).join('')}</select>
+        <select class="field-select" id="ar-status" aria-label="Status"><option value="">All statuses</option>${['running', 'done', 'failed', 'blocked'].map(s => `<option value="${s}"${s === f.status ? ' selected' : ''}>${cap(s)}</option>`).join('')}</select>
         <button class="btn ghost sm" type="button" id="ar-reload">Refresh</button><span class="muted" style="font-size:12.5px">${rows.length} of ${T.runs.length} runs${T.runs.length === 200 ? ' (newest 200)' : ''}</span></div>
       ${rows.length ? `<div class="table-scroll" style="border:1px solid var(--line);border-radius:10px"><table class="stable"><thead><tr><th>Started</th><th>Agent</th><th>Status</th><th>Note</th><th>Took</th><th aria-label="Open"></th></tr></thead><tbody>
-        ${rows.map(r => `<tr><td>${dt(r.started_at)}</td><td><b>${esc(r.agent)}</b>${r.is_demo ? ' <span class="mtag">demo</span>' : ''}</td><td>${badge(r.status, ST)}</td><td>${esc((r.note || '').slice(0, 90))}</td><td>${dur(r)}</td><td><button class="btn ghost sm" type="button" data-ar-open="${r.id}">Open</button></td></tr>`).join('')}</tbody></table></div>`
+        ${rows.map(r => `<tr><td>${dt(r.started_at)}</td><td><b>${esc(cap(r.agent))}</b>${r.is_demo ? ' <span class="mtag">demo</span>' : ''}</td><td>${badge(r.status, ST)}</td><td>${esc((r.note || '').slice(0, 90))}</td><td>${dur(r)}</td><td><button class="btn ghost sm" type="button" data-ar-open="${r.id}">Open</button></td></tr>`).join('')}</tbody></table></div>`
         : empty(T.runs.length ? 'No runs match these filters.' : 'No agent runs yet. They appear here when the server agents start working.')}`;
   }
   const ar = $('#view-admin-runs');
@@ -593,7 +594,7 @@ body = '<div id="rq-roles"></div>';
     if (!run) { toast('Could not open this run.'); return; }
     const calls = await soft(db().from('ai_calls').select('*').eq('agent_run_id', run.id).order('created_at'));
     const json = v => v == null ? '<p class="muted" style="font-size:13px;margin:0">Nothing recorded.</p>' : `<pre class="st-json">${esc(JSON.stringify(v, null, 2))}</pre>`;
-    openModal(`<h2 id="modal-title">${esc(run.agent)} ${badge(run.status, ST)}</h2>
+    openModal(`<h2 id="modal-title">${esc(cap(run.agent))} ${badge(run.status, ST)}</h2>
       <p class="muted" style="font-size:13px;margin:0">${dt(run.started_at)}${run.finished_at ? ' → ' + dt(run.finished_at) : ''}${run.program_id ? ' · program run' : ''}${run.challenge_id ? ' · Bridge Match challenge' : ''}</p>
       ${run.note ? `<p style="font-size:13.5px">${esc(run.note)}</p>` : ''}
       <h3 style="font-size:14px">Input</h3>${json(run.input)}<h3 style="font-size:14px">Output</h3>${json(run.output)}
