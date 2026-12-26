@@ -212,7 +212,7 @@
   /** The partner hunt: no company on the list fits, so six agents look on the web. null when there is nothing to say about it. */
   function huntHint(t, ch, open, weak) {
     const h = (t.partner_hunts || []).filter(x => x.challenge_id === ch.id).pop(), brief = t.challenge_briefs.find(b => b.challenge_id === ch.id) || {};
-    if (!h) return weak && brief.track_open < 50 ? `No company on the list fits this problem: ${open.replace('Open', 'open')} and press Let the agents look on the web.` : null;
+    if (!h) return weak && brief.track_open < 50 ? `No company on the list fits this problem: ${open.replace('Open', 'open').replace('<a ', '<a data-part="#hu-go" ')} and press Let the agents look on the web.` : null;
     if (['queued', 'running'].includes(h.status)) return `Six agents are looking for a company on the web. ${open} to watch them.`;
     if (h.status === 'failed') return `The crew stopped half way: the free AI models are busy. ${open} and press Go on in a minute.`;
     const fits = t.hunt_finds.filter(f => f.hunt_id === h.id && f.verdict === 'fits').length;
@@ -348,9 +348,10 @@
     el.className = 'tr-bar'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Trial');
     el.innerHTML = `<span class="tr-tag">Trial<span> · ${PEOPLE[kind].label}</span></span><span class="tr-next" aria-live="polite">Loading the sample…</span><button type="button" data-t="log">What happened</button><button type="button" data-t="switch">Switch</button><button type="button" data-t="leave">Leave</button>`;
     el.querySelector('.tr-next').addEventListener('click', e => { const a = e.target.closest('[data-do],[data-problem],[data-part]'); if (!a) return;
-      if (a.dataset.part) { if (onIndex() && a.hash === location.hash) e.preventDefault(); return show(a.dataset.part); }
+      if (a.dataset.part) show(a.dataset.part);
+      if (a.dataset.part && !a.dataset.problem) { if (onIndex() && a.hash === location.hash) e.preventDefault(); return; }
       if (a.dataset.do) { e.preventDefault(); return run(a.dataset.do); }
-      try { sessionStorage.setItem('ib-open-ch', a.dataset.problem); sessionStorage.setItem('ib-open-show', '1'); } catch (err) {}
+      try { sessionStorage.setItem('ib-open-ch', a.dataset.problem); if (!a.dataset.part) sessionStorage.setItem('ib-open-show', '1'); } catch (err) {}
       if (onIndex() && location.hash === '#challenges') { e.preventDefault(); dispatchEvent(new Event('hashchange')); } });   // already on the page: draw it again
     el.querySelector('[data-t=log]').onclick = log;
     el.querySelector('[data-t=switch]').onclick = choose;
