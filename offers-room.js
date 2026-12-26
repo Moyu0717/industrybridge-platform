@@ -16,7 +16,8 @@
   const MAX_COUNTERS = 3;
   const POLL_MS = 4000;
   const SAID = { countered: 'answered', refused: 'blocked' };   // an offer's status, as people read it
-  const STATUS = { shortlisted: 'Shortlisted', invited: 'Invited', receiving: 'Taking bids', comparing: 'Comparing bids', selecting: 'Bids compared', negotiating: 'Negotiating', engaged: 'Solver chosen', closed: 'Closed' };
+  const STATUS = { shortlisted: 'Choose who to invite', invited: 'Invites sent', receiving: 'Taking bids', comparing: 'Comparing bids', selecting: 'Choose a winner', negotiating: 'Negotiating', engaged: 'Solver chosen', closed: 'Closed' };   // the same words as My challenges
+  const SOLVER = { ...STATUS, invited: 'You are invited', selecting: 'Bids compared' };
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rm = (n) => n == null ? '–' : 'RM ' + Number(n).toLocaleString('en-MY', { maximumFractionDigits: 2 });
@@ -291,7 +292,7 @@
         ${keys.length > 1 ? `<div class="tabs">${keys.map((k) => `<button type="button" class="${k === st.tab ? 'on' : ''}" data-tab="${k}">${esc(groups[k].ch.code || 'Challenge')} · ${esc((groups[k].ch.title || '').slice(0, 40))}</button>`).join('')}</div>` : ''}
         <div class="card">
           <h3>${esc(g.ch.title || g.ch.code || 'Challenge')}</h3>
-          <p class="mut">${g.ch.code ? esc(g.ch.code) + ' · ' : ''}${esc(STATUS[g.ch.status] || g.ch.status || '–')} · ${youAre}${g.list[0].side === 'client' ? ` · ${g.list.length} ${g.list.length === 1 ? 'solver' : 'solvers'}` : ''} · updates every few seconds</p>
+          <p class="mut">${g.ch.code ? esc(g.ch.code) + ' · ' : ''}${esc((g.list[0].side === 'client' ? STATUS : SOLVER)[g.ch.status] || g.ch.status || '–')} · ${youAre}${g.list[0].side === 'client' ? ` · ${g.list.length} ${g.list.length === 1 ? 'solver' : 'solvers'}` : ''} · updates every few seconds</p>
           ${legal()}
           ${g.list.sort((a, b) => (a.cand.rank ?? 99) - (b.cand.rank ?? 99)).map(threadHtml).join('')}
         </div>`;
